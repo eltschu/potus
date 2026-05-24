@@ -26,7 +26,40 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender }: any) => {
   const [seeding, setSeeding] = useState(false);
   const [picker, setPicker] = useState<{ role: string; candidates: any[] } | null>(null);
   const [pickerLoading, setPickerLoading] = useState(false);
+  const [gcOpen, setGcOpen] = useState(false);
+  const [gcMessages, setGcMessages] = useState<any[]>([]);
+  const [gcInput, setGcInput] = useState("");
+  const [gcBusy, setGcBusy] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const gcScrollRef = useRef<HTMLDivElement>(null);
+
+  const openGc = async () => {
+    setGcOpen(true);
+    const { data } = await supabase.from("chat_messages").select("*")
+      .eq("campaign_id", campaign.id).eq("scope", "cabinet_group")
+      .order("created_at", { ascending: true });
+    setGcMessages(data || []);
+    setTimeout(() => gcScrollRef.current?.scrollTo({ top: 99999 }), 80);
+  };
+
+  const sendGc = async () => {
+    if (!gcInput.trim()) return;
+    const text = gcInput; setGcInput(""); setGcBusy(true);
+    setGcMessages(m => [...m, { id: crypto.randomUUID(), role: "user", content: text, sender_name: "President", sender_role: "President", scope: "cabinet_group" }]);
+    try {
+      const { data, error } = await supabase.functions.invoke("potus-ai", {
+        body: { action: "cabinet_group_chat", campaign_id: campaign.id, message: text },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      for (const r of (data.replies || [])) {
+        setGcMessages(m => [...m, { id: crypto.randomUUID(), role: "assistant", content: r.content, sender_name: r.name, sender_role: r.role, scope: "cabinet_group" }]);
+      }
+      setTimeout(() => gcScrollRef.current?.scrollTo({ top: 99999, behavior: "smooth" }), 50);
+    } catch (e: any) { toast.error(e.message); }
+    finally { setGcBusy(false); }
+  };
+
 
   const loadMembers = async () => {
     const { data } = await supabase.from("cabinet_members").select("*").eq("campaign_id", campaign.id).order("role");
