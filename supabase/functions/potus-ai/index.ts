@@ -404,6 +404,26 @@ function defaultCongress() {
   return { house_dem: 213, house_rep: 222, senate_dem: 47, senate_rep: 53, congress_approval: 22, potus_congress_approval: 30 };
 }
 
+// Region/non-country labels that must NEVER be used as a war enemy.
+// Wars are always stated against a specific country.
+const NON_COUNTRY_LABELS = new Set([
+  "europe","middle east","asia","africa","south america","north america","central america",
+  "latin america","oceania","balkans","scandinavia","caucasus","central asia","southeast asia",
+  "east asia","west africa","north africa","east africa","horn of africa","sahel","gulf","persian gulf",
+  "south china sea","mediterranean","caribbean","arctic","levant","maghreb","eu","nato","arab world",
+  "western europe","eastern europe","sub-saharan africa","global south","global north",
+]);
+function isValidWarCountry(name: string | null | undefined): boolean {
+  if (!name) return false;
+  const n = String(name).trim().toLowerCase();
+  if (n.length < 2) return false;
+  if (NON_COUNTRY_LABELS.has(n)) return false;
+  // Reject anything that's obviously a region phrase
+  if (/\b(region|theater|theatre|peninsula|continent|bloc|alliance|coast|sea|ocean)\b/.test(n)) return false;
+  return true;
+}
+
+
 // ============ SEEDING ============
 const ARCHETYPE_GUIDE: Record<string, { hint: string; approvalRange: [number, number] }> = {
   experienced: { hint: "Pick seasoned veterans: former senators, governors, generals, agency heads with 20+ year careers. Backstories emphasize competence, institutional knowledge, low-drama professionalism.", approvalRange: [55, 70] },
@@ -1595,7 +1615,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
   if (result.new_conflict?.enemy && (military || []).length > 0) {
     const nc = result.new_conflict;
     const dupe = (conflicts || []).some((cf: any) => (cf.enemy || "").toLowerCase() === (nc.enemy || "").toLowerCase());
-    if (!dupe) {
+    if (!dupe && isValidWarCountry(nc.enemy)) {
       const { data: createdC } = await supabase.from("conflicts").insert({
         campaign_id: campaignId, enemy: nc.enemy, theater: nc.theater || nc.enemy,
         started_week: week, status: "active", escalation: nc.escalation ?? 40,
@@ -1888,13 +1908,14 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
   const inboxRows = (result.inbox_messages || []).slice(0, 5).map((im: any) => {
     const ok = im.sender_kind === "cabinet" ? validStaffIds.has(im.sender_id) : validActorIds.has(im.sender_id);
     if (!ok) return null;
-    let senderName = "", senderRole = "";
+    let senderName = "", senderRole = "", senderCountry = "";
     if (im.sender_kind === "cabinet") {
       const m = (members || []).find((x: any) => x.id === im.sender_id);
       senderName = m?.name || ""; senderRole = m?.role || "";
     } else {
       const w = (world || []).find((x: any) => x.id === im.sender_id);
       senderName = w?.name || ""; senderRole = w?.title || (w?.country ?? "");
+      senderCountry = (w?.country || "").toLowerCase();
     }
     if (!senderName) return null;
     return {
@@ -1904,13 +1925,28 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       subject: im.subject, body: im.body,
       urgency: im.urgency || "normal",
       related_event_title: im.related_event_title || null,
+      _country: senderCountry, _sender_id: im.sender_id,
     };
   }).filter(Boolean);
 
+  // De-spam: at most ONE inbox message per foreign country and per sender per week.
+  // Fixes the "Head of State of Russia + Putin personally" double-message bug.
+  const seenCountry = new Set<string>();
+  const seenSender = new Set<string>();
+  const dedup: any[] = [];
+  for (const row of inboxRows) {
+    if (row._sender_id && seenSender.has(row._sender_id)) continue;
+    if (row._country && seenCountry.has(row._country)) continue;
+    if (row._sender_id) seenSender.add(row._sender_id);
+    if (row._country) seenCountry.add(row._country);
+    const { _country, _sender_id, ...clean } = row;
+    dedup.push(clean);
+  }
+
   // Cap so total unread doesn't exceed 5
   const room = Math.max(0, 10 - unreadCount);
-  if (room > 0 && inboxRows.length > 0) {
-    const toInsert = inboxRows.slice(0, room);
+  if (room > 0 && dedup.length > 0) {
+    const toInsert = dedup.slice(0, room);
     await supabase.from("inbox_messages").insert(toInsert);
     for (const row of toInsert) await mirrorInboxToChat(supabase, row);
   }
@@ -2521,7 +2557,7 @@ Reference these when relevant — your country has interests in them. If a war i
 Stay strictly in character — pursue your nation's/org's interests, not America's. Be diplomatic but firm. 2-5 sentences. Always remember earlier conversations.
 NEVER repeat phrases or arguments you've already used in this conversation. Each reply must bring a new angle, demand, concession, or escalation — not paraphrase what you said before.
 
-ACTIONS HAVE REAL CONSEQUENCES. If the President insults, threatens, sanctions, or attacks your country in this chat, you may RETALIATE in-character: declare war on the US, join an existing US war as an enemy, sponsor a hostile UN resolution against the US, or drastically downgrade relations. If the President is genuinely warm/conciliatory you may ALSO upgrade relations or sponsor a friendly resolution. Pick action_kind honestly based on what your character would actually do — do NOT default to "none" when provoked.`;
+WAR IS THE ABSOLUTE LAST RESORT. Real heads of state do NOT declare war over harsh words, insults, threats, sanctions talk, or a single tense exchange. They posture, recall ambassadors, expel diplomats, sponsor hostile UN resolutions, walk out — they do NOT start a shooting war over a chat. Choose action_kind='declare_war_on_us' ONLY if ALL of these are true: (1) your relation with the US is already <= 20, (2) the President in THIS conversation has either ordered an actual military strike on your soil, an invasion, an assassination attempt on you, or made an explicit, credible, imminent ultimatum of attack (not a vague threat), AND (3) your specific character (per persona) is genuinely the type who would respond by formally declaring war (most leaders are not — even hostile ones prefer proxies, cyber, and gray-zone tactics). Same extreme bar for 'join_war_against_us'. If you are merely angry, insulted, or threatened, pick 'downgrade_to_hostile' or sponsor a hostile UN resolution — NEVER war. When in doubt, do NOT pick war.`;
 
   const tool = { type: "function", function: { name: "leader_reply", parameters: {
     type: "object", properties: {
@@ -2545,7 +2581,21 @@ ACTIONS HAVE REAL CONSEQUENCES. If the President insults, threatens, sanctions, 
 
   const reply = typeof result === "string" ? result : (result.reply || "");
   const relDelta = clamp(Number(result.relation_delta ?? 0), -40, 25);
-  const actionKind = result.action_kind || "none";
+  let actionKind = result.action_kind || "none";
+
+  // SERVER GATE: making it genuinely hard to provoke a war through chat.
+  // Require an extremely hostile pre-existing relation AND explicit war-trigger language
+  // in this exact user message. Otherwise downgrade the action to a non-war response.
+  if (actionKind === "declare_war_on_us" || actionKind === "join_war_against_us") {
+    const msgL = String(message || "").toLowerCase();
+    const hasWarTrigger =
+      /\b(invade|invasion|airstrike|air strike|nuke|nuclear strike|bomb you|bombing|first strike|assassinat|kill you|wipe (you|your country) (off|out)|regime change|24 hours|ultimatum|declare war|attack you|march on)\b/.test(msgL);
+    const relOk = (actor.relation || 50) <= 20;
+    if (!(hasWarTrigger && relOk)) {
+      actionKind = (actor.relation || 50) <= 35 ? "downgrade_to_hostile" : "none";
+    }
+  }
+
   const sideEffects: any = { action_kind: actionKind };
 
   await supabase.from("chat_messages").insert({
@@ -2964,24 +3014,30 @@ Active conflicts: ${JSON.stringify(((c.active_events || []) as any[]).slice(0, 4
 
   // Optional new conflict
   let newConflictId: string | null = null;
-  if (r.new_conflict?.enemy) {
+  if (r.new_conflict?.enemy && isValidWarCountry(r.new_conflict.enemy)) {
     const nc = r.new_conflict;
-    const { data: created } = await supabase.from("conflicts").insert({
-      campaign_id, enemy: nc.enemy, theater: nc.theater || nc.enemy,
-      started_week: week, status: "escalated",
-      escalation: nc.escalation ?? 85,
-      objective: nc.objective || "End nuclear retaliation cycle",
-      us_deployed: nc.us_deployed || {},
-      enemy_forces: nc.enemy_forces || {},
-      summary: nc.opening_event || `Open conflict erupts after US nuclear strike on ${target}.`,
-    }).select().single();
-    if (created) {
-      newConflictId = created.id;
-      await supabase.from("conflict_events").insert({
-        campaign_id, conflict_id: created.id, week, kind: "world",
-        title: `Nuclear strike on ${target}`,
-        description: r.strike_summary, status: "logged",
-      });
+    const { data: dupConf } = await supabase.from("conflicts")
+      .select("id").eq("campaign_id", campaign_id).ilike("enemy", nc.enemy)
+      .in("status", ["active","escalated"]).maybeSingle();
+    if (dupConf) { newConflictId = dupConf.id; }
+    else {
+      const { data: created } = await supabase.from("conflicts").insert({
+        campaign_id, enemy: nc.enemy, theater: nc.theater || nc.enemy,
+        started_week: week, status: "escalated",
+        escalation: nc.escalation ?? 85,
+        objective: nc.objective || "End nuclear retaliation cycle",
+        us_deployed: nc.us_deployed || {},
+        enemy_forces: nc.enemy_forces || {},
+        summary: nc.opening_event || `Open conflict erupts after US nuclear strike on ${target}.`,
+      }).select().single();
+      if (created) {
+        newConflictId = created.id;
+        await supabase.from("conflict_events").insert({
+          campaign_id, conflict_id: created.id, week, kind: "world",
+          title: `Nuclear strike on ${target}`,
+          description: r.strike_summary, status: "logged",
+        });
+      }
     }
   }
 
