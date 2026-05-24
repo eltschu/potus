@@ -58,6 +58,8 @@ export default function Campaigns() {
   const [state, setState] = useState("California");
   const [showAdmin, setShowAdmin] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<any>(null);
+  const [values, setValues] = useState<Record<string, Stance>>(() => Object.fromEntries(ISSUES.map(i => [i.key, "neutral" as Stance])));
+  const [archetype, setArchetype] = useState<string>("mixed");
 
   const atCap = !isAdmin && campaigns.length >= CAMPAIGN_CAP;
 
