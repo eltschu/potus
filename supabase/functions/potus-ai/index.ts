@@ -2750,15 +2750,6 @@ async function militaryAction(supabase: any, payload: any) {
   const isHostile = intent === "hostile" || HOSTILE.test(action_type || "") || HOSTILE.test(objective || "");
   if (!isHostile) return { ok: true, war_started: false };
 
-  // Fuzzy-match target against a world_actor country
-  const { data: actors } = await supabase.from("world_actors")
-    .select("country, name, persona, relation, is_key")
-    .eq("campaign_id", campaign_id).eq("kind", "country");
-  const norm = (s: string) => (s || "").toLowerCase();
-  const targetN = norm(target);
-  const actor = (actors || []).find((a: any) =>
-    targetN.includes(norm(a.country)) || norm(a.country).includes(targetN) || targetN.includes(norm(a.name))
-  );
   if (!actor) return { ok: true, war_started: false };
 
   // Existing active conflict against this country?
