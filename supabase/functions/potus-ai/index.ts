@@ -3005,21 +3005,23 @@ Active conflicts: ${JSON.stringify(((c.active_events || []) as any[]).slice(0, 4
       .in("status", ["active","escalated"]).maybeSingle();
     if (dupConf) { newConflictId = dupConf.id; }
     else {
-      campaign_id, enemy: nc.enemy, theater: nc.theater || nc.enemy,
-      started_week: week, status: "escalated",
-      escalation: nc.escalation ?? 85,
-      objective: nc.objective || "End nuclear retaliation cycle",
-      us_deployed: nc.us_deployed || {},
-      enemy_forces: nc.enemy_forces || {},
-      summary: nc.opening_event || `Open conflict erupts after US nuclear strike on ${target}.`,
-    }).select().single();
-    if (created) {
-      newConflictId = created.id;
-      await supabase.from("conflict_events").insert({
-        campaign_id, conflict_id: created.id, week, kind: "world",
-        title: `Nuclear strike on ${target}`,
-        description: r.strike_summary, status: "logged",
-      });
+      const { data: created } = await supabase.from("conflicts").insert({
+        campaign_id, enemy: nc.enemy, theater: nc.theater || nc.enemy,
+        started_week: week, status: "escalated",
+        escalation: nc.escalation ?? 85,
+        objective: nc.objective || "End nuclear retaliation cycle",
+        us_deployed: nc.us_deployed || {},
+        enemy_forces: nc.enemy_forces || {},
+        summary: nc.opening_event || `Open conflict erupts after US nuclear strike on ${target}.`,
+      }).select().single();
+      if (created) {
+        newConflictId = created.id;
+        await supabase.from("conflict_events").insert({
+          campaign_id, conflict_id: created.id, week, kind: "world",
+          title: `Nuclear strike on ${target}`,
+          description: r.strike_summary, status: "logged",
+        });
+      }
     }
   }
 
