@@ -229,7 +229,7 @@ export default function Campaigns() {
               The president will be generated for you and will issue your weekly agenda.
             </p>
           )}
-          <form onSubmit={create} className="space-y-4 max-w-lg">
+          <form onSubmit={(e) => { e.preventDefault(); if (!name.trim()) { toast.error("Name required"); return; } if (mode === "potus") setStep("values"); else create(e); }} className="space-y-4 max-w-lg">
             <div>
               <Label>{mode === "potus" ? "President's name" : "Your name"}</Label>
               <Input required value={name} onChange={e => setName(e.target.value)} placeholder={mode === "potus" ? "Jane Q. Liberty" : "Alex Morgan"} />
@@ -250,12 +250,81 @@ export default function Campaigns() {
             </div>
             <div className="flex gap-3 pt-2">
               <Button type="submit" disabled={busy} className="bg-gradient-presidential text-primary-foreground">
-                {busy ? "Confirming…" : mode === "potus" ? "I do solemnly swear" : "Accept the appointment"}
+                {busy ? "Confirming…" : mode === "potus" ? "Next: Your values →" : "Accept the appointment"}
               </Button>
               <Button type="button" variant="ghost" onClick={() => setStep(mode === "secretary" ? "dept" : "mode")}>← Back</Button>
               <Button type="button" variant="ghost" onClick={reset}>Cancel</Button>
             </div>
           </form>
+        </Card>
+      )}
+
+      {step === "values" && (
+        <Card className="paper p-8 mb-8 seal-border">
+          <h2 className="serif text-2xl font-bold mb-1">Where You Stand</h2>
+          <p className="text-sm text-muted-foreground mb-6">Your positions shape how voters, states, and groups see you. Pick freely — going against your party is allowed but costly.</p>
+          <div className="space-y-3">
+            {ISSUES.map(iss => (
+              <div key={iss.key} className="flex items-center justify-between gap-3 paper p-3 rounded-md">
+                <div className="text-sm font-semibold flex-1 min-w-0">{iss.label}</div>
+                <div className="flex gap-1 shrink-0">
+                  {([
+                    { v: "agree", label: iss.agree },
+                    { v: "neutral", label: "Neutral" },
+                    { v: "disagree", label: iss.disagree },
+                  ] as { v: Stance; label: string }[]).map(opt => (
+                    <button
+                      key={opt.v}
+                      type="button"
+                      onClick={() => setValues(v => ({ ...v, [iss.key]: opt.v }))}
+                      className={`text-[11px] px-2 py-1 rounded border transition-colors ${
+                        values[iss.key] === opt.v
+                          ? "bg-accent text-accent-foreground border-accent"
+                          : "border-border hover:border-accent/50"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-6 flex gap-2">
+            <Button onClick={() => setStep("cabinet")} className="bg-gradient-presidential text-primary-foreground">Next: Build your cabinet →</Button>
+            <Button variant="ghost" onClick={() => setStep("form")}>← Back</Button>
+            <Button variant="ghost" onClick={reset}>Cancel</Button>
+          </div>
+        </Card>
+      )}
+
+      {step === "cabinet" && (
+        <Card className="paper p-8 mb-8 seal-border">
+          <h2 className="serif text-2xl font-bold mb-1">Build Your Cabinet</h2>
+          <p className="text-sm text-muted-foreground mb-6">Different styles bring different competence — and very different drama.</p>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {CABINET_ARCHETYPES.map(a => (
+              <button
+                key={a.key}
+                type="button"
+                onClick={() => setArchetype(a.key)}
+                className={`paper p-5 rounded-md text-left transition-all border-2 ${
+                  archetype === a.key ? "border-accent shadow-presidential" : "border-transparent hover:border-accent/50"
+                }`}
+              >
+                <div className="text-3xl mb-2">{a.emoji}</div>
+                <div className="serif font-bold">{a.label}</div>
+                <div className="text-xs text-muted-foreground mt-1">{a.desc}</div>
+              </button>
+            ))}
+          </div>
+          <div className="mt-6 flex gap-2">
+            <Button disabled={busy} onClick={(e) => create(e as any)} className="bg-gradient-presidential text-primary-foreground">
+              {busy ? "Confirming…" : "I do solemnly swear"}
+            </Button>
+            <Button variant="ghost" onClick={() => setStep("values")}>← Back</Button>
+            <Button variant="ghost" onClick={reset}>Cancel</Button>
+          </div>
         </Card>
       )}
 
