@@ -317,7 +317,23 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
                 {ambassador ? (
                   <>
                     <div className="serif text-xl font-bold">{ambassador.name}</div>
-                    <p className="text-sm text-muted-foreground mt-1">{ambassador.backstory}</p>
+                    {ambMember && (
+                      <div className="flex items-center gap-2 mt-2">
+                        <span className="text-[10px] text-muted-foreground">Approval</span>
+                        <div className="h-2 w-32 bg-muted rounded overflow-hidden">
+                          <div
+                            className={
+                              Number(ambMember.approval) >= 60 ? "h-full bg-success"
+                              : Number(ambMember.approval) >= 40 ? "h-full bg-accent"
+                              : "h-full bg-destructive"
+                            }
+                            style={{ width: `${ambMember.approval}%` }}
+                          />
+                        </div>
+                        <span className="text-xs font-bold">{Math.round(Number(ambMember.approval))}</span>
+                      </div>
+                    )}
+                    <p className="text-sm text-muted-foreground mt-2 leading-relaxed">{ambassador.backstory}</p>
                     <div className="flex gap-2 mt-3 flex-wrap">
                       <Button size="sm" onClick={() => openChat("rep")} className="bg-gradient-presidential text-primary-foreground">
                         <Send className="w-3.5 h-3.5 mr-1.5" /> Brief the Ambassador
@@ -334,6 +350,35 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
                   </>
                 )}
               </Card>
+
+              {ambMember && (
+                <Card className="paper p-4">
+                  <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-2">Recent actions</div>
+                  {(ambMember.last_actions || []).length === 0
+                    ? <p className="text-xs text-muted-foreground italic">No notable actions yet — advance a week to see what they do.</p>
+                    : <ul className="space-y-1.5">
+                        {(ambMember.last_actions || []).slice(0, 8).map((a: any, i: number) => (
+                          <li key={i} className="text-xs"><span className="text-accent font-bold mr-2">W{a.week}</span>{a.action}</li>
+                        ))}
+                      </ul>}
+                </Card>
+              )}
+
+              {ambMember && (
+                <Card className="paper p-4">
+                  <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-2">Recent tweets</div>
+                  {(ambMember.member_tweets || []).length === 0
+                    ? <p className="text-xs text-muted-foreground italic">Nothing posted yet.</p>
+                    : <div className="space-y-2">
+                        {(ambMember.member_tweets || []).slice(0, 3).map((t: any, i: number) => (
+                          <div key={i} className="text-xs border-l-2 border-accent pl-3">
+                            <div className="text-[10px] text-muted-foreground">Week {t.week}</div>
+                            {t.content}
+                          </div>
+                        ))}
+                      </div>}
+                </Card>
+              )}
 
               <Card className="paper p-4">
                 <div className="text-xs uppercase tracking-wider text-muted-foreground mb-1 font-semibold">Secretary-General</div>
