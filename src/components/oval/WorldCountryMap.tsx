@@ -32,7 +32,8 @@ interface Props {
   onSelect: (country: string, actor: Actor | undefined) => void;
 }
 
-function tone(actor: Actor | undefined, inWar: boolean): { fill: string; stroke: string } {
+function tone(actor: Actor | undefined, inWar: boolean, isSelf: boolean): { fill: string; stroke: string } {
+  if (isSelf) return { fill: "hsl(212 85% 38%)", stroke: "hsl(45 95% 60%)" };
   if (inWar) return { fill: "hsl(0 70% 38%)", stroke: "hsl(0 90% 60%)" };
   if (!actor) return { fill: "hsl(220 8% 18%)", stroke: "hsl(220 8% 28%)" };
   const r = actor.relation ?? 50;
