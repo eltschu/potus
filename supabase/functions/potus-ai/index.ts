@@ -3453,7 +3453,7 @@ async function processResignations(supabase: any, campaignId: string, week: numb
       vacant: true, appointed: false, approval: 0,
     }).eq("id", m.id);
 
-    await supabase.from("inbox_messages").insert({
+    const resignRow = {
       campaign_id: campaignId, week,
       sender_kind: "cabinet", sender_id: m.id,
       sender_name: m.name, sender_role: m.role,
@@ -3461,6 +3461,8 @@ async function processResignations(supabase: any, campaignId: string, week: numb
       subject: `Resignation — ${m.role}`,
       body: letter,
       related_event_title: `${m.name} resigns as ${m.role}`,
-    });
+    };
+    await supabase.from("inbox_messages").insert(resignRow);
+    await mirrorInboxToChat(supabase, resignRow);
   }
 }
