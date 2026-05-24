@@ -14,6 +14,30 @@ export type Database = {
   }
   public: {
     Tables: {
+      access_codes: {
+        Row: {
+          code: string
+          created_at: string
+          created_by: string
+          used_at: string | null
+          used_by: string | null
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          created_by: string
+          used_at?: string | null
+          used_by?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          created_by?: string
+          used_at?: string | null
+          used_by?: string | null
+        }
+        Relationships: []
+      }
       banned_users: {
         Row: {
           banned_at: string
@@ -978,6 +1002,24 @@ export type Database = {
         }
         Relationships: []
       }
+      user_credits: {
+        Row: {
+          extra_week_credits: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          extra_week_credits?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          extra_week_credits?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -995,6 +1037,27 @@ export type Database = {
           created_at?: string
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      week_advance_log: {
+        Row: {
+          advanced_at: string
+          campaign_id: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          advanced_at?: string
+          campaign_id: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          advanced_at?: string
+          campaign_id?: string
+          id?: string
           user_id?: string
         }
         Relationships: []
@@ -1105,6 +1168,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_create_access_code: { Args: never; Returns: string }
+      admin_grant_weeks: {
+        Args: { _amount: number; _user_id: string }
+        Returns: undefined
+      }
+      admin_list_access_codes: {
+        Args: never
+        Returns: {
+          code: string
+          created_at: string
+          used_at: string
+          used_by_email: string
+        }[]
+      }
       admin_list_users: {
         Args: never
         Returns: {
@@ -1125,6 +1202,12 @@ export type Database = {
         Returns: boolean
       }
       is_banned: { Args: { _user_id: string }; Returns: boolean }
+      redeem_access_code: { Args: { _code: string }; Returns: boolean }
+      try_consume_week_advance: {
+        Args: { _campaign_id: string }
+        Returns: Json
+      }
+      validate_access_code: { Args: { _code: string }; Returns: boolean }
     }
     Enums: {
       app_role: "admin" | "user"
