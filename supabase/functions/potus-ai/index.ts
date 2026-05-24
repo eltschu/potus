@@ -1615,7 +1615,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
   if (result.new_conflict?.enemy && (military || []).length > 0) {
     const nc = result.new_conflict;
     const dupe = (conflicts || []).some((cf: any) => (cf.enemy || "").toLowerCase() === (nc.enemy || "").toLowerCase());
-    if (!dupe) {
+    if (!dupe && isValidWarCountry(nc.enemy)) {
       const { data: createdC } = await supabase.from("conflicts").insert({
         campaign_id: campaignId, enemy: nc.enemy, theater: nc.theater || nc.enemy,
         started_week: week, status: "active", escalation: nc.escalation ?? 40,
