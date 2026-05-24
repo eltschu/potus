@@ -74,6 +74,26 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: an
   };
   useEffect(() => { loadAll(); }, [campaign.id]);
 
+  // Keep the map colors live — poll world_actors + conflicts every 12s, and refresh on focus.
+  useEffect(() => {
+    const refresh = async () => {
+      const [{ data: wa }, { data: cf }] = await Promise.all([
+        supabase.from("world_actors").select("id, country, name, relation, stance, is_key").eq("campaign_id", campaign.id).eq("kind", "country"),
+        supabase.from("conflicts").select("*").eq("campaign_id", campaign.id).order("started_week", { ascending: false }),
+      ]);
+      if (wa) setWorldActors(wa);
+      if (cf) setConflicts(cf);
+    };
+    const i = setInterval(refresh, 12000);
+    const onVis = () => { if (document.visibilityState === "visible") refresh(); };
+    document.addEventListener("visibilitychange", onVis);
+    const ch = supabase.channel(`sitroom-${campaign.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "world_actors", filter: `campaign_id=eq.${campaign.id}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "conflicts", filter: `campaign_id=eq.${campaign.id}` }, refresh)
+      .subscribe();
+    return () => { clearInterval(i); document.removeEventListener("visibilitychange", onVis); supabase.removeChannel(ch); };
+  }, [campaign.id]);
+
   const send = async () => {
     if (!input.trim()) return;
     const text = input;
