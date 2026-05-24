@@ -156,12 +156,37 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender }: any) => {
       <DialogContent className="max-w-4xl h-[90vh] flex flex-col p-0">
         <DialogHeader className="p-4 border-b">
           <DialogTitle className="serif text-2xl flex items-center gap-2">
-            {active && <button onClick={() => { setActive(null); setChatting(false); }}><ArrowLeft className="w-5 h-5" /></button>}
-            {active ? `${active.name} · ${active.role}` : "Cabinet & Staff"}
+            {(active || gcOpen) && <button onClick={() => { setActive(null); setChatting(false); setGcOpen(false); }}><ArrowLeft className="w-5 h-5" /></button>}
+            {gcOpen ? "Cabinet Group Chat" : active ? `${active.name} · ${active.role}` : "Cabinet & Staff"}
+            {!active && !gcOpen && (
+              <Button size="sm" variant="outline" className="ml-auto" onClick={openGc}>
+                <Users className="w-4 h-4 mr-1.5" /> Group Chat
+              </Button>
+            )}
           </DialogTitle>
         </DialogHeader>
 
-        {!active ? (
+        {gcOpen ? (
+          <>
+            <div ref={gcScrollRef} className="flex-1 overflow-y-auto p-4 space-y-3">
+              {gcMessages.length === 0 && <p className="text-sm text-muted-foreground text-center">Open the floor. Your full cabinet is at the table — they remember your prior chats and letters.</p>}
+              {gcMessages.map(m => (
+                <div key={m.id} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+                  <div className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${m.role === "user" ? "bg-primary text-primary-foreground" : "bg-secondary"}`}>
+                    {m.role !== "user" && <div className="text-[10px] uppercase tracking-wider text-accent font-semibold mb-1">{m.sender_role}: {m.sender_name}</div>}
+                    {m.content}
+                  </div>
+                </div>
+              ))}
+              {gcBusy && <div className="flex justify-start"><div className="bg-secondary rounded-lg px-3 py-2 text-sm"><Loader2 className="w-4 h-4 animate-spin" /></div></div>}
+            </div>
+            <div className="p-3 border-t flex gap-2">
+              <Input value={gcInput} onChange={e => setGcInput(e.target.value)} onKeyDown={e => e.key === "Enter" && !e.shiftKey && sendGc()}
+                placeholder="Address the cabinet…" disabled={gcBusy} />
+              <Button onClick={sendGc} disabled={gcBusy || !gcInput.trim()}><Send className="w-4 h-4" /></Button>
+            </div>
+          </>
+        ) : !active ? (
           <div className="flex-1 overflow-hidden flex flex-col">
             {seeding && (
               <div className="flex items-center gap-2 text-sm text-muted-foreground px-4 pt-3">
