@@ -2188,8 +2188,26 @@ async function cabinetChat(supabase: any, payload: any) {
   if (!c || !member) throw new Error("Not found");
 
   const { data: history } = await supabase
-    .from("chat_messages").select("role, content")
+    .from("chat_messages").select("role, content, scope, sender_name, sender_role")
     .eq("cabinet_member_id", member_id).order("created_at", { ascending: true }).limit(60);
+
+  // Cross-context memory: inbox messages this member sent/received recently,
+  // plus snippets from the full-cabinet group chat where this member spoke.
+  const [{ data: inboxMemory }, { data: gcMemory }] = await Promise.all([
+    supabase.from("inbox_messages")
+      .select("subject, body, week, sender_kind, related_event_title")
+      .eq("campaign_id", campaign_id).eq("sender_id", member_id).eq("sender_kind", "cabinet")
+      .order("created_at", { ascending: false }).limit(8),
+    supabase.from("chat_messages")
+      .select("role, content, sender_name")
+      .eq("campaign_id", campaign_id).eq("scope", "cabinet_group")
+      .order("created_at", { ascending: false }).limit(20),
+  ]);
+  const inboxDigest = (inboxMemory || []).reverse()
+    .map((m: any) => `W${m.week} INBOX [${m.subject}]: ${String(m.body || "").slice(0, 180)}`).join("\n") || "(no recent letters)";
+  const gcDigest = (gcMemory || []).reverse()
+    .map((m: any) => `${m.role === "user" ? "POTUS" : (m.sender_name || "Advisor")}: ${String(m.content || "").slice(0, 140)}`)
+    .join(" | ") || "(no recent cabinet meeting)";
 
   await supabase.from("chat_messages").insert({
     campaign_id, cabinet_member_id: member_id, role: "user", content: message,
@@ -2200,6 +2218,14 @@ Persona: ${member.persona}
 Backstory: ${member.backstory}
 Your approval: ${member.approval}. Recent actions: ${JSON.stringify((member.last_actions || []).slice(0, 5))}
 You speak privately with President ${c.president_name} (${c.party}). Approval ${c.approval}, week ${c.current_week}.
+
+YOU REMEMBER:
+- Recent letters you sent the President via the inbox:
+${inboxDigest}
+- Recent full-cabinet meeting where you were present:
+${gcDigest}
+Refer to these naturally when relevant ("as I wrote you last week…", "as I told the cabinet…").
+
 The President may PERSUADE or PRESSURE you. React in character based on persona, party, your approval, and how reasonable they sound.
 Be concise (2-5 sentences). Address them as Mr./Madam President. Always remember and reference earlier conversations.
 NEVER repeat phrases, framings or arguments you've already used in this chat. Each reply must be substantively new — fresh wording, fresh angle. If the President repeats themselves, push back or escalate rather than re-saying the same thing.`;
