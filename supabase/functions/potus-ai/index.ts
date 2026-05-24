@@ -1313,6 +1313,74 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
         else if (STAFF_MIL_KEYS.has(k)) staffMilAgg[k] = (staffMilAgg[k] || 0) + capped;
       }
     }
+
+    // ====== STAFF MISTAKES ======
+    if (sa.mistake && typeof sa.mistake === "object") {
+      const mk = sa.mistake;
+      const sev = Math.max(1, Math.min(3, Number(mk.severity) || 1));
+      const presHit = typeof mk.presidential_approval_hit === "number"
+        ? Math.max(-8, Math.min(0, mk.presidential_approval_hit))
+        : -(sev * 1.2);
+      result.stat_deltas = result.stat_deltas || {};
+      result.stat_deltas.approval = (Number(result.stat_deltas.approval) || 0) + presHit;
+      // Foreign relations hit
+      if (mk.target_country && typeof mk.target_country === "string") {
+        const tgt = (world || []).find((w: any) =>
+          (w.country || "").toLowerCase() === mk.target_country.toLowerCase());
+        if (tgt) {
+          const { data: w0 } = await supabase.from("world_actors").select("relation").eq("id", tgt.id).single();
+          await supabase.from("world_actors").update({
+            relation: clamp((w0?.relation ?? 50) - sev * 5, 0, 100),
+            stance: sev >= 2 ? "hostile" : "critical",
+          }).eq("id", tgt.id);
+        }
+      }
+      // Internal sabotage of another staffer
+      if (mk.target_member_id && mk.target_member_id !== sa.member_id) {
+        const { data: tm } = await supabase.from("cabinet_members").select("approval").eq("id", mk.target_member_id).maybeSingle();
+        if (tm) await supabase.from("cabinet_members").update({
+          approval: clamp(Number(tm.approval || 50) - sev * 3, 0, 100),
+        }).eq("id", mk.target_member_id);
+      }
+      // X backlash → angry tweets row (negative quote-tweet)
+      if (mk.x_backlash) {
+        try {
+          await supabase.from("tweets").insert({
+            campaign_id: campaignId, week,
+            author_handle: `@${(member.name || "staff").split(" ").pop()?.toLowerCase() || "staff"}`,
+            author_name: member.name, author_type: "staff",
+            content: `🤦 ${mk.description}`, likes: 0, retweets: 0,
+          });
+        } catch {}
+      }
+      // Log it on the member as a "(mistake)" action note
+      const noteList = [{ week, action: `⚠️ MISTAKE — ${mk.description}` }, ...newActions].slice(0, 12);
+      await supabase.from("cabinet_members").update({
+        last_actions: noteList,
+        approval: clamp(newApproval - sev * 3, 0, 100),
+      }).eq("id", sa.member_id);
+      // Agenda disruption flag
+      if (mk.agenda_disruption) {
+        const { data: cc } = await supabase.from("campaigns").select("weekly_agenda").eq("id", campaignId).single();
+        await supabase.from("campaigns").update({
+          weekly_agenda: { ...(cc?.weekly_agenda || {}), disrupted_by: member.name, disruption_note: mk.description },
+        }).eq("id", campaignId);
+      }
+      // Notify POTUS via inbox so they actually see it
+      const inboxRow = {
+        campaign_id: campaignId, week,
+        sender_kind: "cabinet", sender_id: sa.member_id,
+        sender_name: member.name, sender_role: member.role,
+        urgency: sev >= 2 ? "urgent" : "normal",
+        subject: `Damage control: ${String(mk.kind || "incident").toUpperCase()}`,
+        body: `Mr./Madam President — ${mk.description}\n\nI take full responsibility. Awaiting your guidance on how you'd like me to respond publicly.`,
+        related_event_title: `${member.name} ${mk.kind}`,
+      };
+      try {
+        await supabase.from("inbox_messages").insert(inboxRow);
+        await mirrorInboxToChat(supabase, inboxRow);
+      } catch {}
+    }
   }
   const staffAvgApproval = staffCount > 0 ? staffSum / staffCount : 50;
 
