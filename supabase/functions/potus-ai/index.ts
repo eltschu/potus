@@ -325,7 +325,7 @@ Deno.serve(async (req) => {
 
     const { action, ...payload } = await req.json();
 
-    if (action === "seed_cabinet") return json(await seedCabinet(supabase, payload.campaign_id));
+    if (action === "seed_cabinet") return json(await seedCabinet(supabase, payload.campaign_id, payload.archetype, payload.values_positions));
     if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id));
     if (action === "advance_week") return json(await advanceWeek(supabase, payload.campaign_id));
     if (action === "tweet_reactions") return json(await tweetReactions(supabase, payload));
