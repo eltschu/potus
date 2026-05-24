@@ -2262,6 +2262,19 @@ async function cabinetGroupChat(supabase: any, payload: any) {
     .eq("campaign_id", campaign_id).eq("scope", "cabinet_group")
     .order("created_at", { ascending: true }).limit(60);
 
+  // Memory: recent letters from any of these advisors to POTUS (so they keep
+  // their stated positions consistent across inbox/private chat/group meeting).
+  const advisorIds = advisors.map((a: any) => a.id);
+  const { data: recentInbox } = await supabase
+    .from("inbox_messages")
+    .select("sender_name, sender_role, subject, body, week")
+    .eq("campaign_id", campaign_id).eq("sender_kind", "cabinet")
+    .in("sender_id", advisorIds)
+    .order("created_at", { ascending: false }).limit(10);
+  const inboxDigest = (recentInbox || []).reverse()
+    .map((m: any) => `W${m.week} [${m.sender_role}] ${m.sender_name}: "${m.subject}" — ${String(m.body || "").slice(0, 140)}`)
+    .join("\n") || "(no recent letters)";
+
   await supabase.from("chat_messages").insert({
     campaign_id, role: "user", content: message, scope: "cabinet_group",
     sender_name: c.president_name, sender_role: "President",
