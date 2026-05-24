@@ -18,8 +18,30 @@ const CAMPAIGN_CAP = 3;
 const PARTIES = ["Democratic", "Republican", "Independent"];
 const STATES = ["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","Florida","Georgia","Hawaii","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada","New Hampshire","New Jersey","New Mexico","New York","North Carolina","North Dakota","Ohio","Oklahoma","Oregon","Pennsylvania","Rhode Island","South Carolina","South Dakota","Tennessee","Texas","Utah","Vermont","Virginia","Washington","West Virginia","Wisconsin","Wyoming"];
 
-type Step = "list" | "mode" | "dept" | "form";
+type Step = "list" | "mode" | "dept" | "form" | "values" | "cabinet";
 type Mode = "potus" | "secretary";
+type Stance = "agree" | "neutral" | "disagree";
+
+const ISSUES: { key: string; label: string; agree: string; disagree: string }[] = [
+  { key: "abortion", label: "Abortion rights", agree: "Pro-choice", disagree: "Pro-life" },
+  { key: "guns", label: "Stricter gun control", agree: "Stricter laws", disagree: "Protect 2A" },
+  { key: "healthcare", label: "Universal healthcare", agree: "Single-payer", disagree: "Private market" },
+  { key: "immigration", label: "Open immigration", agree: "More open", disagree: "Restrict" },
+  { key: "climate", label: "Aggressive climate action", agree: "Green New Deal", disagree: "Drill, baby, drill" },
+  { key: "taxes", label: "Higher taxes on the wealthy", agree: "Tax the rich", disagree: "Cut taxes" },
+  { key: "military", label: "Larger military budget", agree: "Boost defense", disagree: "Cut Pentagon" },
+  { key: "trade", label: "Free trade & globalism", agree: "Free trade", disagree: "Protectionism" },
+  { key: "lgbtq", label: "Expand LGBTQ+ rights", agree: "Expand", disagree: "Roll back" },
+  { key: "deathpenalty", label: "Death penalty", agree: "Support", disagree: "Abolish" },
+];
+
+const CABINET_ARCHETYPES: { key: string; label: string; desc: string; emoji: string }[] = [
+  { key: "experienced", label: "Experienced Veterans", desc: "Seasoned hands. Competent, low drama, sometimes boring.", emoji: "🎖️" },
+  { key: "young", label: "Young & Hungry", desc: "Fresh faces, big ideas, frequent rookie mistakes.", emoji: "🚀" },
+  { key: "mixed", label: "Mixed Team of Rivals", desc: "A balance of vets, rising stars, and outsiders.", emoji: "⚖️" },
+  { key: "populist", label: "Populist Outsiders", desc: "Celebrities, CEOs, podcasters. Loud, unpredictable, gaffe-prone.", emoji: "📣" },
+  { key: "loyalists", label: "Loyalists First", desc: "Devoted to you. Some skilled, many not — blinded by loyalty.", emoji: "🤝" },
+];
 
 export default function Campaigns() {
   const { signOut, user } = useAuth();
@@ -36,6 +58,8 @@ export default function Campaigns() {
   const [state, setState] = useState("California");
   const [showAdmin, setShowAdmin] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<any>(null);
+  const [values, setValues] = useState<Record<string, Stance>>(() => Object.fromEntries(ISSUES.map(i => [i.key, "neutral" as Stance])));
+  const [archetype, setArchetype] = useState<string>("mixed");
 
   const atCap = !isAdmin && campaigns.length >= CAMPAIGN_CAP;
 
@@ -56,7 +80,7 @@ export default function Campaigns() {
     load();
   };
 
-  const reset = () => { setStep("list"); setMode("potus"); setDeptKey(null); setName(""); };
+  const reset = () => { setStep("list"); setMode("potus"); setDeptKey(null); setName(""); setArchetype("mixed"); setValues(Object.fromEntries(ISSUES.map(i => [i.key, "neutral" as Stance]))); };
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,6 +103,8 @@ export default function Campaigns() {
         polling: {},
         state_approval: {},
         mode,
+        values_positions: mode === "potus" ? values : {},
+        cabinet_archetype: mode === "potus" ? archetype : "mixed",
       };
       if (mode === "potus") {
         baseInsert.president_name = name;
@@ -91,7 +117,7 @@ export default function Campaigns() {
       const { data, error } = await supabase.from("campaigns").insert(baseInsert).select().single();
       if (error) throw error;
       if (mode === "potus") {
-        supabase.functions.invoke("potus-ai", { body: { action: "seed_cabinet", campaign_id: data.id } });
+        supabase.functions.invoke("potus-ai", { body: { action: "seed_cabinet", campaign_id: data.id, archetype, values_positions: values } });
         toast.success(`${name} sworn in as President`);
       } else {
         // Seed cabinet (incl. president persona generation) + dept staff
@@ -203,7 +229,7 @@ export default function Campaigns() {
               The president will be generated for you and will issue your weekly agenda.
             </p>
           )}
-          <form onSubmit={create} className="space-y-4 max-w-lg">
+          <form onSubmit={(e) => { e.preventDefault(); if (!name.trim()) { toast.error("Name required"); return; } if (mode === "potus") setStep("values"); else create(e); }} className="space-y-4 max-w-lg">
             <div>
               <Label>{mode === "potus" ? "President's name" : "Your name"}</Label>
               <Input required value={name} onChange={e => setName(e.target.value)} placeholder={mode === "potus" ? "Jane Q. Liberty" : "Alex Morgan"} />
@@ -224,12 +250,81 @@ export default function Campaigns() {
             </div>
             <div className="flex gap-3 pt-2">
               <Button type="submit" disabled={busy} className="bg-gradient-presidential text-primary-foreground">
-                {busy ? "Confirming…" : mode === "potus" ? "I do solemnly swear" : "Accept the appointment"}
+                {busy ? "Confirming…" : mode === "potus" ? "Next: Your values →" : "Accept the appointment"}
               </Button>
               <Button type="button" variant="ghost" onClick={() => setStep(mode === "secretary" ? "dept" : "mode")}>← Back</Button>
               <Button type="button" variant="ghost" onClick={reset}>Cancel</Button>
             </div>
           </form>
+        </Card>
+      )}
+
+      {step === "values" && (
+        <Card className="paper p-8 mb-8 seal-border">
+          <h2 className="serif text-2xl font-bold mb-1">Where You Stand</h2>
+          <p className="text-sm text-muted-foreground mb-6">Your positions shape how voters, states, and groups see you. Pick freely — going against your party is allowed but costly.</p>
+          <div className="space-y-3">
+            {ISSUES.map(iss => (
+              <div key={iss.key} className="flex items-center justify-between gap-3 paper p-3 rounded-md">
+                <div className="text-sm font-semibold flex-1 min-w-0">{iss.label}</div>
+                <div className="flex gap-1 shrink-0">
+                  {([
+                    { v: "agree", label: iss.agree },
+                    { v: "neutral", label: "Neutral" },
+                    { v: "disagree", label: iss.disagree },
+                  ] as { v: Stance; label: string }[]).map(opt => (
+                    <button
+                      key={opt.v}
+                      type="button"
+                      onClick={() => setValues(v => ({ ...v, [iss.key]: opt.v }))}
+                      className={`text-[11px] px-2 py-1 rounded border transition-colors ${
+                        values[iss.key] === opt.v
+                          ? "bg-accent text-accent-foreground border-accent"
+                          : "border-border hover:border-accent/50"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-6 flex gap-2">
+            <Button onClick={() => setStep("cabinet")} className="bg-gradient-presidential text-primary-foreground">Next: Build your cabinet →</Button>
+            <Button variant="ghost" onClick={() => setStep("form")}>← Back</Button>
+            <Button variant="ghost" onClick={reset}>Cancel</Button>
+          </div>
+        </Card>
+      )}
+
+      {step === "cabinet" && (
+        <Card className="paper p-8 mb-8 seal-border">
+          <h2 className="serif text-2xl font-bold mb-1">Build Your Cabinet</h2>
+          <p className="text-sm text-muted-foreground mb-6">Different styles bring different competence — and very different drama.</p>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {CABINET_ARCHETYPES.map(a => (
+              <button
+                key={a.key}
+                type="button"
+                onClick={() => setArchetype(a.key)}
+                className={`paper p-5 rounded-md text-left transition-all border-2 ${
+                  archetype === a.key ? "border-accent shadow-presidential" : "border-transparent hover:border-accent/50"
+                }`}
+              >
+                <div className="text-3xl mb-2">{a.emoji}</div>
+                <div className="serif font-bold">{a.label}</div>
+                <div className="text-xs text-muted-foreground mt-1">{a.desc}</div>
+              </button>
+            ))}
+          </div>
+          <div className="mt-6 flex gap-2">
+            <Button disabled={busy} onClick={(e) => create(e as any)} className="bg-gradient-presidential text-primary-foreground">
+              {busy ? "Confirming…" : "I do solemnly swear"}
+            </Button>
+            <Button variant="ghost" onClick={() => setStep("values")}>← Back</Button>
+            <Button variant="ghost" onClick={reset}>Cancel</Button>
+          </div>
         </Card>
       )}
 

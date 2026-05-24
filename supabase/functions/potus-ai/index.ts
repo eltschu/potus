@@ -325,7 +325,7 @@ Deno.serve(async (req) => {
 
     const { action, ...payload } = await req.json();
 
-    if (action === "seed_cabinet") return json(await seedCabinet(supabase, payload.campaign_id));
+    if (action === "seed_cabinet") return json(await seedCabinet(supabase, payload.campaign_id, payload.archetype, payload.values_positions));
     if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id));
     if (action === "advance_week") return json(await advanceWeek(supabase, payload.campaign_id));
     if (action === "tweet_reactions") return json(await tweetReactions(supabase, payload));
@@ -405,9 +405,68 @@ function defaultCongress() {
 }
 
 // ============ SEEDING ============
-async function seedCabinet(supabase: any, campaignId: string) {
+const ARCHETYPE_GUIDE: Record<string, { hint: string; approvalRange: [number, number] }> = {
+  experienced: { hint: "Pick seasoned veterans: former senators, governors, generals, agency heads with 20+ year careers. Backstories emphasize competence, institutional knowledge, low-drama professionalism.", approvalRange: [55, 70] },
+  young: { hint: "Pick young (early 30s-40s), ambitious newcomers: rising-star House members, tech entrepreneurs, advocacy leaders, first-time appointees. Backstories emphasize fresh ideas, idealism, lack of executive experience, prone to rookie mistakes.", approvalRange: [40, 55] },
+  mixed: { hint: "Balanced team of rivals: mix grizzled veterans, ambitious young stars, and a couple of unconventional outsiders. Varied competence and ideology.", approvalRange: [45, 65] },
+  populist: { hint: "Populist outsiders: celebrities, billionaire CEOs, TV personalities, podcasters, military influencers. Loud, media-savvy, no government experience, gaffe-prone, unpredictable. Backstories should be flashy and unconventional.", approvalRange: [35, 60] },
+  loyalists: { hint: "Personal loyalists to the president: longtime friends, donors, family allies, campaign staff promoted above their pay grade. A few are genuinely qualified, most are not — all are blindly loyal and will defend the president even when wrong.", approvalRange: [35, 55] },
+};
+
+function summarizeValues(vp: Record<string, string> | null | undefined) {
+  if (!vp || typeof vp !== "object") return "centrist on most issues";
+  const ISSUE_LABELS: Record<string, { agree: string; disagree: string }> = {
+    abortion: { agree: "pro-choice", disagree: "pro-life" },
+    guns: { agree: "supports gun control", disagree: "pro-2A" },
+    healthcare: { agree: "supports universal healthcare", disagree: "free-market healthcare" },
+    immigration: { agree: "pro-immigration", disagree: "immigration restrictionist" },
+    climate: { agree: "aggressive climate action", disagree: "fossil-fuel friendly" },
+    taxes: { agree: "tax the wealthy", disagree: "tax cutter" },
+    military: { agree: "defense hawk", disagree: "defense cutter" },
+    trade: { agree: "free trader", disagree: "protectionist" },
+    lgbtq: { agree: "expand LGBTQ+ rights", disagree: "traditional values" },
+    deathpenalty: { agree: "supports death penalty", disagree: "abolitionist" },
+  };
+  const parts: string[] = [];
+  for (const [k, v] of Object.entries(vp)) {
+    const l = ISSUE_LABELS[k];
+    if (!l || v === "neutral") continue;
+    if (v === "agree") parts.push(l.agree);
+    else if (v === "disagree") parts.push(l.disagree);
+  }
+  return parts.length ? parts.join(", ") : "centrist on most issues";
+}
+
+// Apply value-based state approval modifiers. Red states reward conservative positions, blue states reward liberal ones.
+const BLUE_STATES = ["California","New York","Massachusetts","Washington","Oregon","Illinois","Vermont","Hawaii","Maryland","Connecticut","New Jersey","Rhode Island","Delaware","Colorado","Minnesota","New Mexico","Virginia"];
+const RED_STATES = ["Texas","Florida","Tennessee","Alabama","Mississippi","Louisiana","Oklahoma","Kentucky","West Virginia","South Carolina","Arkansas","Idaho","Wyoming","North Dakota","South Dakota","Montana","Indiana","Missouri","Kansas","Nebraska","Utah","Alaska"];
+
+function computeValueStateApproval(vp: Record<string, string> | null | undefined): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!vp) return out;
+  // Score: +1 for each liberal position, -1 for each conservative. Range roughly -10..+10.
+  const LIB: Record<string, "agree" | "disagree"> = {
+    abortion: "agree", guns: "agree", healthcare: "agree", immigration: "agree", climate: "agree",
+    taxes: "agree", military: "disagree", trade: "agree", lgbtq: "agree", deathpenalty: "disagree",
+  };
+  let score = 0;
+  for (const [k, libSide] of Object.entries(LIB)) {
+    const v = vp[k];
+    if (!v || v === "neutral") continue;
+    score += v === libSide ? 1 : -1;
+  }
+  for (const s of BLUE_STATES) out[s] = clamp(50 + score * 2, 25, 80);
+  for (const s of RED_STATES) out[s] = clamp(50 - score * 2, 25, 80);
+  return out;
+}
+
+async function seedCabinet(supabase: any, campaignId: string, archetype?: string, valuesPositions?: Record<string, string>) {
   const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaignId).single();
   if (!c) throw new Error("Campaign not found");
+
+  const arche = archetype || c.cabinet_archetype || "mixed";
+  const vp = valuesPositions || c.values_positions || {};
+  const archeMeta = ARCHETYPE_GUIDE[arche] || ARCHETYPE_GUIDE.mixed;
 
   // Find which roles already exist; only generate missing ones.
   const { data: existing } = await supabase.from("cabinet_members")
@@ -416,7 +475,6 @@ async function seedCabinet(supabase: any, campaignId: string) {
   const missing = STAFF_DEFS.filter(r => !haveRoles.has(r.role.toLowerCase()));
 
   if (missing.length === 0) {
-    // Still backfill mil/congress defaults if absent
     if (!c.military_stats || Object.keys(c.military_stats).length === 0) {
       await supabase.from("campaigns").update({
         military_stats: defaultMilStats(),
@@ -426,10 +484,12 @@ async function seedCabinet(supabase: any, campaignId: string) {
     return { ok: true, added: 0 };
   }
 
+  const valuesSummary = summarizeValues(vp);
+
   const result = await callAI(
     [
-      { role: "system", content: "You generate plausible FICTIONAL US officials. Do NOT use the names of real living politicians, real cabinet members, celebrities, or other real public figures — invent original names every time (collisions with a real private citizen are fine but never deliberately reuse a famous real person). For political appointees match the president's party. For institutional roles (Speaker, Fed Chair, Senate leaders, Chief Justice) use realistic balance — they may be adversarial. Backstories should be 2-3 sentences with concrete career history, hometown, ideology, quirks." },
-      { role: "user", content: `President: ${c.president_name} (${c.party}). Generate officials for: ${missing.map(r => r.role).join(", ")}` },
+      { role: "system", content: `You generate plausible FICTIONAL US officials. Do NOT use the names of real living politicians, real cabinet members, celebrities, or other real public figures — invent original names every time. Match the president's party for political appointees. For institutional roles (Speaker, Fed Chair, Senate leaders, Chief Justice) use realistic balance. Backstories are 2-3 sentences with concrete career history, hometown, ideology, quirks.\n\nCABINET STYLE — ${arche.toUpperCase()}: ${archeMeta.hint}` },
+      { role: "user", content: `President: ${c.president_name} (${c.party}). Stated values: ${valuesSummary}. Generate officials matching the "${arche}" cabinet style for these roles: ${missing.map(r => r.role).join(", ")}` },
     ],
     {
       tool: {
@@ -458,6 +518,7 @@ async function seedCabinet(supabase: any, campaignId: string) {
     },
   );
 
+  const [aMin, aMax] = archeMeta.approvalRange;
   const rows = (result.officials || []).map((o: any) => {
     const meta = STAFF_DEFS.find(r => r.role.toLowerCase() === o.role.toLowerCase());
     return {
@@ -465,11 +526,21 @@ async function seedCabinet(supabase: any, campaignId: string) {
       persona: o.persona, backstory: o.backstory,
       category: meta?.category ?? "other",
       appointable: meta?.appointable ?? true,
-      appointed: true, approval: 50, vacant: false,
+      appointed: true,
+      approval: Math.round(aMin + Math.random() * (aMax - aMin)),
+      vacant: false,
     };
   }).filter((r: any) => missing.find(m => m.role.toLowerCase() === r.role.toLowerCase()));
 
   if (rows.length) await supabase.from("cabinet_members").insert(rows);
+
+  // Seed initial state_approval bias from chosen values (only if empty).
+  if (!c.state_approval || Object.keys(c.state_approval).length === 0) {
+    const stateApproval = computeValueStateApproval(vp);
+    if (Object.keys(stateApproval).length) {
+      await supabase.from("campaigns").update({ state_approval: stateApproval }).eq("id", campaignId);
+    }
+  }
 
   if (!c.military_stats || Object.keys(c.military_stats).length === 0) {
     await supabase.from("campaigns").update({
@@ -478,11 +549,9 @@ async function seedCabinet(supabase: any, campaignId: string) {
     }).eq("id", campaignId);
   }
 
-  // Keep campaigns.un_ambassador JSON in sync with the cabinet_members row
-  // (legacy callers still read it).
   await syncUnAmbassadorJson(supabase, campaignId);
 
-  return { ok: true, added: rows.length };
+  return { ok: true, added: rows.length, archetype: arche };
 }
 
 // Mirror the UN Ambassador cabinet_members row into the legacy
