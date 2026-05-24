@@ -11,7 +11,6 @@ import { toast } from "sonner";
 
 const CATEGORIES = [
   { key: "cabinet", label: "Cabinet" },
-  { key: "department", label: "Department" },
   { key: "wh_staff", label: "WH Staff" },
   { key: "other", label: "Other" },
 ];
