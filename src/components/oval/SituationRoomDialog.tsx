@@ -9,11 +9,16 @@ import { Send, Loader2, Crosshair, Shield, Activity, AlertTriangle, Radio, Ancho
 import { toast } from "sonner";
 import { WorldCountryMap } from "./WorldCountryMap";
 
-const ACTION_TYPES = [
-  "Airstrike", "Drone Strike", "Special Ops Raid", "Naval Deployment",
-  "Troop Deployment", "Cyber Operation", "Covert Operation",
-  "Show of Force", "Peacekeeping Mission", "Humanitarian Intervention",
+const HOSTILE_ACTIONS = [
+  "Airstrike", "Drone Strike", "Special Ops Raid", "Naval Blockade",
+  "Cyber Attack", "Covert Sabotage", "Show of Force",
 ];
+const FRIENDLY_ACTIONS = [
+  "Troop Deployment (basing)", "Foreign Aid Package", "Military Equipment Transfer",
+  "Joint Military Exercise", "Humanitarian Relief", "Intelligence Sharing",
+  "Diplomatic Visit", "Peacekeeping Mission",
+];
+const ACTION_TYPES = [...HOSTILE_ACTIONS, ...FRIENDLY_ACTIONS];
 
 const THREAT: Record<string, { label: string; bg: string; ring: string }> = {
   calm:     { label: "DEFCON 5", bg: "bg-emerald-600", ring: "ring-emerald-400" },
@@ -68,6 +73,26 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: an
     setConflicts(cf || []); setConflictEvents(ce || []); setWorldActors(wa || []);
   };
   useEffect(() => { loadAll(); }, [campaign.id]);
+
+  // Keep the map colors live — poll world_actors + conflicts every 12s, and refresh on focus.
+  useEffect(() => {
+    const refresh = async () => {
+      const [{ data: wa }, { data: cf }] = await Promise.all([
+        supabase.from("world_actors").select("id, country, name, relation, stance, is_key").eq("campaign_id", campaign.id).eq("kind", "country"),
+        supabase.from("conflicts").select("*").eq("campaign_id", campaign.id).order("started_week", { ascending: false }),
+      ]);
+      if (wa) setWorldActors(wa);
+      if (cf) setConflicts(cf);
+    };
+    const i = setInterval(refresh, 12000);
+    const onVis = () => { if (document.visibilityState === "visible") refresh(); };
+    document.addEventListener("visibilitychange", onVis);
+    const ch = supabase.channel(`sitroom-${campaign.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "world_actors", filter: `campaign_id=eq.${campaign.id}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "conflicts", filter: `campaign_id=eq.${campaign.id}` }, refresh)
+      .subscribe();
+    return () => { clearInterval(i); document.removeEventListener("visibilitychange", onVis); supabase.removeChannel(ch); };
+  }, [campaign.id]);
 
   const send = async () => {
     if (!input.trim()) return;
@@ -140,10 +165,9 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: an
         </div>
 
         <Tabs defaultValue="report" className="flex-1 overflow-hidden flex flex-col">
-          <TabsList className="mx-4 mt-3 grid grid-cols-6 bg-zinc-900 border border-zinc-800">
+          <TabsList className="mx-4 mt-3 grid grid-cols-5 bg-zinc-900 border border-zinc-800">
             <TabsTrigger value="report" className="data-[state=active]:bg-amber-600/20 data-[state=active]:text-amber-400 text-xs"><Activity className="w-3 h-3 mr-1" />Sitrep</TabsTrigger>
             <TabsTrigger value="map" className="data-[state=active]:bg-amber-600/20 data-[state=active]:text-amber-400 text-xs"><MapIcon className="w-3 h-3 mr-1" />Map</TabsTrigger>
-            <TabsTrigger value="orders" className="data-[state=active]:bg-amber-600/20 data-[state=active]:text-amber-400 text-xs"><ClipboardList className="w-3 h-3 mr-1" />Ops</TabsTrigger>
             <TabsTrigger value="conflicts" className="data-[state=active]:bg-red-600/20 data-[state=active]:text-red-400 text-xs relative">
               <Swords className="w-3 h-3 mr-1" />Wars
               {conflicts.filter(c=>c.status==="active"||c.status==="escalated").length>0 && (
@@ -198,18 +222,6 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: an
           {/* WORLD MAP — interactive */}
           <TabsContent value="map" className="flex-1 overflow-y-auto p-4 space-y-4">
             <WorldMapPanel
-              campaign={campaign}
-              actors={worldActors}
-              conflicts={conflicts}
-              actions={actions}
-              secretaryAdvisory={!!secretaryAdvisory}
-              onChange={loadAll}
-            />
-          </TabsContent>
-
-          {/* OPERATIONS — classic orders form */}
-          <TabsContent value="orders" className="flex-1 overflow-y-auto p-4 space-y-4">
-            <OrdersPanel
               campaign={campaign}
               actors={worldActors}
               conflicts={conflicts}
@@ -589,16 +601,20 @@ function OrdersPanel({ campaign, actors, conflicts, actions, secretaryAdvisory, 
 }
 
 function CountryActionDialog({ campaign, actor, conflict, secretaryAdvisory, onClose, onDone }: any) {
-  const [actionType, setActionType] = useState(ACTION_TYPES[0]);
+  const [intent, setIntent] = useState<"friendly" | "hostile">(conflict ? "hostile" : "friendly");
+  const list = intent === "hostile" ? HOSTILE_ACTIONS : FRIENDLY_ACTIONS;
+  const [actionType, setActionType] = useState(list[0]);
+  useEffect(() => { setActionType((intent === "hostile" ? HOSTILE_ACTIONS : FRIENDLY_ACTIONS)[0]); }, [intent]);
   const [objective, setObjective] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const isSelf = (actor.country || "").toLowerCase() === "united states";
 
   const submit = async () => {
     if (!objective.trim()) return;
     setBusy(true);
     try {
       if (conflict) {
-        // Active war → log as a conflict order using the strike-style form.
         const { error } = await supabase.functions.invoke("potus-ai", {
           body: {
             action: "conflict_order", campaign_id: campaign.id, conflict_id: conflict.id,
@@ -608,20 +624,39 @@ function CountryActionDialog({ campaign, actor, conflict, secretaryAdvisory, onC
         if (error) throw error;
         toast.success(`${actionType} on ${actor.country} logged. Resolves next week.`);
       } else {
-        // No war yet → standard military action (may start one if hostile).
         const { error } = await supabase.functions.invoke("potus-ai", {
           body: {
             action: "military_action", campaign_id: campaign.id,
             action_type: actionType, target: actor.country, objective,
+            intent,
           },
         });
         if (error) throw error;
-        toast.success(`${actionType} on ${actor.country} ordered.`);
+        toast.success(
+          intent === "hostile"
+            ? `${actionType} on ${actor.country} ordered — war opens in Wars tab.`
+            : `${actionType} with ${actor.country} dispatched. Relations updated.`
+        );
       }
       onDone();
     } catch (e: any) { toast.error(e.message); }
     finally { setBusy(false); }
   };
+
+  if (isSelf) {
+    return (
+      <Dialog open onOpenChange={onClose}>
+        <DialogContent className="max-w-md bg-zinc-950 text-zinc-100 border-zinc-800 font-mono">
+          <div className="text-center py-6">
+            <Flag className="w-10 h-10 mx-auto mb-3 text-blue-400" />
+            <div className="text-lg font-bold text-blue-300">United States — Homeland</div>
+            <p className="text-xs text-zinc-400 mt-2">Domestic operations are run from the Oval Office, not the Situation Room map.</p>
+            <Button onClick={onClose} className="mt-4 bg-zinc-800 hover:bg-zinc-700">Close</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open onOpenChange={onClose}>
@@ -637,21 +672,42 @@ function CountryActionDialog({ campaign, actor, conflict, secretaryAdvisory, onC
           <button onClick={onClose} className="text-zinc-500 hover:text-zinc-200"><X className="w-4 h-4" /></button>
         </div>
         <div className="space-y-3">
+          {!conflict && (
+            <div className="grid grid-cols-2 gap-1 bg-zinc-900 p-1 rounded border border-zinc-800">
+              <button onClick={() => setIntent("friendly")}
+                className={`text-xs font-bold py-2 rounded ${intent === "friendly" ? "bg-emerald-700 text-white" : "text-zinc-400 hover:text-zinc-100"}`}>
+                <Handshake className="w-3 h-3 inline mr-1" /> COOPERATIVE
+              </button>
+              <button onClick={() => setIntent("hostile")}
+                className={`text-xs font-bold py-2 rounded ${intent === "hostile" ? "bg-red-700 text-white" : "text-zinc-400 hover:text-zinc-100"}`}>
+                <Swords className="w-3 h-3 inline mr-1" /> OFFENSIVE
+              </button>
+            </div>
+          )}
           <select value={actionType} onChange={e => setActionType(e.target.value)}
             className="w-full bg-zinc-950 border border-zinc-700 rounded px-3 py-2 text-sm text-zinc-100 font-mono">
-            {ACTION_TYPES.map(t => <option key={t}>{t}</option>)}
+            {(conflict ? HOSTILE_ACTIONS : list).map(t => <option key={t}>{t}</option>)}
           </select>
           <Textarea value={objective} onChange={e => setObjective(e.target.value)} rows={4}
-            placeholder="Objective — what are we trying to achieve?"
+            placeholder={intent === "friendly" && !conflict ? "Details — scope, value, partner units…" : "Objective — what are we trying to achieve?"}
             className="bg-zinc-950 border-zinc-700 text-zinc-100 font-mono text-sm" />
           <Button onClick={submit} disabled={busy || !objective.trim()}
-            className={`w-full ${conflict || secretaryAdvisory ? "bg-amber-700 hover:bg-amber-600" : "bg-red-700 hover:bg-red-600"} text-white font-bold tracking-wider`}>
-            {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Crosshair className="w-4 h-4 mr-2" />}
-            {secretaryAdvisory ? "SUBMIT TO POTUS" : conflict ? "ISSUE WAR ORDER" : "AUTHORIZE STRIKE"}
+            className={`w-full ${
+              conflict ? "bg-red-700 hover:bg-red-600"
+              : intent === "friendly" ? "bg-emerald-700 hover:bg-emerald-600"
+              : "bg-red-700 hover:bg-red-600"
+            } text-white font-bold tracking-wider`}>
+            {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : (intent === "friendly" && !conflict ? <Handshake className="w-4 h-4 mr-2" /> : <Crosshair className="w-4 h-4 mr-2" />)}
+            {secretaryAdvisory ? "SUBMIT TO POTUS" : conflict ? "ISSUE WAR ORDER" : intent === "friendly" ? "DISPATCH" : "AUTHORIZE STRIKE"}
           </Button>
-          {!conflict && (
-            <p className="text-[10px] text-zinc-500 italic">
-              Hostile actions against a foreign state may trigger open war. Cap: one war per nation.
+          {!conflict && intent === "hostile" && (
+            <p className="text-[10px] text-red-400/80 italic">
+              ⚠ Offensive action will immediately open a war — manage it in the Wars tab.
+            </p>
+          )}
+          {!conflict && intent === "friendly" && (
+            <p className="text-[10px] text-emerald-400/80 italic">
+              Cooperative actions strengthen relations. Aid, basing & joint ops boost ties.
             </p>
           )}
         </div>

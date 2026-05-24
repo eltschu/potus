@@ -2703,30 +2703,53 @@ Return between 3 and ${Math.min(advisors.length, 6)} replies, one per advisor. D
 }
 
 async function militaryAction(supabase: any, payload: any) {
-  const { campaign_id, action_type, target, objective } = payload;
+  const { campaign_id, action_type, target, objective, intent } = payload;
   const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
   if (!c) throw new Error("Campaign not found");
   const week = c.current_week;
 
-  // Log the action
-  await supabase.from("military_actions").insert({
-    campaign_id, week, action_type, target, objective, status: "ordered",
-  });
-
-  // Determine if this is a hostile act against a foreign state — if so, START or ESCALATE a conflict.
-  const HOSTILE = /(airstrike|drone|strike|raid|special ops|bomb|invade|invasion|attack|deploy.*troops|troop deployment|covert operation|sabotage|assassinat)/i;
-  const isHostile = HOSTILE.test(action_type || "") || HOSTILE.test(objective || "");
-  if (!isHostile) return { ok: true, war_started: false };
-
-  // Fuzzy-match target against a world_actor country
+  // Fuzzy-match target → world_actor
   const { data: actors } = await supabase.from("world_actors")
-    .select("country, name, persona, relation, is_key")
+    .select("id, country, name, persona, relation, is_key")
     .eq("campaign_id", campaign_id).eq("kind", "country");
   const norm = (s: string) => (s || "").toLowerCase();
   const targetN = norm(target);
   const actor = (actors || []).find((a: any) =>
     targetN.includes(norm(a.country)) || norm(a.country).includes(targetN) || targetN.includes(norm(a.name))
   );
+
+  // ---- FRIENDLY / COOPERATIVE ACTION ----
+  const FRIENDLY_KIND = /(aid|humanitarian|equipment transfer|joint.*exercise|intelligence sharing|diplomatic visit|peacekeeping|basing|deployment.*basing)/i;
+  const isFriendlyByIntent = intent === "friendly";
+  const isFriendly = isFriendlyByIntent || (!intent && FRIENDLY_KIND.test(action_type || ""));
+
+  if (isFriendly && actor) {
+    const boostMap: Record<string, number> = {
+      "Foreign Aid Package": 8, "Military Equipment Transfer": 7,
+      "Joint Military Exercise": 6, "Humanitarian Relief": 9,
+      "Intelligence Sharing": 5, "Diplomatic Visit": 6,
+      "Peacekeeping Mission": 4, "Troop Deployment (basing)": 5,
+    };
+    const boost = boostMap[action_type] ?? 5;
+    const newRel = clamp((actor.relation || 50) + boost, 0, 100);
+    const newStance = newRel >= 70 ? "friendly" : newRel >= 45 ? "neutral" : "critical";
+    await supabase.from("world_actors").update({ relation: newRel, stance: newStance }).eq("id", actor.id);
+    await supabase.from("military_actions").insert({
+      campaign_id, week, action_type, target, objective, status: "completed",
+      outcome: `Cooperative engagement with ${actor.country}. Relations +${boost} (${actor.relation || 50} → ${newRel}).`,
+    });
+    return { ok: true, war_started: false, friendly: true, relation: newRel };
+  }
+
+  // ---- HOSTILE / OFFENSIVE ACTION ----
+  await supabase.from("military_actions").insert({
+    campaign_id, week, action_type, target, objective, status: "ordered",
+  });
+
+  const HOSTILE = /(airstrike|drone|strike|raid|special ops|bomb|invade|invasion|attack|sabotage|assassinat|blockade|cyber|covert|show of force)/i;
+  const isHostile = intent === "hostile" || HOSTILE.test(action_type || "") || HOSTILE.test(objective || "");
+  if (!isHostile) return { ok: true, war_started: false };
+
   if (!actor) return { ok: true, war_started: false };
 
   // Existing active conflict against this country?

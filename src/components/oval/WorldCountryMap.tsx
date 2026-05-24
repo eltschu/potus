@@ -32,7 +32,8 @@ interface Props {
   onSelect: (country: string, actor: Actor | undefined) => void;
 }
 
-function tone(actor: Actor | undefined, inWar: boolean): { fill: string; stroke: string } {
+function tone(actor: Actor | undefined, inWar: boolean, isSelf: boolean): { fill: string; stroke: string } {
+  if (isSelf) return { fill: "hsl(212 85% 38%)", stroke: "hsl(45 95% 60%)" };
   if (inWar) return { fill: "hsl(0 70% 38%)", stroke: "hsl(0 90% 60%)" };
   if (!actor) return { fill: "hsl(220 8% 18%)", stroke: "hsl(220 8% 28%)" };
   const r = actor.relation ?? 50;
@@ -67,7 +68,8 @@ export const WorldCountryMap = ({ actors, conflicts, onSelect }: Props) => {
               const key = country.toLowerCase();
               const actor = actorByCountry[key];
               const inWar = warSet.has(key);
-              const { fill, stroke } = tone(actor, inWar);
+              const isSelf = key === "united states";
+              const { fill, stroke } = tone(actor, inWar, isSelf);
               return (
                 <Geography
                   key={geo.rsmKey}
@@ -94,6 +96,7 @@ export const WorldCountryMap = ({ actors, conflicts, onSelect }: Props) => {
         </Geographies>
       </ComposableMap>
       <div className="flex items-center justify-center gap-3 mt-2 text-[10px] text-zinc-500 flex-wrap">
+        <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(212 85% 38%)", border: "1px solid hsl(45 95% 60%)" }} /> United States</span>
         <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(0 70% 38%)" }} /> at war</span>
         <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(0 50% 22%)" }} /> hostile</span>
         <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(25 55% 24%)" }} /> tense</span>
