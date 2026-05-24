@@ -2290,6 +2290,9 @@ President ${c.president_name} (${c.party}), week ${c.current_week}, approval ${c
 Active events: ${JSON.stringify((c.active_events || []).slice(0,4))}.
 Stats: ${JSON.stringify(c.stats)}.
 
+RECENT LETTERS THESE ADVISORS SENT THE PRESIDENT (stay consistent with positions you've already taken):
+${inboxDigest}
+
 Stay in-character. NEVER speak as a composite voice. NEVER repeat your own prior phrasing.`;
 
   const tool = { type: "function", function: { name: "cabinet_replies", parameters: {
