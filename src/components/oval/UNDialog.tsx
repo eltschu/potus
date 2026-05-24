@@ -21,6 +21,7 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
   const [messages, setMessages] = useState<any[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [ambMember, setAmbMember] = useState<any | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Propose form
@@ -34,18 +35,24 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
   const [candidates, setCandidates] = useState<any[]>([]);
   const [pickerLoading, setPickerLoading] = useState(false);
 
-  const ambassador = campaign.un_ambassador && Object.keys(campaign.un_ambassador).length ? campaign.un_ambassador : null;
+  const ambassador = ambMember
+    ? { name: ambMember.name, backstory: ambMember.backstory || ambMember.persona, approval: ambMember.approval }
+    : (campaign.un_ambassador && Object.keys(campaign.un_ambassador).length ? campaign.un_ambassador : null);
 
   const load = async () => {
-    const [{ data: sgRow }, { data: res }] = await Promise.all([
+    const [{ data: sgRow }, { data: res }, { data: amb }] = await Promise.all([
       supabase.from("world_actors").select("*")
         .eq("campaign_id", campaign.id).eq("kind", "organization").ilike("title", "%United Nations%").maybeSingle(),
       supabase.from("un_resolutions").select("*").eq("campaign_id", campaign.id).order("created_at", { ascending: false }).limit(20),
+      supabase.from("cabinet_members").select("*")
+        .eq("campaign_id", campaign.id).eq("role", "UN Ambassador").maybeSingle(),
     ]);
     setSg(sgRow);
     setResolutions(res || []);
+    setAmbMember(amb || null);
   };
   useEffect(() => { load(); }, [campaign.id]);
+
 
   const openRes = async (r: any) => {
     setActiveRes(r);
