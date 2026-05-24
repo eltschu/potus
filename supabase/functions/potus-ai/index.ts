@@ -2998,9 +2998,13 @@ Active conflicts: ${JSON.stringify(((c.active_events || []) as any[]).slice(0, 4
 
   // Optional new conflict
   let newConflictId: string | null = null;
-  if (r.new_conflict?.enemy) {
+  if (r.new_conflict?.enemy && isValidWarCountry(r.new_conflict.enemy)) {
     const nc = r.new_conflict;
-    const { data: created } = await supabase.from("conflicts").insert({
+    const { data: dupConf } = await supabase.from("conflicts")
+      .select("id").eq("campaign_id", campaign_id).ilike("enemy", nc.enemy)
+      .in("status", ["active","escalated"]).maybeSingle();
+    if (dupConf) { newConflictId = dupConf.id; }
+    else {
       campaign_id, enemy: nc.enemy, theater: nc.theater || nc.enemy,
       started_week: week, status: "escalated",
       escalation: nc.escalation ?? 85,
