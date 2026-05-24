@@ -9,11 +9,16 @@ import { Send, Loader2, Crosshair, Shield, Activity, AlertTriangle, Radio, Ancho
 import { toast } from "sonner";
 import { WorldCountryMap } from "./WorldCountryMap";
 
-const ACTION_TYPES = [
-  "Airstrike", "Drone Strike", "Special Ops Raid", "Naval Deployment",
-  "Troop Deployment", "Cyber Operation", "Covert Operation",
-  "Show of Force", "Peacekeeping Mission", "Humanitarian Intervention",
+const HOSTILE_ACTIONS = [
+  "Airstrike", "Drone Strike", "Special Ops Raid", "Naval Blockade",
+  "Cyber Attack", "Covert Sabotage", "Show of Force",
 ];
+const FRIENDLY_ACTIONS = [
+  "Troop Deployment (basing)", "Foreign Aid Package", "Military Equipment Transfer",
+  "Joint Military Exercise", "Humanitarian Relief", "Intelligence Sharing",
+  "Diplomatic Visit", "Peacekeeping Mission",
+];
+const ACTION_TYPES = [...HOSTILE_ACTIONS, ...FRIENDLY_ACTIONS];
 
 const THREAT: Record<string, { label: string; bg: string; ring: string }> = {
   calm:     { label: "DEFCON 5", bg: "bg-emerald-600", ring: "ring-emerald-400" },
