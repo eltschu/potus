@@ -165,10 +165,9 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: an
         </div>
 
         <Tabs defaultValue="report" className="flex-1 overflow-hidden flex flex-col">
-          <TabsList className="mx-4 mt-3 grid grid-cols-6 bg-zinc-900 border border-zinc-800">
+          <TabsList className="mx-4 mt-3 grid grid-cols-5 bg-zinc-900 border border-zinc-800">
             <TabsTrigger value="report" className="data-[state=active]:bg-amber-600/20 data-[state=active]:text-amber-400 text-xs"><Activity className="w-3 h-3 mr-1" />Sitrep</TabsTrigger>
             <TabsTrigger value="map" className="data-[state=active]:bg-amber-600/20 data-[state=active]:text-amber-400 text-xs"><MapIcon className="w-3 h-3 mr-1" />Map</TabsTrigger>
-            <TabsTrigger value="orders" className="data-[state=active]:bg-amber-600/20 data-[state=active]:text-amber-400 text-xs"><ClipboardList className="w-3 h-3 mr-1" />Ops</TabsTrigger>
             <TabsTrigger value="conflicts" className="data-[state=active]:bg-red-600/20 data-[state=active]:text-red-400 text-xs relative">
               <Swords className="w-3 h-3 mr-1" />Wars
               {conflicts.filter(c=>c.status==="active"||c.status==="escalated").length>0 && (
