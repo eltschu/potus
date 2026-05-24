@@ -53,6 +53,7 @@ const STAFF_DEFS = [
   { role: "National Security Advisor", category: "wh_staff", appointable: true },
   { role: "Senior Political Advisor", category: "wh_staff", appointable: true },
   { role: "White House Counsel", category: "wh_staff", appointable: true },
+  { role: "UN Ambassador", category: "wh_staff", appointable: true },
   { role: "Speaker of the House", category: "other", appointable: false },
   { role: "Senate Majority Leader", category: "other", appointable: false },
   { role: "Senate Minority Leader", category: "other", appointable: false },
@@ -476,8 +477,44 @@ async function seedCabinet(supabase: any, campaignId: string) {
       congress_detail: defaultCongress(),
     }).eq("id", campaignId);
   }
+
+  // Keep campaigns.un_ambassador JSON in sync with the cabinet_members row
+  // (legacy callers still read it).
+  await syncUnAmbassadorJson(supabase, campaignId);
+
   return { ok: true, added: rows.length };
 }
+
+// Mirror the UN Ambassador cabinet_members row into the legacy
+// campaigns.un_ambassador JSON snapshot. Safe to call anytime.
+async function syncUnAmbassadorJson(supabase: any, campaignId: string) {
+  const { data: m } = await supabase.from("cabinet_members")
+    .select("name, persona, backstory, vacant, approval")
+    .eq("campaign_id", campaignId).eq("role", "UN Ambassador").maybeSingle();
+  if (!m || m.vacant) return;
+  await supabase.from("campaigns").update({
+    un_ambassador: { name: m.name, persona: m.persona, backstory: m.backstory, approval: m.approval },
+  }).eq("id", campaignId);
+}
+
+// Mirror an inbox_messages row into chat_messages so it appears in the
+// member's private chat feed (and in the cabinet-group feed when relevant).
+// `inboxRow` is the same shape we insert into inbox_messages.
+async function mirrorInboxToChat(supabase: any, inboxRow: any) {
+  if (!inboxRow || inboxRow.sender_kind !== "cabinet" || !inboxRow.sender_id) return;
+  try {
+    await supabase.from("chat_messages").insert({
+      campaign_id: inboxRow.campaign_id,
+      cabinet_member_id: inboxRow.sender_id,
+      role: "assistant",
+      scope: "inbox",
+      sender_name: inboxRow.sender_name,
+      sender_role: inboxRow.sender_role,
+      content: `📬 ${inboxRow.subject}\n\n${inboxRow.body}`,
+    });
+  } catch (e) { console.error("mirrorInboxToChat error:", e); }
+}
+
 
 async function seedWorld(supabase: any, campaignId: string) {
   // IDEMPOTENT: never re-seed if any actors exist for this campaign.
@@ -613,6 +650,7 @@ async function appointFromPool(supabase: any, payload: any) {
 
   // Async-feel: enrich backstory (still inline since edge funcs don't keep workers alive)
   await enrichBackstory(supabase, campaign_id, cand.role, cand.name, cand.persona, camp?.party);
+  if (cand.role === "UN Ambassador") await syncUnAmbassadorJson(supabase, campaign_id);
   return { ok: true };
 }
 
@@ -1030,7 +1068,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
             voter_type: { type: "string" }, sentiment: { type: "string", enum: ["love","approve","mixed","disapprove","outraged"] }, comment: { type: "string" },
           }, required: ["voter_type","sentiment","comment"] } },
 
-          staff_actions: { type: "array", description: "AT LEAST 60% of staff. Each item one action + one tweet. ~30-50% should include stat_impact reflecting an autonomous initiative the secretary executed this week (SecDef shifts military stockpiles/readiness/morale, Treasury moves gdp/inflation/debt/market_index, AG/DHS approval/consumer_confidence, Energy/Commerce gdp_growth/inflation, etc.). A secretary may only touch their own portfolio.", items: { type: "object", properties: {
+          staff_actions: { type: "array", description: "AT LEAST 60% of staff. Each item one action + one tweet. ~30-50% should include stat_impact reflecting an autonomous initiative the secretary executed this week (SecDef shifts military stockpiles/readiness/morale, Treasury moves gdp/inflation/debt/market_index, AG/DHS approval/consumer_confidence, Energy/Commerce gdp_growth/inflation, etc.). A secretary may only touch their own portfolio. STAFF ARE NOT PERFECT — when a staff member's approval is below ~55, or they're inexperienced/amateurish per their persona, they SHOULD occasionally make a mistake this week (set the optional `mistake` object). Higher approval/competence = mostly competent. Aim for 1-3 mistakes per week across all staff, more if many are low-approval.", items: { type: "object", properties: {
             member_id: { type: "string" }, action: { type: "string" },
             approval_delta: { type: "number" }, tweet: { type: "string" },
             stat_impact: { type: "object", description: "Optional. Direct effect on national stats. Keys: approval, gdp_growth, gdp_total_trillion, unemployment, inflation, national_debt_trillion, consumer_confidence, market_index, troops_deployed, tanks, combat_aircraft, warships, submarines, military_satellites, readiness, morale.", properties: {
@@ -1043,6 +1081,17 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
               submarines: { type: "number" }, military_satellites: { type: "number" },
               readiness: { type: "number" }, morale: { type: "number" },
             } },
+            mistake: { type: "object", description: "Optional. Set when this staffer makes a real screw-up this week — a gaffe, leak, insult, overreach, or scandal driven by their inexperience/poor judgement. Be specific and in-character.", properties: {
+              kind: { type: "string", enum: ["gaffe","leak","insult","overreach","scandal","lie"] },
+              severity: { type: "integer", minimum: 1, maximum: 3, description: "1 minor embarrassment, 2 real headache, 3 full-blown crisis" },
+              description: { type: "string", description: "1-2 sentence in-world description of what they did" },
+              target_country: { type: "string", description: "If they angered a foreign leader — exact country name from WORLD ACTORS" },
+              target_member_id: { type: "string", description: "If they undermined/insulted another staff member — that member's id" },
+              voter_bloc: { type: "string", description: "If they alienated a specific voter group (e.g. 'rural voters', 'suburban moms', 'Black voters', 'union workers')" },
+              x_backlash: { type: "boolean", description: "True if it caused a viral negative pile-on on X" },
+              agenda_disruption: { type: "boolean", description: "True if it derails or distracts from the President's weekly agenda" },
+              presidential_approval_hit: { type: "number", description: "Negative number, typically -0.5 to -6 depending on severity" },
+            }, required: ["kind","severity","description"] },
           }, required: ["member_id","action","approval_delta","tweet"] } },
           stat_deltas: { type: "object", properties: {
             approval: { type: "number" }, party_stability: { type: "number" },
@@ -1263,6 +1312,74 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
         if (STAFF_STAT_KEYS.has(k)) staffStatAgg[k] = (staffStatAgg[k] || 0) + capped;
         else if (STAFF_MIL_KEYS.has(k)) staffMilAgg[k] = (staffMilAgg[k] || 0) + capped;
       }
+    }
+
+    // ====== STAFF MISTAKES ======
+    if (sa.mistake && typeof sa.mistake === "object") {
+      const mk = sa.mistake;
+      const sev = Math.max(1, Math.min(3, Number(mk.severity) || 1));
+      const presHit = typeof mk.presidential_approval_hit === "number"
+        ? Math.max(-8, Math.min(0, mk.presidential_approval_hit))
+        : -(sev * 1.2);
+      result.stat_deltas = result.stat_deltas || {};
+      result.stat_deltas.approval = (Number(result.stat_deltas.approval) || 0) + presHit;
+      // Foreign relations hit
+      if (mk.target_country && typeof mk.target_country === "string") {
+        const tgt = (world || []).find((w: any) =>
+          (w.country || "").toLowerCase() === mk.target_country.toLowerCase());
+        if (tgt) {
+          const { data: w0 } = await supabase.from("world_actors").select("relation").eq("id", tgt.id).single();
+          await supabase.from("world_actors").update({
+            relation: clamp((w0?.relation ?? 50) - sev * 5, 0, 100),
+            stance: sev >= 2 ? "hostile" : "critical",
+          }).eq("id", tgt.id);
+        }
+      }
+      // Internal sabotage of another staffer
+      if (mk.target_member_id && mk.target_member_id !== sa.member_id) {
+        const { data: tm } = await supabase.from("cabinet_members").select("approval").eq("id", mk.target_member_id).maybeSingle();
+        if (tm) await supabase.from("cabinet_members").update({
+          approval: clamp(Number(tm.approval || 50) - sev * 3, 0, 100),
+        }).eq("id", mk.target_member_id);
+      }
+      // X backlash → angry tweets row (negative quote-tweet)
+      if (mk.x_backlash) {
+        try {
+          await supabase.from("tweets").insert({
+            campaign_id: campaignId, week,
+            author_handle: `@${(member.name || "staff").split(" ").pop()?.toLowerCase() || "staff"}`,
+            author_name: member.name, author_type: "staff",
+            content: `🤦 ${mk.description}`, likes: 0, retweets: 0,
+          });
+        } catch {}
+      }
+      // Log it on the member as a "(mistake)" action note
+      const noteList = [{ week, action: `⚠️ MISTAKE — ${mk.description}` }, ...newActions].slice(0, 12);
+      await supabase.from("cabinet_members").update({
+        last_actions: noteList,
+        approval: clamp(newApproval - sev * 3, 0, 100),
+      }).eq("id", sa.member_id);
+      // Agenda disruption flag
+      if (mk.agenda_disruption) {
+        const { data: cc } = await supabase.from("campaigns").select("weekly_agenda").eq("id", campaignId).single();
+        await supabase.from("campaigns").update({
+          weekly_agenda: { ...(cc?.weekly_agenda || {}), disrupted_by: member.name, disruption_note: mk.description },
+        }).eq("id", campaignId);
+      }
+      // Notify POTUS via inbox so they actually see it
+      const inboxRow = {
+        campaign_id: campaignId, week,
+        sender_kind: "cabinet", sender_id: sa.member_id,
+        sender_name: member.name, sender_role: member.role,
+        urgency: sev >= 2 ? "urgent" : "normal",
+        subject: `Damage control: ${String(mk.kind || "incident").toUpperCase()}`,
+        body: `Mr./Madam President — ${mk.description}\n\nI take full responsibility. Awaiting your guidance on how you'd like me to respond publicly.`,
+        related_event_title: `${member.name} ${mk.kind}`,
+      };
+      try {
+        await supabase.from("inbox_messages").insert(inboxRow);
+        await mirrorInboxToChat(supabase, inboxRow);
+      } catch {}
     }
   }
   const staffAvgApproval = staffCount > 0 ? staffSum / staffCount : 50;
@@ -1724,7 +1841,9 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
   // Cap so total unread doesn't exceed 5
   const room = Math.max(0, 10 - unreadCount);
   if (room > 0 && inboxRows.length > 0) {
-    await supabase.from("inbox_messages").insert(inboxRows.slice(0, room));
+    const toInsert = inboxRows.slice(0, room);
+    await supabase.from("inbox_messages").insert(toInsert);
+    for (const row of toInsert) await mirrorInboxToChat(supabase, row);
   }
 
   // Apply deltas
@@ -2148,8 +2267,26 @@ async function cabinetChat(supabase: any, payload: any) {
   if (!c || !member) throw new Error("Not found");
 
   const { data: history } = await supabase
-    .from("chat_messages").select("role, content")
+    .from("chat_messages").select("role, content, scope, sender_name, sender_role")
     .eq("cabinet_member_id", member_id).order("created_at", { ascending: true }).limit(60);
+
+  // Cross-context memory: inbox messages this member sent/received recently,
+  // plus snippets from the full-cabinet group chat where this member spoke.
+  const [{ data: inboxMemory }, { data: gcMemory }] = await Promise.all([
+    supabase.from("inbox_messages")
+      .select("subject, body, week, sender_kind, related_event_title")
+      .eq("campaign_id", campaign_id).eq("sender_id", member_id).eq("sender_kind", "cabinet")
+      .order("created_at", { ascending: false }).limit(8),
+    supabase.from("chat_messages")
+      .select("role, content, sender_name")
+      .eq("campaign_id", campaign_id).eq("scope", "cabinet_group")
+      .order("created_at", { ascending: false }).limit(20),
+  ]);
+  const inboxDigest = (inboxMemory || []).reverse()
+    .map((m: any) => `W${m.week} INBOX [${m.subject}]: ${String(m.body || "").slice(0, 180)}`).join("\n") || "(no recent letters)";
+  const gcDigest = (gcMemory || []).reverse()
+    .map((m: any) => `${m.role === "user" ? "POTUS" : (m.sender_name || "Advisor")}: ${String(m.content || "").slice(0, 140)}`)
+    .join(" | ") || "(no recent cabinet meeting)";
 
   await supabase.from("chat_messages").insert({
     campaign_id, cabinet_member_id: member_id, role: "user", content: message,
@@ -2160,6 +2297,14 @@ Persona: ${member.persona}
 Backstory: ${member.backstory}
 Your approval: ${member.approval}. Recent actions: ${JSON.stringify((member.last_actions || []).slice(0, 5))}
 You speak privately with President ${c.president_name} (${c.party}). Approval ${c.approval}, week ${c.current_week}.
+
+YOU REMEMBER:
+- Recent letters you sent the President via the inbox:
+${inboxDigest}
+- Recent full-cabinet meeting where you were present:
+${gcDigest}
+Refer to these naturally when relevant ("as I wrote you last week…", "as I told the cabinet…").
+
 The President may PERSUADE or PRESSURE you. React in character based on persona, party, your approval, and how reasonable they sound.
 Be concise (2-5 sentences). Address them as Mr./Madam President. Always remember and reference earlier conversations.
 NEVER repeat phrases, framings or arguments you've already used in this chat. Each reply must be substantively new — fresh wording, fresh angle. If the President repeats themselves, push back or escalate rather than re-saying the same thing.`;
@@ -2196,6 +2341,19 @@ async function cabinetGroupChat(supabase: any, payload: any) {
     .eq("campaign_id", campaign_id).eq("scope", "cabinet_group")
     .order("created_at", { ascending: true }).limit(60);
 
+  // Memory: recent letters from any of these advisors to POTUS (so they keep
+  // their stated positions consistent across inbox/private chat/group meeting).
+  const advisorIds = advisors.map((a: any) => a.id);
+  const { data: recentInbox } = await supabase
+    .from("inbox_messages")
+    .select("sender_name, sender_role, subject, body, week")
+    .eq("campaign_id", campaign_id).eq("sender_kind", "cabinet")
+    .in("sender_id", advisorIds)
+    .order("created_at", { ascending: false }).limit(10);
+  const inboxDigest = (recentInbox || []).reverse()
+    .map((m: any) => `W${m.week} [${m.sender_role}] ${m.sender_name}: "${m.subject}" — ${String(m.body || "").slice(0, 140)}`)
+    .join("\n") || "(no recent letters)";
+
   await supabase.from("chat_messages").insert({
     campaign_id, role: "user", content: message, scope: "cabinet_group",
     sender_name: c.president_name, sender_role: "President",
@@ -2210,6 +2368,9 @@ CONTEXT:
 President ${c.president_name} (${c.party}), week ${c.current_week}, approval ${c.approval}.
 Active events: ${JSON.stringify((c.active_events || []).slice(0,4))}.
 Stats: ${JSON.stringify(c.stats)}.
+
+RECENT LETTERS THESE ADVISORS SENT THE PRESIDENT (stay consistent with positions you've already taken):
+${inboxDigest}
 
 Stay in-character. NEVER speak as a composite voice. NEVER repeat your own prior phrasing.`;
 
@@ -3413,7 +3574,7 @@ async function processResignations(supabase: any, campaignId: string, week: numb
       vacant: true, appointed: false, approval: 0,
     }).eq("id", m.id);
 
-    await supabase.from("inbox_messages").insert({
+    const resignRow = {
       campaign_id: campaignId, week,
       sender_kind: "cabinet", sender_id: m.id,
       sender_name: m.name, sender_role: m.role,
@@ -3421,6 +3582,8 @@ async function processResignations(supabase: any, campaignId: string, week: numb
       subject: `Resignation — ${m.role}`,
       body: letter,
       related_event_title: `${m.name} resigns as ${m.role}`,
-    });
+    };
+    await supabase.from("inbox_messages").insert(resignRow);
+    await mirrorInboxToChat(supabase, resignRow);
   }
 }
