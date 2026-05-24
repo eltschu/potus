@@ -206,6 +206,7 @@ export type Database = {
         Row: {
           active_events: Json
           approval: number
+          cabinet_archetype: string
           campaign_funds: number
           campaign_mode: boolean
           congress: Json
@@ -238,11 +239,13 @@ export type Database = {
           un_ambassador: Json
           updated_at: string
           user_id: string
+          values_positions: Json
           weekly_agenda: Json
         }
         Insert: {
           active_events?: Json
           approval?: number
+          cabinet_archetype?: string
           campaign_funds?: number
           campaign_mode?: boolean
           congress?: Json
@@ -275,11 +278,13 @@ export type Database = {
           un_ambassador?: Json
           updated_at?: string
           user_id: string
+          values_positions?: Json
           weekly_agenda?: Json
         }
         Update: {
           active_events?: Json
           approval?: number
+          cabinet_archetype?: string
           campaign_funds?: number
           campaign_mode?: boolean
           congress?: Json
@@ -312,6 +317,7 @@ export type Database = {
           un_ambassador?: Json
           updated_at?: string
           user_id?: string
+          values_positions?: Json
           weekly_agenda?: Json
         }
         Relationships: []
