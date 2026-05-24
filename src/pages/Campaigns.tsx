@@ -18,8 +18,30 @@ const CAMPAIGN_CAP = 3;
 const PARTIES = ["Democratic", "Republican", "Independent"];
 const STATES = ["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","Florida","Georgia","Hawaii","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada","New Hampshire","New Jersey","New Mexico","New York","North Carolina","North Dakota","Ohio","Oklahoma","Oregon","Pennsylvania","Rhode Island","South Carolina","South Dakota","Tennessee","Texas","Utah","Vermont","Virginia","Washington","West Virginia","Wisconsin","Wyoming"];
 
-type Step = "list" | "mode" | "dept" | "form";
+type Step = "list" | "mode" | "dept" | "form" | "values" | "cabinet";
 type Mode = "potus" | "secretary";
+type Stance = "agree" | "neutral" | "disagree";
+
+const ISSUES: { key: string; label: string; agree: string; disagree: string }[] = [
+  { key: "abortion", label: "Abortion rights", agree: "Pro-choice", disagree: "Pro-life" },
+  { key: "guns", label: "Stricter gun control", agree: "Stricter laws", disagree: "Protect 2A" },
+  { key: "healthcare", label: "Universal healthcare", agree: "Single-payer", disagree: "Private market" },
+  { key: "immigration", label: "Open immigration", agree: "More open", disagree: "Restrict" },
+  { key: "climate", label: "Aggressive climate action", agree: "Green New Deal", disagree: "Drill, baby, drill" },
+  { key: "taxes", label: "Higher taxes on the wealthy", agree: "Tax the rich", disagree: "Cut taxes" },
+  { key: "military", label: "Larger military budget", agree: "Boost defense", disagree: "Cut Pentagon" },
+  { key: "trade", label: "Free trade & globalism", agree: "Free trade", disagree: "Protectionism" },
+  { key: "lgbtq", label: "Expand LGBTQ+ rights", agree: "Expand", disagree: "Roll back" },
+  { key: "deathpenalty", label: "Death penalty", agree: "Support", disagree: "Abolish" },
+];
+
+const CABINET_ARCHETYPES: { key: string; label: string; desc: string; emoji: string }[] = [
+  { key: "experienced", label: "Experienced Veterans", desc: "Seasoned hands. Competent, low drama, sometimes boring.", emoji: "🎖️" },
+  { key: "young", label: "Young & Hungry", desc: "Fresh faces, big ideas, frequent rookie mistakes.", emoji: "🚀" },
+  { key: "mixed", label: "Mixed Team of Rivals", desc: "A balance of vets, rising stars, and outsiders.", emoji: "⚖️" },
+  { key: "populist", label: "Populist Outsiders", desc: "Celebrities, CEOs, podcasters. Loud, unpredictable, gaffe-prone.", emoji: "📣" },
+  { key: "loyalists", label: "Loyalists First", desc: "Devoted to you. Some skilled, many not — blinded by loyalty.", emoji: "🤝" },
+];
 
 export default function Campaigns() {
   const { signOut, user } = useAuth();
