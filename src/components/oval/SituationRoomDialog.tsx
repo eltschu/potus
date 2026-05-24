@@ -231,18 +231,6 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: an
             />
           </TabsContent>
 
-          {/* OPERATIONS — classic orders form */}
-          <TabsContent value="orders" className="flex-1 overflow-y-auto p-4 space-y-4">
-            <OrdersPanel
-              campaign={campaign}
-              actors={worldActors}
-              conflicts={conflicts}
-              actions={actions}
-              secretaryAdvisory={!!secretaryAdvisory}
-              onChange={loadAll}
-            />
-          </TabsContent>
-
           {/* CONFLICTS — manage active wars */}
           <TabsContent value="conflicts" className="flex-1 overflow-y-auto p-4 space-y-3">
             <ConflictsPanel campaign={campaign} conflicts={conflicts} events={conflictEvents} mil={mil} onChange={loadAll} />
