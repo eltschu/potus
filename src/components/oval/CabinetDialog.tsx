@@ -193,7 +193,7 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender }: any) => {
               </div>
             )}
             <Tabs defaultValue="cabinet" className="flex-1 overflow-hidden flex flex-col">
-              <TabsList className="mx-4 mt-3 grid grid-cols-4 w-auto">
+              <TabsList className="mx-4 mt-3 grid grid-cols-3 w-auto">
                 {CATEGORIES.map(c => <TabsTrigger key={c.key} value={c.key}>{c.label}</TabsTrigger>)}
               </TabsList>
               {CATEGORIES.map(cat => (
