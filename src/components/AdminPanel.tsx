@@ -1,0 +1,129 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Shield, Ban, CheckCircle2, Trash2, Eye, ChevronDown, ChevronRight, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+
+type AdminUser = {
+  user_id: string;
+  email: string;
+  created_at: string;
+  last_sign_in_at: string | null;
+  is_banned: boolean;
+  is_admin: boolean;
+  campaign_count: number;
+};
+
+export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
+  const navigate = useNavigate();
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [campaigns, setCampaigns] = useState<Record<string, any[]>>({});
+
+  const load = async () => {
+    setLoading(true);
+    const { data, error } = await supabase.rpc("admin_list_users");
+    if (error) toast.error(error.message);
+    setUsers((data as AdminUser[]) || []);
+    setLoading(false);
+  };
+  useEffect(() => { load(); }, []);
+
+  const expand = async (uid: string) => {
+    if (expanded === uid) { setExpanded(null); return; }
+    setExpanded(uid);
+    if (!campaigns[uid]) {
+      const { data } = await supabase.from("campaigns").select("*").eq("user_id", uid).order("updated_at", { ascending: false });
+      setCampaigns(c => ({ ...c, [uid]: data || [] }));
+    }
+  };
+
+  const toggleBan = async (u: AdminUser) => {
+    if (u.is_banned) {
+      await supabase.from("banned_users").delete().eq("user_id", u.user_id);
+    } else {
+      await supabase.from("banned_users").insert({ user_id: u.user_id });
+    }
+    load();
+  };
+
+  const deleteCampaign = async (cid: string, uid: string) => {
+    await supabase.from("campaigns").delete().eq("id", cid);
+    setCampaigns(c => ({ ...c, [uid]: (c[uid] || []).filter(x => x.id !== cid) }));
+    load();
+  };
+
+  const inspect = (cid: string) => navigate(`/oval/${cid}?admin=1`);
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="serif text-2xl flex items-center gap-2">
+            <Shield className="w-6 h-6 text-accent" /> Administrator Console
+          </DialogTitle>
+        </DialogHeader>
+
+        <p className="text-xs text-muted-foreground mb-3">
+          Silent moderation — banned users and deleted games receive no notification.
+        </p>
+
+        {loading ? <div className="py-12 text-center text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin inline mr-2" />Loading accounts…</div> : (
+          <div className="space-y-2">
+            {users.map(u => (
+              <Card key={u.user_id} className="paper p-3">
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <button onClick={() => expand(u.user_id)} className="flex items-center gap-2 text-left flex-1 min-w-0">
+                    {expanded === u.user_id ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />}
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm truncate">{u.email}</div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {u.campaign_count} game{u.campaign_count === 1 ? "" : "s"} · joined {new Date(u.created_at).toLocaleDateString()}
+                        {u.last_sign_in_at && ` · last seen ${new Date(u.last_sign_in_at).toLocaleDateString()}`}
+                      </div>
+                    </div>
+                  </button>
+                  <div className="flex items-center gap-2">
+                    {u.is_admin && <Badge className="bg-accent text-accent-foreground text-[10px]"><Shield className="w-3 h-3 mr-1" />Admin</Badge>}
+                    {u.is_banned && <Badge className="bg-destructive text-destructive-foreground text-[10px]">Banned</Badge>}
+                    {!u.is_admin && (
+                      <Button size="sm" variant={u.is_banned ? "outline" : "destructive"} onClick={() => toggleBan(u)}>
+                        {u.is_banned ? <><CheckCircle2 className="w-3 h-3 mr-1" />Unban</> : <><Ban className="w-3 h-3 mr-1" />Ban</>}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {expanded === u.user_id && (
+                  <div className="mt-3 pl-6 border-l-2 border-border space-y-1.5">
+                    {(campaigns[u.user_id] || []).length === 0 && <p className="text-xs text-muted-foreground italic">No games.</p>}
+                    {(campaigns[u.user_id] || []).map(c => (
+                      <div key={c.id} className="flex items-center justify-between gap-2 text-sm py-1">
+                        <div className="min-w-0">
+                          <div className="font-semibold truncate">{c.president_name}</div>
+                          <div className="text-[11px] text-muted-foreground">
+                            {c.party} · {c.home_state} · W{c.current_week} · {Math.round(c.approval)}% · {c.game_status}
+                          </div>
+                        </div>
+                        <div className="flex gap-1 shrink-0">
+                          <Button size="sm" variant="outline" onClick={() => inspect(c.id)}><Eye className="w-3 h-3 mr-1" />Inspect</Button>
+                          <Button size="sm" variant="destructive" onClick={() => deleteCampaign(c.id, u.user_id)}><Trash2 className="w-3 h-3" /></Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+            ))}
+            {users.length === 0 && <p className="text-sm text-muted-foreground text-center py-8">No accounts found.</p>}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+};

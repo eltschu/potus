@@ -1,0 +1,164 @@
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { Loader2, Megaphone, Tv, DollarSign, Users } from "lucide-react";
+import { toast } from "sonner";
+
+const STATES = ["AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA","HI","ID","IL","IN","IA","KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ","NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT","VA","WA","WV","WI","WY"];
+
+export const CampaignDialog = ({ campaign, onClose, onChange }: any) => {
+  const [staff, setStaff] = useState<any[]>([]);
+  const [actions, setActions] = useState<any[]>([]);
+  const [seeding, setSeeding] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const [actionType, setActionType] = useState<"rally" | "ad" | "fundraiser" | "debate_prep">("rally");
+  const [state, setState] = useState("PA");
+  const [message, setMessage] = useState("");
+
+  const load = async () => {
+    const [{ data: s }, { data: a }] = await Promise.all([
+      supabase.from("campaign_staff").select("*").eq("campaign_id", campaign.id).order("role"),
+      supabase.from("campaign_actions").select("*").eq("campaign_id", campaign.id).order("created_at", { ascending: false }).limit(20),
+    ]);
+    setStaff(s || []);
+    setActions(a || []);
+  };
+  useEffect(() => { load(); }, [campaign.id]);
+  useEffect(() => {
+    if (staff.length === 0 && !seeding) {
+      setSeeding(true);
+      supabase.functions.invoke("potus-ai", { body: { action: "seed_campaign_staff", campaign_id: campaign.id } })
+        .then(() => { load(); setSeeding(false); onChange?.(); });
+    }
+  }, [staff.length]);
+
+  const appoint = async (id: string) => {
+    setBusy(true);
+    const { error } = await supabase.functions.invoke("potus-ai", {
+      body: { action: "appoint_campaign_staff", campaign_id: campaign.id, staff_id: id },
+    });
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success("Appointed.");
+    load(); onChange?.();
+  };
+
+  const launch = async () => {
+    if (actionType !== "fundraiser" && !message.trim()) return toast.error("Add a message.");
+    setBusy(true);
+    const { error } = await supabase.functions.invoke("potus-ai", {
+      body: { action: "campaign_action", campaign_id: campaign.id, action_type: actionType, state: actionType === "fundraiser" ? null : state, message },
+    });
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success(`${actionType} queued for this week.`);
+    setMessage(""); load(); onChange?.();
+  };
+
+  const byRole: Record<string, any[]> = {};
+  for (const s of staff) (byRole[s.role] ||= []).push(s);
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-4xl h-[90vh] flex flex-col p-0">
+        <DialogHeader className="p-4 border-b presidential-bg">
+          <DialogTitle className="serif text-2xl text-primary-foreground flex items-center gap-2">
+            <Megaphone className="w-5 h-5 text-accent" /> Re-Election Campaign
+          </DialogTitle>
+          <div className="text-primary-foreground/70 text-xs flex items-center gap-3 mt-1">
+            <DollarSign className="w-3 h-3" /> ${campaign.campaign_funds || 0}M war chest
+          </div>
+        </DialogHeader>
+
+        <Tabs defaultValue="staff" className="flex-1 overflow-hidden flex flex-col">
+          <TabsList className="mx-4 mt-3 grid grid-cols-3 w-auto">
+            <TabsTrigger value="staff"><Users className="w-3 h-3 mr-1" />Staff</TabsTrigger>
+            <TabsTrigger value="ground"><Megaphone className="w-3 h-3 mr-1" />Ground Game</TabsTrigger>
+            <TabsTrigger value="log">Log</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="staff" className="flex-1 overflow-y-auto p-4 space-y-4">
+            {seeding && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin" /> Recruiting candidates…</div>}
+            {Object.entries(byRole).map(([role, candidates]) => (
+              <div key={role}>
+                <div className="text-xs uppercase tracking-wider text-accent font-semibold mb-1.5">{role}</div>
+                <div className="grid sm:grid-cols-2 gap-2">
+                  {candidates.map(c => (
+                    <Card key={c.id} className={`paper p-3 ${c.appointed ? "seal-border" : ""}`}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-bold serif">{c.name}</div>
+                          <p className="text-xs text-muted-foreground line-clamp-2">{c.persona}</p>
+                        </div>
+                        <Badge variant="outline" className="text-[10px] shrink-0">Eff {c.effectiveness}</Badge>
+                      </div>
+                      <p className="text-xs mt-2 leading-relaxed">{c.backstory}</p>
+                      <div className="flex items-center justify-between mt-2 pt-2 border-t border-border/40">
+                        <span className="text-[10px] text-muted-foreground">${c.cost}M / week</span>
+                        {c.appointed
+                          ? <Badge className="bg-success text-success-foreground text-[10px]">Hired</Badge>
+                          : <Button size="sm" onClick={() => appoint(c.id)} disabled={busy}>Hire</Button>}
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </TabsContent>
+
+          <TabsContent value="ground" className="flex-1 overflow-y-auto p-4 space-y-3">
+            <Card className="paper p-4 space-y-3">
+              <div className="text-xs uppercase tracking-wider text-accent font-semibold">Launch action</div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {[
+                  { k: "rally", l: "Rally ($8M)", icon: Megaphone },
+                  { k: "ad", l: "TV Ads ($5M)", icon: Tv },
+                  { k: "fundraiser", l: "Fundraiser (+$10M)", icon: DollarSign },
+                  { k: "debate_prep", l: "Debate Prep ($2M)", icon: Users },
+                ].map(o => (
+                  <button key={o.k} onClick={() => setActionType(o.k as any)}
+                    className={`paper p-2 rounded text-xs ${actionType === o.k ? "seal-border" : ""}`}>
+                    <o.icon className="w-4 h-4 mb-1 mx-auto text-accent" />
+                    {o.l}
+                  </button>
+                ))}
+              </div>
+              {actionType !== "fundraiser" && (
+                <select value={state} onChange={e => setState(e.target.value)} className="bg-background border rounded px-3 py-2 text-sm w-full">
+                  {STATES.map(s => <option key={s}>{s}</option>)}
+                </select>
+              )}
+              {actionType !== "fundraiser" && (
+                <Textarea rows={2} placeholder="Message / theme of the event…" value={message} onChange={e => setMessage(e.target.value)} />
+              )}
+              <Button onClick={launch} disabled={busy} className="w-full bg-gradient-gold text-accent-foreground">
+                {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null} Schedule for this week
+              </Button>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="log" className="flex-1 overflow-y-auto p-4 space-y-2">
+            {actions.length === 0 ? <p className="text-sm text-muted-foreground italic">No actions yet.</p>
+              : actions.map(a => (
+                <Card key={a.id} className="paper p-3">
+                  <div className="flex items-center justify-between mb-1 gap-2">
+                    <span className="font-semibold text-sm">{a.action_type}{a.state ? ` · ${a.state}` : ""}</span>
+                    <span className="text-[10px] text-muted-foreground">W{a.week}</span>
+                  </div>
+                  {a.message && <p className="text-xs text-muted-foreground italic">"{a.message}"</p>}
+                  {a.outcome && <p className="text-xs mt-1 border-l-2 border-accent pl-2">{a.outcome}</p>}
+                </Card>
+              ))}
+          </TabsContent>
+        </Tabs>
+      </DialogContent>
+    </Dialog>
+  );
+};

@@ -1,0 +1,105 @@
+import { ComposableMap, Geographies, Geography } from "react-simple-maps";
+
+const GEO_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json";
+
+// Common topojson name → in-game actor.country normalization.
+const ALIASES: Record<string, string> = {
+  "United States of America": "United States",
+  "USA": "United States",
+  "Russian Federation": "Russia",
+  "South Korea": "South Korea",
+  "Korea, Republic of": "South Korea",
+  "Korea, Dem. People's Rep.": "North Korea",
+  "Dem. Rep. Korea": "North Korea",
+  "Czechia": "Czechia",
+  "Czech Republic": "Czechia",
+  "United Kingdom": "United Kingdom",
+  "UK": "United Kingdom",
+  "United Arab Emirates": "UAE",
+  "Iran (Islamic Republic of)": "Iran",
+  "Syrian Arab Republic": "Syria",
+  "Viet Nam": "Vietnam",
+  "Lao PDR": "Laos",
+};
+const norm = (n: string) => ALIASES[n] || n;
+
+type Actor = { country: string; relation?: number; stance?: string };
+type Conflict = { enemy: string; status: string };
+
+interface Props {
+  actors: Actor[];
+  conflicts: Conflict[];
+  onSelect: (country: string, actor: Actor | undefined) => void;
+}
+
+function tone(actor: Actor | undefined, inWar: boolean): { fill: string; stroke: string } {
+  if (inWar) return { fill: "hsl(0 70% 38%)", stroke: "hsl(0 90% 60%)" };
+  if (!actor) return { fill: "hsl(220 8% 18%)", stroke: "hsl(220 8% 28%)" };
+  const r = actor.relation ?? 50;
+  if (actor.stance === "hostile" || r < 25) return { fill: "hsl(0 50% 22%)", stroke: "hsl(0 60% 40%)" };
+  if (r < 45) return { fill: "hsl(25 55% 24%)", stroke: "hsl(25 70% 42%)" };
+  if (r > 70) return { fill: "hsl(150 45% 22%)", stroke: "hsl(150 55% 40%)" };
+  return { fill: "hsl(220 8% 22%)", stroke: "hsl(45 80% 50% / 0.4)" };
+}
+
+export const WorldCountryMap = ({ actors, conflicts, onSelect }: Props) => {
+  const actorByCountry: Record<string, Actor> = {};
+  for (const a of actors) actorByCountry[(a.country || "").toLowerCase()] = a;
+  const warSet = new Set(
+    conflicts
+      .filter((c) => c.status === "active" || c.status === "escalated")
+      .map((c) => (c.enemy || "").toLowerCase())
+  );
+
+  return (
+    <div className="w-full bg-zinc-950 border border-zinc-800 rounded p-2">
+      <ComposableMap
+        projection="geoEqualEarth"
+        width={900}
+        height={440}
+        style={{ width: "100%", height: "auto" }}
+      >
+        <Geographies geography={GEO_URL}>
+          {({ geographies }) =>
+            geographies.map((geo) => {
+              const raw = geo.properties.name as string;
+              const country = norm(raw);
+              const key = country.toLowerCase();
+              const actor = actorByCountry[key];
+              const inWar = warSet.has(key);
+              const { fill, stroke } = tone(actor, inWar);
+              return (
+                <Geography
+                  key={geo.rsmKey}
+                  geography={geo}
+                  fill={fill}
+                  stroke={stroke}
+                  strokeWidth={0.5}
+                  onClick={() => onSelect(country, actor)}
+                  style={{
+                    default: { outline: "none", cursor: "pointer" },
+                    hover: { outline: "none", opacity: 0.85, fill: "hsl(45 80% 50% / 0.5)" },
+                    pressed: { outline: "none" },
+                  }}
+                >
+                  <title>
+                    {country}
+                    {actor ? ` · rel ${actor.relation ?? 50} · ${actor.stance || "neutral"}` : ""}
+                    {inWar ? " · AT WAR" : ""}
+                  </title>
+                </Geography>
+              );
+            })
+          }
+        </Geographies>
+      </ComposableMap>
+      <div className="flex items-center justify-center gap-3 mt-2 text-[10px] text-zinc-500 flex-wrap">
+        <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(0 70% 38%)" }} /> at war</span>
+        <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(0 50% 22%)" }} /> hostile</span>
+        <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(25 55% 24%)" }} /> tense</span>
+        <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(220 8% 22%)" }} /> neutral</span>
+        <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(150 45% 22%)" }} /> friendly</span>
+      </div>
+    </div>
+  );
+};

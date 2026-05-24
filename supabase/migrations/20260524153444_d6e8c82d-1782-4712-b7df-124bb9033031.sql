@@ -1,0 +1,1 @@
+ALTER TABLE public.cabinet_members ADD COLUMN IF NOT EXISTS vacant boolean NOT NULL DEFAULT false;

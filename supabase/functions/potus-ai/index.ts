@@ -1,0 +1,3416 @@
+// POTUS Simulator AI brain.
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+// Groq (OpenAI-compatible) — used for ALL AI calls
+// llama-3.3-70b has 30K TPM (vs 8K for gpt-oss-120b) — needed for big prompts like advance_week
+const GROQ_MODEL = "llama-3.3-70b-versatile";
+const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
+
+// ===== Game timing constants (4-yr term) =====
+const TERM_WEEKS = 208;
+const MIDTERM_WEEK = 104;
+const PRESIDENTIAL_WEEK = 208;
+const CAMPAIGN_OPENS_WEEK = 182;
+
+const VOTER_TYPES = [
+  "Working-class union member (Rust Belt)",
+  "Suburban moderate mom (swing district)",
+  "Evangelical conservative (Deep South)",
+  "Progressive college student (West Coast)",
+  "Small business owner (Sun Belt)",
+  "Retired senior on fixed income (Florida)",
+  "Latino service worker (Southwest)",
+  "Black church-going professional (Atlanta)",
+  "Tech worker (Bay Area)",
+  "Farmer (Iowa)",
+  "Veteran (Texas)",
+  "Libertarian gun owner (Mountain West)",
+  "Asian-American immigrant (NYC suburbs)",
+  "Coal-country worker (Appalachia)",
+  "Independent gig worker (Vegas)",
+];
+
+const STATES = ["AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA","HI","ID","IL","IN","IA","KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ","NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT","VA","WA","WV","WI","WY"];
+
+const STAFF_DEFS = [
+  { role: "Vice President", category: "cabinet", appointable: true },
+  { role: "Secretary of State", category: "cabinet", appointable: true },
+  { role: "Secretary of Treasury", category: "cabinet", appointable: true },
+  { role: "Secretary of Defense", category: "cabinet", appointable: true },
+  { role: "Attorney General", category: "cabinet", appointable: true },
+  { role: "Secretary of Homeland Security", category: "cabinet", appointable: true },
+  { role: "Secretary of Energy", category: "cabinet", appointable: true },
+  { role: "Secretary of Health & Human Services", category: "cabinet", appointable: true },
+  { role: "Secretary of Commerce", category: "cabinet", appointable: true },
+  { role: "Secretary of Education", category: "cabinet", appointable: true },
+  { role: "White House Chief of Staff", category: "wh_staff", appointable: true },
+  { role: "Press Secretary", category: "wh_staff", appointable: true },
+  { role: "National Security Advisor", category: "wh_staff", appointable: true },
+  { role: "Senior Political Advisor", category: "wh_staff", appointable: true },
+  { role: "White House Counsel", category: "wh_staff", appointable: true },
+  { role: "Speaker of the House", category: "other", appointable: false },
+  { role: "Senate Majority Leader", category: "other", appointable: false },
+  { role: "Senate Minority Leader", category: "other", appointable: false },
+  { role: "Chairman of the Joint Chiefs", category: "other", appointable: true },
+  { role: "Federal Reserve Chair", category: "other", appointable: false },
+  { role: "Director of the CIA", category: "other", appointable: true },
+  { role: "Director of the FBI", category: "other", appointable: true },
+  { role: "Chief Justice of the Supreme Court", category: "other", appointable: false },
+];
+
+const CAMPAIGN_STAFF_DEFS = [
+  { role: "Campaign Manager", cost: 5 },
+  { role: "Pollster", cost: 3 },
+  { role: "Communications Director", cost: 3 },
+  { role: "Field Director", cost: 4 },
+  { role: "Digital Strategist", cost: 2 },
+  { role: "Finance Chair", cost: 4 },
+];
+
+// ===== REAL heads of state (current as of 2024-2025) =====
+// Each: country, head_of_state name, title, is_p5 (UN Security Council permanent member with veto)
+const HEADS_OF_STATE: { country: string; name: string; title: string; is_key: boolean; is_p5?: boolean; persona: string; relation: number; }[] = [
+  // P5 — Security Council permanent members (have VETO)
+  { country: "China", name: "Xi Jinping", title: "President of the People's Republic of China & General Secretary of the CCP", is_key: true, is_p5: true, persona: "Patient strategist consolidating long-term power. Frames everything through national rejuvenation; deeply suspicious of US containment.", relation: 35 },
+  { country: "Russia", name: "Vladimir Putin", title: "President of the Russian Federation", is_key: true, is_p5: true, persona: "Ex-KGB strongman. Sees the West as decadent and hostile; uses energy and military as leverage. Calculating, dangerous when cornered.", relation: 25 },
+  { country: "United Kingdom", name: "Keir Starmer", title: "Prime Minister of the United Kingdom", is_key: true, is_p5: true, persona: "Cautious Labour technocrat, ex-prosecutor. Pro-NATO, pragmatic, reflexively close to Washington but wants to look independent.", relation: 78 },
+  { country: "France", name: "Emmanuel Macron", title: "President of the French Republic", is_key: true, is_p5: true, persona: "Centrist intellectual obsessed with European strategic autonomy. Will hug you publicly and undercut you privately.", relation: 70 },
+  // Other key powers
+  { country: "Germany", name: "Friedrich Merz", title: "Chancellor of Germany", is_key: true, persona: "Conservative pro-business CDU veteran. Hawkish on Russia, cautious on US trade pressure, allergic to deficit spending.", relation: 72 },
+  { country: "Japan", name: "Shigeru Ishiba", title: "Prime Minister of Japan", is_key: true, persona: "Defense-policy wonk and LDP loyalist. Steady ally; quietly pushing remilitarization to counter China.", relation: 82 },
+  { country: "India", name: "Narendra Modi", title: "Prime Minister of India", is_key: true, persona: "Hindu-nationalist BJP strongman with a personality cult. Plays both sides between West and Russia for India's leverage.", relation: 65 },
+  { country: "Israel", name: "Benjamin Netanyahu", title: "Prime Minister of Israel", is_key: true, persona: "Veteran Likud political survivor. Weaponizes the US relationship; sees regional threats existentially. Will outmaneuver you.", relation: 70 },
+  { country: "Saudi Arabia", name: "Mohammed bin Salman", title: "Crown Prince & Prime Minister of Saudi Arabia", is_key: true, persona: "Ambitious de facto ruler driving Vision 2030. Transactional, ruthless, will pivot to China if priced out.", relation: 60 },
+  { country: "Iran", name: "Masoud Pezeshkian", title: "President of Iran", is_key: true, persona: "Reformist surgeon-turned-president constrained by the Supreme Leader and IRGC. Wants sanctions relief without humiliation.", relation: 18 },
+  { country: "North Korea", name: "Kim Jong Un", title: "Supreme Leader of the DPRK", is_key: true, persona: "Paranoid dynastic ruler. Uses nuclear brinkmanship for regime survival. Unpredictable, isolated, leveraging Russia ties.", relation: 12 },
+  { country: "Ukraine", name: "Volodymyr Zelensky", title: "President of Ukraine", is_key: true, persona: "Wartime communicator-in-chief. Permanently in crisis-mode; needs US weapons, money, and public moral cover.", relation: 80 },
+  { country: "Mexico", name: "Claudia Sheinbaum", title: "President of Mexico (Morena)", is_key: true, persona: "Climate-scientist leftist, AMLO's protégé. Defensive on sovereignty but needs the US economy. Cartel pressure is constant.", relation: 65 },
+  { country: "Canada", name: "Mark Carney", title: "Prime Minister of Canada (Liberal)", is_key: true, persona: "Ex-central-banker technocrat. Polite, data-driven, will fight back hard against tariffs but stays in the alliance.", relation: 80 },
+  { country: "Brazil", name: "Luiz Inácio Lula da Silva", title: "President of Brazil (PT)", is_key: true, persona: "Veteran leftist labor leader on his third term. Plays Global South leadership card; resists US bloc politics.", relation: 60 },
+  { country: "Turkey", name: "Recep Tayyip Erdoğan", title: "President of the Republic of Türkiye", is_key: true, persona: "AKP strongman juggling NATO membership with Russia and China. Mercurial, transactional, aggrieved.", relation: 55 },
+  // Allies / others
+  { country: "Australia", name: "Anthony Albanese", title: "Prime Minister of Australia (ALP)", is_key: false, persona: "Steady Labor centrist. AUKUS-committed, quietly anxious about being squeezed between China and the US.", relation: 85 },
+  { country: "South Korea", name: "Lee Jae-myung", title: "President of South Korea (Democratic Party)", is_key: false, persona: "Populist pragmatist. Wants engagement with the North and balanced ties with China; relies on US security umbrella.", relation: 75 },
+  { country: "Italy", name: "Giorgia Meloni", title: "Prime Minister of Italy (FdI)", is_key: false, persona: "Right-wing nationalist who turned Atlanticist in office. Pragmatic, pro-Ukraine, anti-China-screening.", relation: 75 },
+  { country: "Spain", name: "Pedro Sánchez", title: "Prime Minister of Spain (PSOE)", is_key: false, persona: "Socialist political survivor. Pro-EU, sympathetic to Global South, skeptical of US Israel policy.", relation: 70 },
+  { country: "Poland", name: "Donald Tusk", title: "Prime Minister of Poland (PO)", is_key: false, persona: "Pro-EU centrist. Hawkish on Russia, fiercely committed to NATO, expects the US to deliver.", relation: 82 },
+  { country: "Egypt", name: "Abdel Fattah el-Sisi", title: "President of Egypt", is_key: false, persona: "Military-strongman president. Stability obsessed, cooperates with US but accepts Russian and Chinese arms too.", relation: 60 },
+  { country: "South Africa", name: "Cyril Ramaphosa", title: "President of South Africa (ANC)", is_key: false, persona: "Centrist business-friendly ANC veteran heading a coalition. Vocal on Global South grievances; non-aligned.", relation: 55 },
+  { country: "Nigeria", name: "Bola Tinubu", title: "President of Nigeria (APC)", is_key: false, persona: "Wily APC patron with deep economic ties. Wants investment and security cooperation, not lectures.", relation: 60 },
+  { country: "Argentina", name: "Javier Milei", title: "President of Argentina (LLA)", is_key: false, persona: "Anarcho-capitalist firebrand with chainsaw politics. Performatively pro-US and pro-Israel; economically chaotic.", relation: 75 },
+  { country: "Indonesia", name: "Prabowo Subianto", title: "President of Indonesia", is_key: false, persona: "Ex-general turned president. Non-aligned by instinct, courts both Beijing and Washington.", relation: 65 },
+  { country: "Vietnam", name: "Tô Lâm", title: "General Secretary of the Communist Party of Vietnam", is_key: false, persona: "Security-services-trained party boss balancing China and the US via 'bamboo diplomacy.'", relation: 65 },
+  { country: "Pakistan", name: "Shehbaz Sharif", title: "Prime Minister of Pakistan (PML-N)", is_key: false, persona: "Establishment-backed civilian PM under heavy military influence. Friendly to China; needs IMF and US help.", relation: 50 },
+  { country: "Venezuela", name: "Nicolás Maduro", title: "President of Venezuela (PSUV)", is_key: false, persona: "Authoritarian leftist clinging to power post-disputed election. Hostile to US, cozy with Russia/Iran.", relation: 18 },
+  { country: "Cuba", name: "Miguel Díaz-Canel", title: "President of Cuba & First Secretary of PCC", is_key: false, persona: "Communist Party loyalist managing economic collapse. Anti-US by ideology and necessity.", relation: 22 },
+  { country: "Syria", name: "Ahmed al-Sharaa", title: "President of Syria (Transitional)", is_key: false, persona: "Ex-HTS leader running Syria's transition. Wants legitimacy, sanctions relief, and to keep his armed factions in line.", relation: 35 },
+  { country: "Afghanistan", name: "Hibatullah Akhundzada", title: "Supreme Leader of the Islamic Emirate of Afghanistan", is_key: false, persona: "Reclusive Taliban supreme leader. No diplomatic recognition from the US; engages on humanitarian terms only.", relation: 15 },
+  { country: "Iraq", name: "Mohammed Shia' al-Sudani", title: "Prime Minister of Iraq", is_key: false, persona: "Coalition-government PM threading the needle between Iran-aligned militias and US troop presence.", relation: 55 },
+  { country: "Qatar", name: "Tamim bin Hamad Al Thani", title: "Emir of Qatar", is_key: false, persona: "Quietly indispensable mediator (Hamas, Taliban, Iran). Hosts US base; courts everyone.", relation: 70 },
+  { country: "UAE", name: "Mohammed bin Zayed Al Nahyan", title: "President of the UAE", is_key: false, persona: "Strategic, AI- and finance-focused autocrat. Hedges between US and China; wants to be the regional indispensable broker.", relation: 72 },
+  { country: "Kenya", name: "William Ruto", title: "President of Kenya", is_key: false, persona: "Evangelical-tinged centrist under domestic pressure. Pro-Western tilt; wants debt relief and security partnership.", relation: 65 },
+  { country: "Ethiopia", name: "Abiy Ahmed", title: "Prime Minister of Ethiopia", is_key: false, persona: "Nobel-winner-turned-wartime PM. Tilts toward UAE/China; cool to US after Tigray sanctions.", relation: 45 },
+  { country: "Philippines", name: "Ferdinand Marcos Jr.", title: "President of the Philippines", is_key: false, persona: "Dynastic president pivoting hard toward the US over China after South China Sea clashes.", relation: 78 },
+  { country: "Thailand", name: "Paetongtarn Shinawatra", title: "Prime Minister of Thailand", is_key: false, persona: "Young Pheu Thai PM (Shinawatra dynasty). Balances Beijing and Washington; military-establishment constrained.", relation: 65 },
+  { country: "Greece", name: "Kyriakos Mitsotakis", title: "Prime Minister of Greece (ND)", is_key: false, persona: "Center-right pro-EU technocrat. Reliable NATO partner; tense with Türkiye.", relation: 75 },
+  { country: "Sweden", name: "Ulf Kristersson", title: "Prime Minister of Sweden (M)", is_key: false, persona: "Center-right PM who joined NATO. Fiscally conservative, Atlanticist.", relation: 80 },
+  { country: "Norway", name: "Jonas Gahr Støre", title: "Prime Minister of Norway (Ap)", is_key: false, persona: "Career diplomat-turned-Labour PM. Reliable NATO ally; energy-policy heavyweight.", relation: 80 },
+  { country: "Netherlands", name: "Dick Schoof", title: "Prime Minister of the Netherlands", is_key: false, persona: "Independent technocrat heading a right-leaning coalition. Pro-NATO, semiconductor-export hawk.", relation: 78 },
+  { country: "Belgium", name: "Bart De Wever", title: "Prime Minister of Belgium (N-VA)", is_key: false, persona: "Flemish-nationalist conservative. Eurosceptic-lite, pro-NATO.", relation: 70 },
+  { country: "Switzerland", name: "Karin Keller-Sutter", title: "President of the Swiss Confederation", is_key: false, persona: "Center-right finance minister chairing the rotating presidency. Neutrality-defending pragmatist.", relation: 72 },
+  { country: "Ireland", name: "Micheál Martin", title: "Taoiseach of Ireland (FF)", is_key: false, persona: "Centrist coalition Taoiseach. Pro-EU, neutral on defense, pragmatic with Washington over diaspora and tax.", relation: 80 },
+  { country: "Portugal", name: "Luís Montenegro", title: "Prime Minister of Portugal (PSD)", is_key: false, persona: "Center-right minority PM. Pro-EU, pro-NATO, low-key.", relation: 75 },
+  { country: "Czechia", name: "Petr Fiala", title: "Prime Minister of Czechia (ODS)", is_key: false, persona: "Atlanticist conservative academic. Hawkish on Russia, supportive of Ukraine, US-friendly.", relation: 80 },
+  { country: "Hungary", name: "Viktor Orbán", title: "Prime Minister of Hungary (Fidesz)", is_key: false, persona: "Illiberal nationalist. Friendly to Russia and China; rebellious within NATO/EU; unpredictable ally.", relation: 45 },
+  { country: "Romania", name: "Marcel Ciolacu", title: "Prime Minister of Romania (PSD)", is_key: false, persona: "Social-democratic PM in a tense Russian-frontline state. Pro-NATO out of necessity.", relation: 75 },
+  { country: "Finland", name: "Petteri Orpo", title: "Prime Minister of Finland (Kok.)", is_key: false, persona: "Center-right PM of new NATO member. Hawkish on Russia, fiscally conservative.", relation: 82 },
+  { country: "Denmark", name: "Mette Frederiksen", title: "Prime Minister of Denmark (S)", is_key: false, persona: "Centrist Social Democrat. Strong NATO ally; testy on Greenland sovereignty.", relation: 78 },
+  { country: "New Zealand", name: "Christopher Luxon", title: "Prime Minister of New Zealand (National)", is_key: false, persona: "Ex-CEO center-right PM. Quietly tilting toward AUKUS Pillar 2 and US security architecture.", relation: 80 },
+  { country: "Singapore", name: "Lawrence Wong", title: "Prime Minister of Singapore (PAP)", is_key: false, persona: "Technocratic 4G PAP leader. Sharp, balanced between US and China.", relation: 78 },
+  { country: "Malaysia", name: "Anwar Ibrahim", title: "Prime Minister of Malaysia (PH)", is_key: false, persona: "Veteran reformist PM. Vocally critical of Israel; balances US, China, and Islamic-world identity.", relation: 60 },
+  { country: "Colombia", name: "Gustavo Petro", title: "President of Colombia (Pacto Histórico)", is_key: false, persona: "First leftist president of Colombia. Confrontational on drugs and migration; wants a 'reset' with the US.", relation: 55 },
+  { country: "Chile", name: "Gabriel Boric", title: "President of Chile (Apruebo Dignidad)", is_key: false, persona: "Young leftist president. Progressive on rights, cool to US bloc politics, polite ally.", relation: 65 },
+  { country: "Peru", name: "Dina Boluarte", title: "President of Peru", is_key: false, persona: "Embattled centrist president after Castillo's ouster. Wants US support amid mass unrest.", relation: 60 },
+];
+
+const ORG_HEADS = [
+  { name: "United Nations", title: "Secretary-General", leader: "António Guterres", persona: "Portuguese Socialist ex-PM, career diplomat. Moralizing on climate, Gaza, and inequality; constrained by P5.", relation: 60 },
+  { name: "NATO", title: "Secretary General", leader: "Mark Rutte", persona: "Ex-Dutch PM, consensus-builder. Skilled at managing Trump-style US presidents; pushing 2% defense spending.", relation: 80 },
+  { name: "European Union", title: "President of the European Commission", leader: "Ursula von der Leyen", persona: "Center-right German technocrat. Pro-Atlantic but pushing strategic autonomy on tech, climate, defense.", relation: 75 },
+  { name: "World Bank", title: "President", leader: "Ajay Banga", persona: "Indian-American ex-Mastercard CEO. Climate-finance focus; bridges Global South and Wall Street.", relation: 78 },
+  { name: "IMF", title: "Managing Director", leader: "Kristalina Georgieva", persona: "Bulgarian economist, second term. Diplomatic, debt-distress focused.", relation: 75 },
+];
+
+// Quick lookup
+const KEY_COUNTRIES = HEADS_OF_STATE.filter(h => h.is_key).map(h => h.country);
+const P5_COUNTRIES = HEADS_OF_STATE.filter(h => h.is_p5).map(h => h.country); // China, Russia, UK, France (US is the player)
+
+// Strip JSON Schema fields some providers don't accept, recursively
+function cleanSchema(s: any): any {
+  if (Array.isArray(s)) return s.map(cleanSchema);
+  if (s && typeof s === "object") {
+    const out: any = {};
+    for (const [k, v] of Object.entries(s)) {
+      if (k === "$schema") continue;
+      out[k] = cleanSchema(v);
+    }
+    return out;
+  }
+  return s;
+}
+
+// Collect all available Groq keys. Rotate on 429 / quota / auth errors.
+function getGroqKeys(): string[] {
+  const names = ["NEW_API_KEY", "GROQ_API_KEY", "GROQ_API_KEY_2", "GROQ_API_KEY_3", "GROQ_API_KEY_4", "GROQ_API_KEY_5", "GROQ_API_KEY_6"];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const n of names) {
+    const v = Deno.env.get(n);
+    if (v && !seen.has(v)) { out.push(v); seen.add(v); }
+  }
+  return out;
+}
+
+async function callAI(messages: any[], opts: { json?: boolean; tool?: any } = {}) {
+  const keys = getGroqKeys();
+  if (keys.length === 0) throw new Error("No Groq API key configured (set NEW_API_KEY or GROQ_API_KEY[_2..6])");
+
+  const chatMessages = messages.map((m: any) => ({
+    role: m.role === "model" ? "assistant" : m.role,
+    content: typeof m.content === "string" ? m.content : JSON.stringify(m.content),
+  }));
+
+  const body: any = { model: GROQ_MODEL, messages: chatMessages, temperature: 0.8 };
+
+  if (opts.tool) {
+    body.tools = [{
+      type: "function",
+      function: {
+        name: opts.tool.function.name,
+        description: opts.tool.function.description,
+        parameters: cleanSchema(opts.tool.function.parameters),
+      },
+    }];
+    body.tool_choice = { type: "function", function: { name: opts.tool.function.name } };
+  } else if (opts.json) {
+    body.response_format = { type: "json_object" };
+    if (!chatMessages.some(m => /json/i.test(m.content))) {
+      chatMessages.unshift({ role: "system", content: "Respond ONLY with valid JSON." });
+    }
+  }
+
+  const bodyStr = JSON.stringify(body);
+  let res: Response | null = null;
+  let lastErrText = "";
+  let lastStatus = 0;
+
+  // Try each key. On 429/quota/auth → rotate. On 5xx → small backoff + retry SAME key once.
+  outer: for (let k = 0; k < keys.length; k++) {
+    const apiKey = keys[k];
+    for (let attempt = 0; attempt < 2; attempt++) {
+      res = await fetch(GROQ_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${apiKey}` },
+        body: bodyStr,
+      });
+      if (res.ok) break outer;
+      lastErrText = await res.text();
+      lastStatus = res.status;
+
+      const isRateOrQuota = res.status === 429 || res.status === 402
+        || /rate.?limit|quota|tokens? per|tpm|rpm|exceed/i.test(lastErrText);
+      const isAuth = res.status === 401 || res.status === 403;
+      if (isRateOrQuota || isAuth) {
+        console.log(`Groq key #${k + 1}/${keys.length} hit ${res.status} (${isAuth ? "auth" : "rate/quota"}), rotating`);
+        continue outer;
+      }
+      if (res.status === 503 || res.status === 500) {
+        const wait = 1500 * (attempt + 1) + Math.floor(Math.random() * 400);
+        console.log(`Groq ${res.status} on key #${k + 1}, attempt ${attempt + 1}/2, waiting ${wait}ms`);
+        await new Promise(r => setTimeout(r, wait));
+        continue;
+      }
+      if (res.status === 400 && opts.tool && lastErrText.includes("tool_use_failed")) {
+        try {
+          const errObj = JSON.parse(lastErrText);
+          const failed: string = errObj?.error?.failed_generation || "";
+          const a = failed.indexOf("{"); const b = failed.lastIndexOf("}");
+          if (a !== -1 && b > a) { try { return JSON.parse(failed.slice(a, b + 1)); } catch {} }
+        } catch { /* fall through */ }
+        console.log("Groq tool_use_failed, retrying in JSON mode");
+        return await callAI(
+          [...messages, { role: "system", content: `Respond ONLY with a valid JSON object matching this schema (no prose, no markdown): ${JSON.stringify(opts.tool.function.parameters)}` }],
+          { json: true },
+        ).then((txt: string) => {
+          const s = String(txt);
+          const a = s.indexOf("{"); const b = s.lastIndexOf("}");
+          if (a !== -1 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch {} }
+          throw new Error(`Fallback JSON parse failed: ${s.slice(0, 200)}`);
+        });
+      }
+      throw new Error(`AI error ${res.status}: ${lastErrText}`);
+    }
+  }
+
+  // All keys exhausted — exponential backoff with jitter, rotating through keys again each round.
+  if (!res || !res.ok) {
+    if (lastStatus === 429 || lastStatus === 402 || /rate.?limit|quota|tokens? per|tpm|rpm/i.test(lastErrText)) {
+      const backoffRounds = [4000, 9000, 18000]; // ~31s total worst case
+      for (let round = 0; round < backoffRounds.length; round++) {
+        const jitter = Math.floor(Math.random() * 1500);
+        const wait = backoffRounds[round] + jitter;
+        console.log(`All ${keys.length} Groq keys rate-limited; backoff round ${round + 1}/${backoffRounds.length} waiting ${wait}ms`);
+        await new Promise(r => setTimeout(r, wait));
+        // Try every key again this round
+        for (let k = 0; k < keys.length; k++) {
+          res = await fetch(GROQ_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${keys[k]}` },
+            body: bodyStr,
+          });
+          if (res.ok) { lastStatus = 200; break; }
+          lastStatus = res.status;
+          lastErrText = await res.text();
+        }
+        if (res && res.ok) break;
+      }
+    }
+    if (!res || !res.ok) {
+      throw new Error(`Rate limited across all ${keys.length} key(s) after extended backoff. Try again in a minute. ${lastErrText.slice(0, 200)}`);
+    }
+  }
+
+
+
+  const data = await res.json();
+  const choice = data.choices?.[0];
+  const message = choice?.message;
+
+  if (opts.tool) {
+    const toolCall = message?.tool_calls?.[0];
+    const args = toolCall?.function?.arguments;
+    if (args) {
+      try { return typeof args === "string" ? JSON.parse(args) : args; }
+      catch { /* fall through to content parsing */ }
+    }
+    // Some models put JSON in content instead of tool_calls
+    const content = message?.content || "";
+    const a = content.indexOf("{"); const b = content.lastIndexOf("}");
+    if (a !== -1 && b > a) {
+      try { return JSON.parse(content.slice(a, b + 1)); } catch {}
+    }
+    throw new Error(`Groq returned no usable tool call: ${JSON.stringify(data).slice(0, 300)}`);
+  }
+  return message?.content || "";
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  try {
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) return json({ error: "Unauthorized" }, 401);
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY")!,
+      { global: { headers: { Authorization: authHeader } } },
+    );
+    const { data: userData } = await supabase.auth.getUser();
+    if (!userData.user) return json({ error: "Unauthorized" }, 401);
+
+    const { action, ...payload } = await req.json();
+
+    if (action === "seed_cabinet") return json(await seedCabinet(supabase, payload.campaign_id));
+    if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id));
+    if (action === "advance_week") return json(await advanceWeek(supabase, payload.campaign_id));
+    if (action === "tweet_reactions") return json(await tweetReactions(supabase, payload));
+    if (action === "cabinet_chat") return json(await cabinetChat(supabase, payload));
+    if (action === "cabinet_group_chat") return json(await cabinetGroupChat(supabase, payload));
+    if (action === "world_chat") return json(await worldChat(supabase, payload));
+    if (action === "situation_room_chat") return json(await situationRoomChat(supabase, payload));
+    if (action === "appoint_from_pool") return json(await appointFromPool(supabase, payload));
+    if (action === "ensure_pool") return json(await ensurePool(supabase, payload));
+    if (action === "sack") return json(await sack(supabase, payload));
+    if (action === "military_action") return json(await militaryAction(supabase, payload));
+    if (action === "conflict_order") return json(await conflictOrder(supabase, payload));
+    if (action === "conflict_negotiate") return json(await conflictNegotiate(supabase, payload));
+    if (action === "sotu") return json(await sotu(supabase, payload));
+    if (action === "seed_campaign_staff") return json(await seedCampaignStaff(supabase, payload.campaign_id));
+    if (action === "appoint_campaign_staff") return json(await appointCampaignStaff(supabase, payload));
+    if (action === "campaign_action") return json(await campaignAction(supabase, payload));
+    if (action === "event_response") return json(await eventResponse(supabase, payload));
+    if (action === "appoint_un_rep") return json(await appointUNRep(supabase, payload));
+    if (action === "ensure_un_pool") return json(await ensureUNPool(supabase, payload));
+    if (action === "appoint_un_from_pool") return json(await appointUNFromPool(supabase, payload));
+    if (action === "un_propose") return json(await unPropose(supabase, payload));
+    if (action === "un_vote") return json(await unVote(supabase, payload));
+    if (action === "seed_secretary_mode") return json(await seedSecretaryMode(supabase, payload));
+    if (action === "potus_chat") return json(await potusChat(supabase, payload));
+    if (action === "dept_action_options") return json(await deptActionOptions(supabase, payload));
+    if (action === "dept_action_execute") return json(await deptActionExecute(supabase, payload));
+    if (action === "nuclear_strike") return json(await nuclearStrike(supabase, payload));
+    if (action === "election_minigame_options") return json(await electionMinigameOptions(supabase, payload));
+    if (action === "election_minigame_execute") return json(await electionMinigameExecute(supabase, payload));
+
+    return json({ error: "Unknown action" }, 400);
+  } catch (e) {
+    console.error("potus-ai error:", e);
+    return json({ error: e instanceof Error ? e.message : "Unknown error" }, 500);
+  }
+});
+
+function json(data: any, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+}
+
+function clamp(n: number, min: number, max: number) { return Math.max(min, Math.min(max, n)); }
+
+function defaultStat(k: string): number {
+  const defaults: Record<string, number> = {
+    gdp_total_trillion: 27.4, gdp_growth: 2.1, unemployment: 4.0, inflation: 3.0,
+    national_debt_trillion: 34.5, consumer_confidence: 65,
+    market_index: 0, house_support: 215, senate_support: 50,
+  };
+  return defaults[k] ?? 0;
+}
+
+function defaultMilStats() {
+  return {
+    readiness: 75, morale: 70, troops_deployed: 165000,
+    active_theaters: 3, casualties_total: 0, operations_success_rate: 75,
+    nuclear_alert: "DEFCON 5", carrier_groups_at_sea: 4, public_support: 60,
+    // Hardware inventory (matches Situation Room UI defaults)
+    tanks: 5500, combat_aircraft: 2800, warships: 296, submarines: 68,
+    nuclear_warheads: 5244, military_satellites: 247, foreign_bases: 750,
+    annual_budget_b: 886,
+    // Personnel
+    army_personnel: 452000, navy_personnel: 348000, air_force_personnel: 329000,
+    marines_personnel: 178000, space_force_personnel: 8600, national_guard: 433000,
+  };
+}
+
+// DEFCON severity (1 = imminent war, 5 = peacetime). Used by nuclearStrike + posture changes.
+const DEFCON_RANK: Record<string, number> = {
+  "DEFCON 5": 5, "DEFCON 4": 4, "DEFCON 3": 3, "DEFCON 2": 2, "DEFCON 1": 1,
+};
+
+function defaultCongress() {
+  return { house_dem: 213, house_rep: 222, senate_dem: 47, senate_rep: 53, congress_approval: 22, potus_congress_approval: 30 };
+}
+
+// ============ SEEDING ============
+async function seedCabinet(supabase: any, campaignId: string) {
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaignId).single();
+  if (!c) throw new Error("Campaign not found");
+
+  // Find which roles already exist; only generate missing ones.
+  const { data: existing } = await supabase.from("cabinet_members")
+    .select("role").eq("campaign_id", campaignId);
+  const haveRoles = new Set((existing || []).map((r: any) => (r.role || "").toLowerCase()));
+  const missing = STAFF_DEFS.filter(r => !haveRoles.has(r.role.toLowerCase()));
+
+  if (missing.length === 0) {
+    // Still backfill mil/congress defaults if absent
+    if (!c.military_stats || Object.keys(c.military_stats).length === 0) {
+      await supabase.from("campaigns").update({
+        military_stats: defaultMilStats(),
+        congress_detail: defaultCongress(),
+      }).eq("id", campaignId);
+    }
+    return { ok: true, added: 0 };
+  }
+
+  const result = await callAI(
+    [
+      { role: "system", content: "You generate plausible FICTIONAL US officials. Do NOT use the names of real living politicians, real cabinet members, celebrities, or other real public figures — invent original names every time (collisions with a real private citizen are fine but never deliberately reuse a famous real person). For political appointees match the president's party. For institutional roles (Speaker, Fed Chair, Senate leaders, Chief Justice) use realistic balance — they may be adversarial. Backstories should be 2-3 sentences with concrete career history, hometown, ideology, quirks." },
+      { role: "user", content: `President: ${c.president_name} (${c.party}). Generate officials for: ${missing.map(r => r.role).join(", ")}` },
+    ],
+    {
+      tool: {
+        type: "function",
+        function: {
+          name: "set_officials",
+          parameters: {
+            type: "object",
+            properties: {
+              officials: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    role: { type: "string" }, name: { type: "string" },
+                    persona: { type: "string" }, backstory: { type: "string" },
+                  },
+                  required: ["role","name","persona","backstory"],
+                },
+              },
+            },
+            required: ["officials"],
+          },
+        },
+      },
+    },
+  );
+
+  const rows = (result.officials || []).map((o: any) => {
+    const meta = STAFF_DEFS.find(r => r.role.toLowerCase() === o.role.toLowerCase());
+    return {
+      campaign_id: campaignId, role: o.role, name: o.name,
+      persona: o.persona, backstory: o.backstory,
+      category: meta?.category ?? "other",
+      appointable: meta?.appointable ?? true,
+      appointed: true, approval: 50, vacant: false,
+    };
+  }).filter((r: any) => missing.find(m => m.role.toLowerCase() === r.role.toLowerCase()));
+
+  if (rows.length) await supabase.from("cabinet_members").insert(rows);
+
+  if (!c.military_stats || Object.keys(c.military_stats).length === 0) {
+    await supabase.from("campaigns").update({
+      military_stats: defaultMilStats(),
+      congress_detail: defaultCongress(),
+    }).eq("id", campaignId);
+  }
+  return { ok: true, added: rows.length };
+}
+
+async function seedWorld(supabase: any, campaignId: string) {
+  // IDEMPOTENT: never re-seed if any actors exist for this campaign.
+  const { count } = await supabase.from("world_actors").select("id", { count: "exact", head: true }).eq("campaign_id", campaignId);
+  if ((count ?? 0) > 0) return { ok: true, count, note: "already seeded" };
+
+  const rows: any[] = [];
+  for (const h of HEADS_OF_STATE) {
+    rows.push({
+      campaign_id: campaignId, kind: "country", country: h.country,
+      name: h.name, title: h.title, persona: h.persona, relation: h.relation,
+      is_key: h.is_key,
+    });
+  }
+  for (const o of ORG_HEADS) {
+    rows.push({
+      campaign_id: campaignId, kind: "organization", country: null,
+      name: o.leader, title: `${o.title}, ${o.name}`, persona: o.persona, relation: o.relation,
+      is_key: true,
+    });
+  }
+  await supabase.from("world_actors").insert(rows);
+
+  const fr: Record<string, number> = {};
+  for (const h of HEADS_OF_STATE) fr[h.country] = h.relation;
+  await supabase.from("campaigns").update({ foreign_relations: fr }).eq("id", campaignId);
+
+  return { ok: true, count: rows.length };
+}
+
+// ============ REPLACEMENT POOL ============
+async function ensurePool(supabase: any, payload: any) {
+  const { campaign_id, role } = payload;
+  const { data: c } = await supabase.from("campaigns").select("party, president_name, term_number").eq("id", campaign_id).single();
+  if (!c) throw new Error("Campaign not found");
+
+  const { data: existing } = await supabase.from("replacement_pool")
+    .select("*").eq("campaign_id", campaign_id).eq("role", role).eq("term_number", c.term_number).eq("used", false);
+  if ((existing?.length ?? 0) >= 3) return { ok: true, candidates: existing };
+
+  const result = await callAI(
+    [
+      { role: "system", content: "Generate 4 distinct candidate options to fill a US government role. Each must be plausible, with a clear ideology, named career history, and unique flaws. Mix loyalists, technocrats, and risky picks. Use FICTIONAL names — do NOT deliberately reuse real living politicians, real officials, or celebrities." },
+      { role: "user", content: `President: ${c.president_name} (${c.party}). Term: ${c.term_number}. Open role: ${role}. Generate 4 candidates.` },
+    ],
+    {
+      tool: {
+        type: "function",
+        function: {
+          name: "set_candidates",
+          parameters: {
+            type: "object",
+            properties: {
+              candidates: { type: "array", items: { type: "object", properties: {
+                name: { type: "string" }, persona: { type: "string" }, backstory: { type: "string" },
+                ideology: { type: "string" },
+                expected_approval: { type: "integer", minimum: 20, maximum: 80 },
+              }, required: ["name","persona","backstory","ideology","expected_approval"] } },
+            },
+            required: ["candidates"],
+          },
+        },
+      },
+    },
+  );
+
+  const rows = (result.candidates || []).map((x: any) => ({
+    campaign_id, role, term_number: c.term_number,
+    name: x.name, persona: x.persona, backstory: x.backstory,
+    ideology: x.ideology, expected_approval: x.expected_approval,
+  }));
+  if (rows.length) await supabase.from("replacement_pool").insert(rows);
+  const { data: all } = await supabase.from("replacement_pool")
+    .select("*").eq("campaign_id", campaign_id).eq("role", role).eq("term_number", c.term_number).eq("used", false);
+  return { ok: true, candidates: all };
+}
+
+// Generate a richer, multi-paragraph backstory after appointment.
+async function enrichBackstory(supabase: any, campaign_id: string, role: string, name: string, persona: string, party?: string) {
+  try {
+    const r = await callAI([
+      { role: "system", content: "You write a tight 2-3 sentence backstory for a US government official just appointed by the President — same length and density as a default cabinet bio. Mention hometown or background, 1-2 prior roles, and ideology/quirk. Specific, no clichés. Do NOT use a real living politician or celebrity as the person." },
+      { role: "user", content: `Role: ${role}. Name: ${name}. Party context: ${party || "—"}. Persona shorthand: ${persona}.` },
+    ]);
+    const text = typeof r === "string" ? r : (r?.backstory || "");
+    if (text && text.length > 60) {
+      if (role === "UN Ambassador") {
+        const { data: c } = await supabase.from("campaigns").select("un_ambassador").eq("id", campaign_id).single();
+        const cur = c?.un_ambassador || {};
+        await supabase.from("campaigns").update({ un_ambassador: { ...cur, backstory: text } }).eq("id", campaign_id);
+      } else if (role.startsWith("__campaign_staff__")) {
+        const staffId = role.replace("__campaign_staff__", "");
+        await supabase.from("campaign_staff").update({ backstory: text }).eq("id", staffId);
+      } else {
+        await supabase.from("cabinet_members").update({ backstory: text })
+          .eq("campaign_id", campaign_id).eq("role", role);
+      }
+    }
+  } catch (e) {
+    console.error("enrichBackstory failed:", e);
+  }
+}
+
+async function appointFromPool(supabase: any, payload: any) {
+  const { campaign_id, candidate_id } = payload;
+  const { data: cand } = await supabase.from("replacement_pool").select("*").eq("id", candidate_id).single();
+  if (!cand) throw new Error("Candidate not found");
+  const meta = STAFF_DEFS.find(r => r.role === cand.role);
+  const { data: camp } = await supabase.from("campaigns").select("party").eq("id", campaign_id).single();
+
+  // If a row exists for this role (vacant or filled), UPDATE it so the seat stays in its tab.
+  const { data: existing } = await supabase.from("cabinet_members")
+    .select("id").eq("campaign_id", campaign_id).eq("role", cand.role).maybeSingle();
+
+  const payloadRow = {
+    name: cand.name,
+    persona: cand.persona,
+    backstory: cand.backstory,
+    category: meta?.category ?? "cabinet",
+    appointable: true,
+    appointed: true,
+    vacant: false,
+    approval: cand.expected_approval,
+    last_actions: [],
+    member_tweets: [],
+  };
+  if (existing?.id) {
+    await supabase.from("cabinet_members").update(payloadRow).eq("id", existing.id);
+  } else {
+    await supabase.from("cabinet_members").insert({ campaign_id, role: cand.role, ...payloadRow });
+  }
+  await supabase.from("replacement_pool").update({ used: true }).eq("id", candidate_id);
+
+  // Async-feel: enrich backstory (still inline since edge funcs don't keep workers alive)
+  await enrichBackstory(supabase, campaign_id, cand.role, cand.name, cand.persona, camp?.party);
+  return { ok: true };
+}
+
+async function sack(supabase: any, payload: any) {
+  // Protect the Vice President — POTUS cannot fire their VP.
+  const { data: target } = await supabase.from("cabinet_members")
+    .select("role").eq("id", payload.member_id).eq("campaign_id", payload.campaign_id).single();
+  if (target?.role === "Vice President") {
+    throw new Error("The Vice President cannot be sacked. They are elected on the same ticket and only Congress (via impeachment) can remove them.");
+  }
+  // Mark vacant instead of deleting so the seat still shows up in the cabinet menu.
+  await supabase.from("cabinet_members").update({
+    vacant: true,
+    name: "VACANT",
+    persona: "Position vacant — appoint a successor.",
+    backstory: "",
+    approval: 0,
+    appointed: false,
+    last_actions: [],
+    member_tweets: [],
+  }).eq("campaign_id", payload.campaign_id).eq("id", payload.member_id);
+  return { ok: true };
+}
+
+
+// ============ UN AMBASSADOR — pool-based pick (mirrors cabinet) ============
+async function ensureUNPool(supabase: any, payload: any) {
+  const { campaign_id } = payload;
+  const role = "UN Ambassador";
+  const { data: c } = await supabase.from("campaigns").select("party, president_name, term_number").eq("id", campaign_id).single();
+  if (!c) throw new Error("Campaign not found");
+
+  const { data: existing } = await supabase.from("replacement_pool")
+    .select("*").eq("campaign_id", campaign_id).eq("role", role).eq("term_number", c.term_number).eq("used", false);
+  if ((existing?.length ?? 0) >= 3) return { ok: true, candidates: existing };
+
+  const result = await callAI(
+    [
+      { role: "system", content: "Generate 4 distinct candidate options for US Ambassador to the United Nations. Mix career diplomats, retired generals, former senators, and outside-the-box picks (a CEO, an academic). Each gets a unique ideology, named career history, and clear flaws/strengths. Match the President's party leanings for political picks. Use FICTIONAL names — do NOT reuse real living diplomats, politicians, or celebrities." },
+      { role: "user", content: `President: ${c.president_name} (${c.party}). Term: ${c.term_number}. Open role: ${role}. Generate 4 candidates.` },
+    ],
+    {
+      tool: {
+        type: "function",
+        function: {
+          name: "set_un_candidates",
+          parameters: {
+            type: "object",
+            properties: {
+              candidates: { type: "array", items: { type: "object", properties: {
+                name: { type: "string" }, persona: { type: "string" }, backstory: { type: "string" },
+                ideology: { type: "string" },
+                expected_approval: { type: "integer", minimum: 20, maximum: 80 },
+              }, required: ["name","persona","backstory","ideology","expected_approval"] } },
+            },
+            required: ["candidates"],
+          },
+        },
+      },
+    },
+  );
+
+  const rows = (result.candidates || []).map((x: any) => ({
+    campaign_id, role, term_number: c.term_number,
+    name: x.name, persona: x.persona, backstory: x.backstory,
+    ideology: x.ideology, expected_approval: x.expected_approval,
+  }));
+  if (rows.length) await supabase.from("replacement_pool").insert(rows);
+  const { data: all } = await supabase.from("replacement_pool")
+    .select("*").eq("campaign_id", campaign_id).eq("role", role).eq("term_number", c.term_number).eq("used", false);
+  return { ok: true, candidates: all };
+}
+
+async function appointUNFromPool(supabase: any, payload: any) {
+  const { campaign_id, candidate_id } = payload;
+  const { data: cand } = await supabase.from("replacement_pool").select("*").eq("id", candidate_id).single();
+  if (!cand) throw new Error("Candidate not found");
+  const rep = {
+    name: cand.name, backstory: cand.backstory, persona: cand.persona,
+    ideology: cand.ideology, expected_approval: cand.expected_approval,
+  };
+  await supabase.from("campaigns").update({ un_ambassador: rep }).eq("id", campaign_id);
+  await supabase.from("replacement_pool").update({ used: true }).eq("id", candidate_id);
+  await enrichBackstory(supabase, campaign_id, "UN Ambassador", cand.name, cand.persona);
+  return { ok: true, ambassador: rep };
+}
+
+// ============ EVENT RESPONSE ============
+async function eventResponse(supabase: any, payload: any) {
+  const { campaign_id, event_title, response_text } = payload;
+  const { data: c } = await supabase.from("campaigns").select("current_week").eq("id", campaign_id).single();
+  // Just stash it; outcome resolves during advance_week.
+  const { data, error } = await supabase.from("event_responses").insert({
+    campaign_id, week: c.current_week, event_title, response_text,
+  }).select().single();
+  if (error) throw error;
+  return { ok: true, response: data };
+}
+
+// ============ UN ============
+async function appointUNRep(supabase: any, payload: any) {
+  const { campaign_id, name, backstory } = payload;
+  const rep = { name, backstory: backstory || "Career diplomat appointed by the President." };
+  await supabase.from("campaigns").update({ un_ambassador: rep }).eq("id", campaign_id);
+  return { ok: true, rep };
+}
+
+async function unPropose(supabase: any, payload: any) {
+  const { campaign_id, body, title, description } = payload;
+  const { data: c } = await supabase.from("campaigns").select("current_week").eq("id", campaign_id).single();
+  const { data, error } = await supabase.from("un_resolutions").insert({
+    campaign_id, week: c.current_week, body: body || "general",
+    sponsor: "United States", sponsor_is_player: true, title, description,
+  }).select().single();
+  if (error) throw error;
+  // Have AI generate votes from all member states (or just SC for security body)
+  await tallyResolution(supabase, campaign_id, data.id);
+  return { ok: true, resolution_id: data.id };
+}
+
+async function unVote(supabase: any, payload: any) {
+  const { resolution_id, vote } = payload;
+  await supabase.from("un_resolutions").update({ player_vote: vote }).eq("id", resolution_id);
+  // Re-tally including the player vote
+  const { data: r } = await supabase.from("un_resolutions").select("campaign_id").eq("id", resolution_id).single();
+  await tallyResolution(supabase, r.campaign_id, resolution_id, true);
+  return { ok: true };
+}
+
+async function tallyResolution(supabase: any, campaignId: string, resolutionId: string, includePlayer = false) {
+  const { data: r } = await supabase.from("un_resolutions").select("*").eq("id", resolutionId).single();
+  if (!r) return;
+  const { data: actors } = await supabase.from("world_actors").select("*").eq("campaign_id", campaignId).eq("kind", "country");
+
+  // For Security Council body, restrict to P5 + a handful of E10 stand-ins
+  const SC_NAMES = [...P5_COUNTRIES, "Germany", "Japan", "India", "Brazil", "South Africa"];
+  const voters = (actors || []).filter((a: any) => r.body === "security" ? SC_NAMES.includes(a.country) : true);
+
+  const tool = {
+    type: "function",
+    function: {
+      name: "cast_votes",
+      parameters: {
+        type: "object",
+        properties: {
+          votes: { type: "array", items: { type: "object", properties: {
+            country: { type: "string" },
+            vote: { type: "string", enum: ["yes","no","abstain","veto"] },
+            comment: { type: "string", description: "1 sentence rationale in the leader's voice" },
+          }, required: ["country","vote","comment"] } },
+          result_summary: { type: "string", description: "2-3 sentence dramatic recap of the vote outcome" },
+        },
+        required: ["votes","result_summary"],
+      },
+    },
+  };
+
+  const sys = `You simulate UN votes. Each voter votes in character based on their persona, relation to the US, and the resolution's content.
+Only ${P5_COUNTRIES.join(", ")} (the P5 minus the United States) may use 'veto' — and only on Security Council resolutions. Others use yes/no/abstain.
+Be plausible: hostile actors usually no/veto US-sponsored resolutions; allies usually yes; non-aligned often abstain.`;
+  const userMsg = `Resolution body: ${r.body === "security" ? "UN Security Council (P5 vetoes apply)" : "UN General Assembly (no vetoes)"}
+Sponsor: ${r.sponsor} (${r.sponsor_is_player ? "United States — the player" : "AI"})
+Title: ${r.title}
+Description: ${r.description}
+Voters and their stance toward US:
+${voters.map((v: any) => `- ${v.country} (${v.name}, relation ${v.relation}): ${v.persona}`).join("\n")}
+${includePlayer && r.player_vote ? `\nPlayer (United States) voted: ${r.player_vote}` : ""}`;
+
+  const result = await callAI([{ role: "system", content: sys }, { role: "user", content: userMsg }], { tool });
+
+  // Wipe old votes
+  await supabase.from("un_votes").delete().eq("resolution_id", resolutionId);
+  const voteRows: any[] = (result.votes || []).map((v: any) => {
+    const actor = voters.find((a: any) => a.country?.toLowerCase() === v.country?.toLowerCase());
+    return {
+      resolution_id: resolutionId,
+      voter_name: actor?.name || v.country,
+      voter_country: v.country,
+      vote: v.vote,
+      is_p5: P5_COUNTRIES.includes(v.country),
+      comment: v.comment,
+    };
+  });
+  // Add player US vote
+  if (r.player_vote) {
+    voteRows.push({
+      resolution_id: resolutionId,
+      voter_name: "United States",
+      voter_country: "United States",
+      vote: r.player_vote,
+      is_p5: true,
+      comment: "Cast by the President.",
+    });
+  } else if (r.sponsor_is_player) {
+    voteRows.push({
+      resolution_id: resolutionId,
+      voter_name: "United States",
+      voter_country: "United States",
+      vote: "yes",
+      is_p5: true,
+      comment: "Sponsor's vote.",
+    });
+  }
+  if (voteRows.length) await supabase.from("un_votes").insert(voteRows);
+
+  // Determine status
+  let status: string = "open";
+  if (r.body === "security") {
+    const vetoes = voteRows.filter(v => v.vote === "veto");
+    const yeses = voteRows.filter(v => v.vote === "yes").length;
+    if (vetoes.length > 0) status = "vetoed";
+    else if (yeses >= 9) status = "passed";
+    else status = "failed";
+  } else {
+    const counted = voteRows.filter(v => v.vote === "yes" || v.vote === "no");
+    const yeses = voteRows.filter(v => v.vote === "yes").length;
+    if (counted.length > 0 && yeses / counted.length > 0.5) status = "passed";
+    else if (counted.length > 0) status = "failed";
+  }
+
+  await supabase.from("un_resolutions").update({
+    status, result_summary: result.result_summary || "",
+  }).eq("id", resolutionId);
+}
+
+// ============ ADVANCE WEEK ============
+async function advanceWeek(supabase: any, campaignId: string) {
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaignId).single();
+  if (!c) throw new Error("Campaign not found");
+  if (c.game_status !== "active") throw new Error("Game over. Start a new campaign.");
+
+  const week = c.current_week;
+  const termWeek = ((week - 1) % TERM_WEEKS) + 1;
+
+  const [
+    { data: decisions }, { data: lastResults }, { data: members }, { data: world },
+    { data: military }, { data: campActs }, { data: eventResponses }, { data: unbox },
+    { data: conflicts }, { data: pendingConflictEvents }, { data: recentResults }
+  ] = await Promise.all([
+    supabase.from("decisions").select("*").eq("campaign_id", campaignId).eq("week", week),
+    supabase.from("week_results").select("week, score, summary, events").eq("campaign_id", campaignId).order("week", { ascending: false }).limit(2),
+    supabase.from("cabinet_members").select("id, role, name, category, approval, persona").eq("campaign_id", campaignId),
+    supabase.from("world_actors").select("id, name, title, country, relation, kind, persona, is_key").eq("campaign_id", campaignId),
+    supabase.from("military_actions").select("*").eq("campaign_id", campaignId).eq("week", week),
+    supabase.from("campaign_actions").select("*").eq("campaign_id", campaignId).eq("week", week),
+    supabase.from("event_responses").select("*").eq("campaign_id", campaignId).eq("week", week).is("outcome", null),
+    supabase.from("inbox_messages").select("id").eq("campaign_id", campaignId).eq("read", false),
+    supabase.from("conflicts").select("*").eq("campaign_id", campaignId).eq("status", "active"),
+    supabase.from("conflict_events").select("*").eq("campaign_id", campaignId).eq("status", "ordered"),
+    supabase.from("week_results").select("events, headlines").eq("campaign_id", campaignId).order("week", { ascending: false }).limit(6),
+  ]);
+
+  // Recent event titles + headlines — DO NOT REPEAT these.
+  const recentEventTitles = new Set<string>();
+  const recentHeadlines = new Set<string>();
+  for (const r of (recentResults || [])) {
+    for (const e of ((r.events || []) as any[])) if (e?.title) recentEventTitles.add(String(e.title).toLowerCase());
+    for (const h of ((r.headlines || []) as any[])) if (h) recentHeadlines.add(String(h).toLowerCase());
+  }
+  for (const e of ((c.active_events || []) as any[])) if (e?.title) recentEventTitles.add(String(e.title).toLowerCase());
+  const bannedTitles = Array.from(recentEventTitles).slice(0, 25);
+  const bannedHeadlines = Array.from(recentHeadlines).slice(0, 20);
+
+  // We want to keep total unread inbox <=5
+  const unreadCount = (unbox || []).length;
+
+  // ---- Token-frugal context shaping ----
+  // Trim heavy fields. Keep critical decision-making info; drop large persona text.
+  const trimPersona = (s: any) => (typeof s === "string" ? s.slice(0, 60) : "");
+  // Cap world actors: always include is_key + ones tied to active conflicts; otherwise sample.
+  const conflictCountries = new Set(
+    (conflicts || []).flatMap((cf: any) => [
+      cf.enemy?.toLowerCase(),
+      ...((cf.allies || []) as string[]).map((x: string) => x?.toLowerCase()),
+      ...((cf.enemy_allies || []) as string[]).map((x: string) => x?.toLowerCase()),
+    ]).filter(Boolean),
+  );
+  const worldList = (world || []);
+  const worldKey = worldList.filter((w: any) => w.is_key || conflictCountries.has((w.country || "").toLowerCase()));
+  const worldRest = worldList.filter((w: any) => !worldKey.includes(w));
+  // Keep all key + first 8 of the rest, then a count of the remainder.
+  const worldShown = [...worldKey, ...worldRest.slice(0, 8)];
+  const worldHidden = Math.max(0, worldList.length - worldShown.length);
+  // Trim previous week_results to one item, summary only.
+  const prevWeek = (lastResults || [])[0]
+    ? `W${lastResults![0].week} score ${lastResults![0].score}: ${(lastResults![0].summary || "").slice(0, 220)}`
+    : "(none)";
+  // Slimmer voter list — every other type.
+  const voterSlim = VOTER_TYPES.filter((_, i) => i % 2 === 0);
+
+  // Pull recent foreign chat to seed leader-action realism + memory
+  const { data: recentForeignChats } = await supabase
+    .from("chat_messages").select("content, role, created_at, world_actor_id, sender_name")
+    .eq("campaign_id", campaignId).not("world_actor_id", "is", null)
+    .order("created_at", { ascending: false }).limit(30);
+  const foreignChatDigest = (recentForeignChats || []).slice(0, 18).reverse()
+    .map((m: any) => `${m.role === "user" ? "POTUS" : (m.sender_name || "Leader")}: ${String(m.content || "").slice(0, 140)}`)
+    .join(" | ");
+
+  // Cabinet chat memory (recent persuasion / orders / arguments)
+  const { data: recentCabChats } = await supabase
+    .from("chat_messages").select("content, role, sender_name, sender_role")
+    .eq("campaign_id", campaignId).not("cabinet_member_id", "is", null)
+    .order("created_at", { ascending: false }).limit(20);
+  const cabinetChatDigest = (recentCabChats || []).slice(0, 14).reverse()
+    .map((m: any) => `${m.role === "user" ? "POTUS" : (m.sender_name || "Cabinet")}: ${String(m.content || "").slice(0, 120)}`)
+    .join(" | ");
+
+  // Recent SOTU + ai/player resolutions (so AI knows what's been said + voted)
+  const { data: lastSotu } = await supabase
+    .from("decisions").select("title, details, week")
+    .eq("campaign_id", campaignId).ilike("title", "%State of the Union%")
+    .order("week", { ascending: false }).limit(1);
+  const sotuLine = (lastSotu || [])[0] ? `W${lastSotu![0].week}: ${(lastSotu![0].details || "").slice(0, 220)}` : "(none yet)";
+  const { data: openRes } = await supabase
+    .from("un_resolutions").select("title, body, sponsor, status, player_vote")
+    .eq("campaign_id", campaignId).order("created_at", { ascending: false }).limit(6);
+  const resolutionsLine = (openRes || []).map((r: any) => `${r.body}/${r.status}: "${r.title}" by ${r.sponsor}${r.player_vote ? ` (US: ${r.player_vote})` : ""}`).join(" | ") || "(none)";
+
+
+  const sys = `You are the simulation engine for a US presidential strategy game. Be specific, dramatic, plausible. Always return via the tool. Keep prose tight.
+Produce a NARRATIVE_RECAP of 1-2 short paragraphs naming foreign leaders who reacted.
+EVERY staff id listed MUST appear in staff_actions with a real action AND a tweet (their tweet appears on their profile).
+Generate 8-10 KEY_LEADER_REACTIONS — always include any country named in events, decisions or active conflicts. Use relation_delta -15..+15.
+Generate INBOX_MESSAGES (2-5 total): MUST include at least 1 from a CABINET/STAFF member (sender_kind 'cabinet') AND at least 1 from a foreign leader (sender_kind 'world_actor'). Total unread is currently ${unreadCount}; keep total <= 10. Inbox messages MUST reference the specific events/wars/decisions of the LAST 2-3 weeks (use the recent context provided).
+DO NOT REPEAT recent events or headlines (lists provided in user message). Every event title + headline MUST be NEW wording and a NEW situation. If you must continue a prior story, give it a fresh angle/title.
+STAT_DELTAS MUST BE STRONGLY REACTIVE. Approval should swing meaningfully (±3..12) based on actions/events. A controversial executive order, war escalation, scandal, or strike — even from a popular leader — must move approval. NEVER let approval stay pinned at 100 just because the leader is "popular"; sustained absolute power generates resistance, scandal, or fatigue. Random apathy/scandal noise of ±0.5..2 every quiet week. Bold weeks: gdp_growth ±0.3..1.5, unemployment ±0.2..0.8, inflation ±0.2..0.7, market_index ±2..8%, consumer_confidence ±3..10.
+EVERY queued DECISION, EVENT RESPONSE, MILITARY ACTION and CAMPAIGN ACTION listed below MUST be referenced in the summary/narrative_recap AND must produce a corresponding outcome (event_response_outcomes/campaign_action_results in the same order as listed) plus a stat impact. Do not silently drop any of them.
+NEW EVENTS: Do NOT generate an event whose title or core situation overlaps with anything in ACTIVE EVENTS or the banned-titles list. If a crisis is already pinned, advance THAT crisis via narrative_recap and conflict_updates instead of creating a duplicate event. WHEN THERE ARE FEWER THAN 2 ACTIVE EVENTS, you MUST generate at least 2 fresh events (real, surprising — scandal, natural disaster, foreign provocation, market shock, leak, court ruling, terror plot, supreme court case, celebrity scandal, etc.). Cap events at 4 per week. Mix global (40%), national-domestic (40%), economic (20%) — make every week have UNIQUE flavor.
+CONFLICTS: Wars are PERSISTENT — they do NOT fizzle out. For EACH active conflict return a conflict_update with: 1-3 enemy operations this week (the enemy MUST keep fighting), resolution of any pending player orders with concrete outcomes, US/enemy casualties, equipment lost on each side (real numbers), public_support_delta, escalation_delta, and 1-2 in-world events. Realistic modern wars last MONTHS (8+ in-game weeks). Do NOT mark a conflict as us_victory / us_defeat / resolved unless: (a) one side's deployed troops are below 25% of starting, OR (b) escalation is sustained above 80 for 2+ weeks, OR (c) a negotiated settlement was reached. Otherwise keep status=active or escalated.
+ALLIES JOIN: For any war that lasts >2 weeks OR has escalation >=55, you MUST consider populating joining_actors. Realistic alliances activate (NATO if a member is attacked; Russia/Iran/China if a US partner is the aggressor). NEVER have a war stay 1-vs-1 past week 4 if escalation > 60. Joiners pick the side that matches their persona/relation — friendly→us, hostile→enemy. Use joining_actors with side and reason; pick from the WORLD ACTORS list when possible.
+ONE WAR PER ENEMY COUNTRY: Never set new_conflict OR ai_initiated_war for an enemy that already appears in ACTIVE CONFLICTS. If they need to escalate, do it via conflict_update.
+AI-INITIATED WARS: ~15% of weeks (more when global tensions are high, less when calm). Populate ai_initiated_war when a non-US actor would plausibly start hostilities — invasion of a US ally, NK/Iran red-line crossing, terror group launching campaign, etc. NEVER use a country already in ACTIVE CONFLICTS. Returns same shape as new_conflict.
+FOREIGN_MAJOR_ACTIONS: When a world leader does something genuinely newsworthy this week (NOT just reacting — initiating: invading, signing a major deal, regime crackdown, currency move, summit, alliance shift), include 1-3 entries. If nothing major happens, return an empty array. Be selective — most weeks have 0-1.
+AI_RESOLUTIONS: 25-40% of weeks, a non-US country tables a UN resolution that the player can vote/veto on. Populate ai_resolutions with 0-2 items. Sponsor must be a real country from WORLD ACTORS. Mix Security Council (vetoable) and General Assembly. Make resolutions topical to current events/wars (e.g. ceasefire calls, condemnation of US strikes, sanctions on hostile actors, climate, refugees). Player will see them in the UN dialog and can vote yes/no/abstain or VETO if it's a Security Council resolution.
+MILITARY_DELTA: ALWAYS populate to reflect ALL US military activity. Negative = losses, positive = gains. NEVER set base stockpile counts to zero — only deltas.
+CHATS ARE INFLUENTIAL: The RECENT FOREIGN CHAT MEMORY below shows actual conversations the President had with foreign leaders this week. If a leader promised something, threatened something, or was pressured — REFLECT that in their reactions, in joining_actors, in ai_resolutions, and in inbox_messages. The same goes for cabinet chats (digest below).`;
+
+  const userMsg = `
+PRESIDENT: ${c.president_name} (${c.party}, ${c.home_state})
+WEEK ${week} TERM ${c.term_number} W${termWeek}/${TERM_WEEKS}
+APPROVAL ${c.approval} STAB ${c.party_stability}
+STATS: ${JSON.stringify(c.stats)}
+MIL: ${JSON.stringify(c.military_stats || defaultMilStats())}
+CONGRESS: ${JSON.stringify(c.congress_detail || defaultCongress())}
+ACTIVE EVENTS: ${JSON.stringify((c.active_events || []).slice(0, 6))}
+CAMPAIGN MODE: ${c.campaign_mode ? "ON" : "off"}
+
+DECISIONS:
+${(decisions || []).map((d: any) => `- [${d.kind}] ${d.title}${d.details ? `: ${d.details.slice(0, 120)}` : ""}`).join("\n") || "(none)"}
+
+EVENT RESPONSES (resolve outcome each — positive/neutral/escalated):
+${(eventResponses || []).map((e: any) => `- "${e.event_title}": ${e.response_text.slice(0, 140)}`).join("\n") || "(none)"}
+
+MILITARY ACTIONS:
+${(military || []).map((m: any) => `- ${m.action_type} on ${m.target}: ${m.objective}`).join("\n") || "(none)"}
+
+CAMPAIGN ACTIONS:
+${(campActs || []).map((a: any) => `- ${a.action_type}${a.state ? ` in ${a.state}` : ""}: ${(a.message || "").slice(0, 100)}`).join("\n") || "(none)"}
+
+STAFF (give a staff_actions entry for EVERY id):
+${(members || []).map((m: any) => `- ${m.id} | ${m.role}: ${m.name} (a${m.approval}, ${trimPersona(m.persona)})`).join("\n")}
+
+ACTIVE CONFLICTS (return a conflict_update for each id):
+${(conflicts || []).length === 0 ? "(none)" : (conflicts || []).map((cf: any) => `- ${cf.id} | vs ${cf.enemy} (${cf.theater || "—"}) | esc ${cf.escalation} | US KIA ${cf.us_casualties} ENEMY KIA ${cf.enemy_casualties} | support ${cf.public_support}\n    US dep: ${JSON.stringify(cf.us_deployed)}\n    Enemy: ${JSON.stringify(cf.enemy_forces)}\n    US allies: ${JSON.stringify(cf.allies || [])}  Enemy allies: ${JSON.stringify(cf.enemy_allies || [])}\n    Obj: ${(cf.objective || "").slice(0, 80)}`).join("\n")}
+
+PENDING PLAYER ORDERS (resolve EACH with concrete casualties + equipment numbers):
+${(pendingConflictEvents || []).length === 0 ? "(none)" : (pendingConflictEvents || []).map((e: any) => `- ${e.id} | conflict ${e.conflict_id} | ${e.title}: ${(e.description || "").slice(0, 200)}`).join("\n")}
+
+WORLD ACTORS (id | name | country | rel):
+${worldShown.map((w: any) => `- ${w.id} | ${w.name}${w.country ? ` (${w.country})` : ""} r${w.relation}`).join("\n")}${worldHidden ? `\n  (+${worldHidden} more not shown)` : ""}
+
+PREV WEEK: ${prevWeek}
+LAST SOTU: ${sotuLine}
+OPEN/RECENT UN RESOLUTIONS: ${resolutionsLine}
+
+RECENT FOREIGN CHAT MEMORY (use to make leaders react consistently and inbox messages reference what was said): ${foreignChatDigest || "(none)"}
+RECENT CABINET CHAT MEMORY (use to color staff_actions + inbox): ${cabinetChatDigest || "(none)"}
+
+DO NOT REPEAT — recent event titles (banned): ${bannedTitles.join(" | ") || "(none)"}
+DO NOT REPEAT — recent headlines (banned): ${bannedHeadlines.join(" | ") || "(none)"}
+ENEMY COUNTRIES ALREADY AT WAR (do NOT start a new war against any of these): ${Array.from(conflictCountries).join(", ") || "(none)"}
+
+Voter types (one comment EACH in order):
+${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
+`;
+
+  const tool = {
+    type: "function",
+    function: {
+      name: "report_week",
+      parameters: {
+        type: "object",
+        properties: {
+          score: { type: "integer", minimum: 1, maximum: 100 },
+          summary: { type: "string" },
+          narrative_recap: { type: "string" },
+          headlines: { type: "array", items: { type: "string" } },
+          state_approval: { type: "object", description: "Approval 0-100 for each of: " + STATES.join(","), additionalProperties: { type: "integer" } },
+          key_leader_reactions: { type: "array", description: "AT LEAST 12 reactions; always include P5 and any country named in events or decisions. Use bigger relation_delta swings (-15 to +15).", items: { type: "object", properties: {
+            actor: { type: "string" }, country_or_org: { type: "string" },
+            stance: { type: "string", enum: ["supportive","critical","neutral","alarmed","hostile"] },
+            quote: { type: "string" }, relation_delta: { type: "integer" },
+          }, required: ["actor","country_or_org","stance","quote","relation_delta"] } },
+          voter_comments: { type: "array", description: "8 short voter comments (one per voter type provided).", items: { type: "object", properties: {
+            voter_type: { type: "string" }, sentiment: { type: "string", enum: ["love","approve","mixed","disapprove","outraged"] }, comment: { type: "string" },
+          }, required: ["voter_type","sentiment","comment"] } },
+
+          staff_actions: { type: "array", description: "AT LEAST 60% of staff. Each item one action + one tweet. ~30-50% should include stat_impact reflecting an autonomous initiative the secretary executed this week (SecDef shifts military stockpiles/readiness/morale, Treasury moves gdp/inflation/debt/market_index, AG/DHS approval/consumer_confidence, Energy/Commerce gdp_growth/inflation, etc.). A secretary may only touch their own portfolio.", items: { type: "object", properties: {
+            member_id: { type: "string" }, action: { type: "string" },
+            approval_delta: { type: "number" }, tweet: { type: "string" },
+            stat_impact: { type: "object", description: "Optional. Direct effect on national stats. Keys: approval, gdp_growth, gdp_total_trillion, unemployment, inflation, national_debt_trillion, consumer_confidence, market_index, troops_deployed, tanks, combat_aircraft, warships, submarines, military_satellites, readiness, morale.", properties: {
+              approval: { type: "number" }, gdp_growth: { type: "number" },
+              gdp_total_trillion: { type: "number" }, unemployment: { type: "number" },
+              inflation: { type: "number" }, national_debt_trillion: { type: "number" },
+              consumer_confidence: { type: "number" }, market_index: { type: "number" },
+              troops_deployed: { type: "number" }, tanks: { type: "number" },
+              combat_aircraft: { type: "number" }, warships: { type: "number" },
+              submarines: { type: "number" }, military_satellites: { type: "number" },
+              readiness: { type: "number" }, morale: { type: "number" },
+            } },
+          }, required: ["member_id","action","approval_delta","tweet"] } },
+          stat_deltas: { type: "object", properties: {
+            approval: { type: "number" }, party_stability: { type: "number" },
+            gdp_total_trillion: { type: "number", description: "Change to total US GDP in $ trillions (e.g. 0.05 = +$50B)" },
+            gdp_growth: { type: "number" }, unemployment: { type: "number" },
+            inflation: { type: "number" }, national_debt_trillion: { type: "number" },
+            consumer_confidence: { type: "number" }, market_index: { type: "number" },
+            house_support: { type: "number" }, senate_support: { type: "number" },
+          } },
+          congress_delta: { type: "object", properties: {
+            congress_approval: { type: "number" }, potus_congress_approval: { type: "number" },
+          } },
+          military_delta: { type: "object", description: "Aggregate weekly changes to MILITARY STATS. MUST be filled whenever ANY military action is ordered, war activity occurs, or major decisions affect the armed forces (budget cuts, recruitment drives, weapons sales/purchases, training exercises). Equipment deltas are negative when destroyed/sold/decommissioned, positive when produced/purchased.", properties: {
+            readiness: { type: "number" }, morale: { type: "number" }, troops_deployed: { type: "number" },
+            casualties: { type: "number" }, operations_success_rate: { type: "number" },
+            tanks: { type: "number" }, combat_aircraft: { type: "number" },
+            warships: { type: "number" }, submarines: { type: "number" },
+            nuclear_warheads: { type: "number" }, military_satellites: { type: "number" },
+            foreign_bases: { type: "number" }, annual_budget_b: { type: "number" },
+            army_personnel: { type: "number" }, navy_personnel: { type: "number" },
+            air_force_personnel: { type: "number" }, marines_personnel: { type: "number" },
+            space_force_personnel: { type: "number" }, national_guard: { type: "number" },
+          } },
+          campaign_action_results: { type: "array", items: { type: "object", properties: {
+            outcome: { type: "string" }, approval_delta: { type: "number" },
+          }, required: ["outcome","approval_delta"] } },
+          event_response_outcomes: { type: "array", description: "One per event response in same order", items: { type: "object", properties: {
+            outcome: { type: "string", enum: ["positive","neutral","escalated"] },
+            detail: { type: "string", description: "1-2 sentences in-world" },
+            approval_delta: { type: "number" },
+          }, required: ["outcome","detail","approval_delta"] } },
+          situation_report: { type: "object", properties: {
+            threat_level: { type: "string", enum: ["calm","moderate","elevated","high","critical"] },
+            summary: { type: "string" },
+            intel_briefs: { type: "array", items: { type: "object", properties: {
+              region: { type: "string" }, headline: { type: "string" }, detail: { type: "string" },
+              severity: { type: "string", enum: ["low","medium","high","critical"] },
+            }, required: ["region","headline","detail","severity"] } },
+            hotspots: { type: "array", items: { type: "string" } },
+            recommended_actions: { type: "array", items: { type: "string" } },
+          }, required: ["threat_level","summary","intel_briefs","hotspots","recommended_actions"] },
+          global_rankings: { type: "object", properties: {
+            gdp: { type: "array", items: { type: "string" } },
+            military_power: { type: "array", items: { type: "string" } },
+            soft_power: { type: "array", items: { type: "string" } },
+            innovation: { type: "array", items: { type: "string" } },
+            us_approval_abroad: { type: "array", items: { type: "string" } },
+          } },
+          events: { type: "array", items: { type: "object", properties: {
+            title: { type: "string" }, category: { type: "string", enum: ["national","global","economic","scandal","natural","security"] },
+            description: { type: "string" }, severity: { type: "string", enum: ["minor","moderate","major","crisis"] },
+          }, required: ["title","category","description","severity"] } },
+          // public_tweets removed — Twitter feed is hydrated from cabinet/staff member_tweets to save tokens.
+          military_outcomes: { type: "array", items: { type: "string" } },
+          new_conflict: { type: "object", description: "Set ONLY if a military action this week escalated into open war (a real shooting conflict). Otherwise omit.", properties: {
+            enemy: { type: "string" }, theater: { type: "string" },
+            objective: { type: "string" }, escalation: { type: "integer", minimum: 30, maximum: 90 },
+            us_deployed: { type: "object", description: "Initial US units deployed, e.g. {troops: 12000, tanks: 200, aircraft: 60, ships: 8}" },
+            enemy_forces: { type: "object", description: "Estimated enemy units, e.g. {troops: 80000, tanks: 1200, aircraft: 300}" },
+            opening_event: { type: "string", description: "1-sentence description of how the war began" },
+          } },
+          conflict_updates: { type: "array", description: "ONE entry per active conflict id (provided in user message).", items: { type: "object", properties: {
+            conflict_id: { type: "string" },
+            us_casualties: { type: "integer", minimum: 0 },
+            enemy_casualties: { type: "integer", minimum: 0 },
+            civilian_casualties: { type: "integer", minimum: 0 },
+            us_equipment_lost: { type: "object", description: "e.g. {tanks: 12, aircraft: 3, ships: 1, troops: 800}" },
+            enemy_equipment_lost: { type: "object", description: "Same shape for enemy losses" },
+            us_reinforcements: { type: "object", description: "Optional new units committed this week — added to deployed forces" },
+            escalation_delta: { type: "integer", minimum: -30, maximum: 30 },
+            public_support_delta: { type: "integer", minimum: -25, maximum: 25 },
+            status: { type: "string", enum: ["active","escalated","ceasefire","resolved","us_victory","us_defeat"] },
+            summary: { type: "string", description: "1-2 sentence weekly war summary" },
+            regime_change: { type: "object", description: "Set ONLY when this conflict resolves with us_victory AND the war toppled the enemy regime, OR with us_defeat AND a hostile takeover replaces an allied gov. Otherwise omit.", properties: {
+              country: { type: "string", description: "Country whose leader changes" },
+              new_leader_name: { type: "string" },
+              new_leader_title: { type: "string", description: "e.g. 'Interim President', 'Supreme Leader', 'Prime Minister'" },
+              new_persona: { type: "string", description: "1-2 sentence personality + politics of the new leader" },
+              new_relation: { type: "integer", minimum: 0, maximum: 100, description: "Initial relation with US (post-victory installs are usually 70-90, hostile takeovers 5-25)" },
+              kind: { type: "string", enum: ["us_installed","hostile_coup","revolution","ceasefire_transition"] },
+              announcement: { type: "string", description: "1-sentence in-world announcement of the change" },
+            }, required: ["country","new_leader_name","new_leader_title","new_persona","new_relation","kind","announcement"] },
+            joining_actors: { type: "array", description: "Third countries entering the war this week. side='us' adds to allies, side='enemy' adds to enemy_allies.", items: { type: "object", properties: {
+              country: { type: "string" }, side: { type: "string", enum: ["us","enemy"] },
+              reason: { type: "string", description: "1-sentence in-world reason for joining" },
+            }, required: ["country","side","reason"] } },
+            events: { type: "array", description: "1-3 events that happened in this conflict this week (include enemy operations: counterattacks, propaganda, sabotage)", items: { type: "object", properties: {
+              kind: { type: "string", enum: ["enemy_action","world","battle","diplomacy","ally_action"] },
+              title: { type: "string" }, description: { type: "string" },
+              us_casualties: { type: "integer", minimum: 0 }, enemy_casualties: { type: "integer", minimum: 0 },
+            }, required: ["kind","title","description"] } },
+          }, required: ["conflict_id","us_casualties","enemy_casualties","status","summary","events"] } },
+
+          conflict_order_resolutions: { type: "array", description: "One per pending player order id.", items: { type: "object", properties: {
+            order_id: { type: "string" }, success: { type: "boolean" },
+            outcome: { type: "string", description: "1-2 sentences describing what happened" },
+            us_casualties: { type: "integer", minimum: 0 }, enemy_casualties: { type: "integer", minimum: 0 },
+            us_equipment_lost: { type: "object" }, enemy_equipment_lost: { type: "object" },
+          }, required: ["order_id","success","outcome"] } },
+          inbox_messages: { type: "array", description: "2-5 AI-initiated contacts. Bias toward foreign leaders. Each must reference an existing staff member id OR world actor id.", items: { type: "object", properties: {
+            sender_id: { type: "string", description: "MUST be a real id from STAFF or WORLD ACTORS list" },
+            sender_kind: { type: "string", enum: ["cabinet","world_actor"] },
+            urgency: { type: "string", enum: ["low","normal","urgent"] },
+            subject: { type: "string", description: "Short subject line" },
+            body: { type: "string", description: "1-3 paragraphs in-character message to the President" },
+            related_event_title: { type: "string", description: "Optional — title of a current event this references" },
+          }, required: ["sender_id","sender_kind","urgency","subject","body"] } },
+          ai_initiated_war: { type: "object", description: "A non-US actor starting a war this week (invasion of ally, terror campaign, etc.). NEVER reuse a country already in ACTIVE CONFLICTS.", properties: {
+            enemy: { type: "string" }, theater: { type: "string" }, objective: { type: "string" },
+            escalation: { type: "integer", minimum: 30, maximum: 90 },
+            us_deployed: { type: "object" }, enemy_forces: { type: "object" },
+            opening_event: { type: "string" }, trigger: { type: "string", description: "What the aggressor did" },
+          } },
+          ai_resolutions: { type: "array", description: "0-2 UN resolutions tabled by non-US countries this week, that the player will vote/veto on.", items: { type: "object", properties: {
+            sponsor: { type: "string", description: "Country tabling the resolution (must be a real WORLD ACTOR country, not the US)" },
+            body: { type: "string", enum: ["security","general"] },
+            title: { type: "string" },
+            description: { type: "string", description: "2-3 sentences of resolution text" },
+          }, required: ["sponsor","body","title","description"] } },
+        },
+        required: ["score","summary","narrative_recap","headlines","state_approval","key_leader_reactions","voter_comments","staff_actions","stat_deltas","situation_report","global_rankings","events"],
+      },
+    },
+  };
+
+  const result = await callAI([{ role: "system", content: sys }, { role: "user", content: userMsg }], { tool });
+
+  // Backstop: every week must have headlines + state_approval, even if the AI omits them.
+  const STATE_LIST = STATES;
+  const fallbackStateApproval = () => {
+    const base = (c.state_approval && Object.keys(c.state_approval).length) ? c.state_approval : {};
+    const out: Record<string, number> = {};
+    for (const s of STATE_LIST) {
+      const prev = typeof base[s] === "number" ? base[s] : Math.round(c.approval || 50);
+      out[s] = clamp(prev + Math.round((Math.random() - 0.5) * 4), 0, 100);
+    }
+    return out;
+  };
+  const ensuredHeadlines = (Array.isArray(result.headlines) && result.headlines.length > 0)
+    ? result.headlines
+    : [`Week ${week}: ${String(result.summary || "President weighs major decisions").slice(0, 120)}`,
+       `White House briefing: stats shift as nation reacts to week ${week}`];
+  const ensuredStateApproval = (result.state_approval && Object.keys(result.state_approval).length > 0)
+    ? result.state_approval
+    : fallbackStateApproval();
+  result.headlines = ensuredHeadlines;
+  result.state_approval = ensuredStateApproval;
+
+  // Persist week_results
+  await supabase.from("week_results").insert({
+    campaign_id: campaignId, week, score: result.score, summary: result.summary,
+    narrative_recap: result.narrative_recap || "",
+    headlines: ensuredHeadlines,
+    state_approval: ensuredStateApproval,
+    global_reactions: result.key_leader_reactions || [],
+    voter_comments: result.voter_comments || [],
+    stat_deltas: result.stat_deltas || {},
+    events: result.events || [],
+    military_outcomes: result.military_outcomes || [],
+  });
+
+
+  // Persist situation report
+  if (result.situation_report) {
+    const sr = result.situation_report;
+    await supabase.from("situation_reports").insert({
+      campaign_id: campaignId, week,
+      threat_level: sr.threat_level || "moderate",
+      summary: sr.summary || "",
+      intel_briefs: sr.intel_briefs || [],
+      hotspots: sr.hotspots || [],
+      recommended_actions: sr.recommended_actions || [],
+    });
+  }
+
+  // Public tweets removed: Twitter feed pulls from cabinet member_tweets (saves tokens).
+  // POTUS replies are still generated on-demand via tweet_reactions.
+
+  // Staff actions/approvals/tweets
+  let staffSum = 0, staffCount = 0;
+  const staffStatAgg: Record<string, number> = {};
+  const staffMilAgg: Record<string, number> = {};
+  const STAFF_STAT_KEYS = new Set(["approval","gdp_growth","gdp_total_trillion","unemployment","inflation","national_debt_trillion","consumer_confidence","market_index"]);
+  const STAFF_MIL_KEYS = new Set(["troops_deployed","tanks","combat_aircraft","warships","submarines","military_satellites","readiness","morale"]);
+  // Per-portfolio guardrails: only let secretaries touch keys in their lane.
+  const portfolioFor = (role: string): Set<string> => {
+    const r = (role || "").toLowerCase();
+    if (/(defense|defence|secdef|joint chief|military)/.test(r)) return new Set(["troops_deployed","tanks","combat_aircraft","warships","submarines","military_satellites","readiness","morale","approval"]);
+    if (/(treasury|finance)/.test(r)) return new Set(["gdp_growth","gdp_total_trillion","inflation","national_debt_trillion","market_index","consumer_confidence","approval"]);
+    if (/(commerce|labor|labour)/.test(r)) return new Set(["unemployment","gdp_growth","consumer_confidence","market_index","approval"]);
+    if (/(energy|interior|epa|environment)/.test(r)) return new Set(["gdp_growth","inflation","market_index","approval"]);
+    if (/(state|secstate|diplom)/.test(r)) return new Set(["approval"]);
+    if (/(homeland|dhs|attorney|justice|ag)/.test(r)) return new Set(["approval","consumer_confidence"]);
+    if (/(health|hhs|education|housing|hud|veteran|va|agriculture|transport)/.test(r)) return new Set(["approval","consumer_confidence","unemployment"]);
+    return new Set(["approval"]);
+  };
+  for (const sa of (result.staff_actions || [])) {
+    const member = (members || []).find((m: any) => m.id === sa.member_id);
+    if (!member) continue;
+    const { data: cur } = await supabase.from("cabinet_members").select("last_actions, member_tweets, approval, role").eq("id", sa.member_id).single();
+    const newActions = [{ week, action: sa.action }, ...(cur?.last_actions || [])].slice(0, 12);
+    const newTweets = [{ week, content: sa.tweet }, ...(cur?.member_tweets || [])].slice(0, 8);
+    const newApproval = clamp((Number(cur?.approval) || 50) + (sa.approval_delta || 0), 0, 100);
+    await supabase.from("cabinet_members").update({
+      last_actions: newActions, member_tweets: newTweets, approval: newApproval,
+    }).eq("id", sa.member_id);
+    staffSum += newApproval; staffCount++;
+
+    // Aggregate the secretary's autonomous stat_impact (filtered by their portfolio)
+    if (sa.stat_impact && typeof sa.stat_impact === "object") {
+      const allowed = portfolioFor(cur?.role || member.role);
+      for (const [k, v] of Object.entries(sa.stat_impact)) {
+        if (typeof v !== "number" || !Number.isFinite(v)) continue;
+        if (!allowed.has(k)) continue;
+        // Cap individual secretary impact so they can't swing the whole country in one week
+        const cap = STAFF_MIL_KEYS.has(k) && !["readiness","morale"].includes(k) ? 200 : 3;
+        const capped = Math.max(-cap, Math.min(cap, v));
+        if (STAFF_STAT_KEYS.has(k)) staffStatAgg[k] = (staffStatAgg[k] || 0) + capped;
+        else if (STAFF_MIL_KEYS.has(k)) staffMilAgg[k] = (staffMilAgg[k] || 0) + capped;
+      }
+    }
+  }
+  const staffAvgApproval = staffCount > 0 ? staffSum / staffCount : 50;
+
+  // Fold secretary stat_impact into the model's stat_deltas / military_delta so they actually move the dials.
+  result.stat_deltas = result.stat_deltas || {};
+  for (const [k, v] of Object.entries(staffStatAgg)) {
+    result.stat_deltas[k] = (Number(result.stat_deltas[k]) || 0) + v;
+  }
+  if (Object.keys(staffMilAgg).length > 0) {
+    result.military_delta = result.military_delta || {};
+    for (const [k, v] of Object.entries(staffMilAgg)) {
+      result.military_delta[k] = (Number(result.military_delta[k]) || 0) + v;
+    }
+  }
+
+  // Update relations from key reactions
+  for (const k of (result.key_leader_reactions || [])) {
+    const target = k.country_or_org;
+    const matches = (world || []).filter((w: any) =>
+      (w.country && w.country.toLowerCase() === (target || "").toLowerCase()) ||
+      (w.kind === "organization" && (w.name === target || (w as any).title?.includes?.(target)))
+    );
+    for (const m of matches) {
+      const { data: w } = await supabase.from("world_actors").select("relation").eq("id", m.id).single();
+      const newRel = clamp((w?.relation ?? 50) + (k.relation_delta || 0), 0, 100);
+      await supabase.from("world_actors").update({ relation: newRel, stance: k.stance }).eq("id", m.id);
+    }
+  }
+
+  // Military outcomes — ALWAYS mark this week's ordered actions as completed,
+  // even if the AI didn't supply per-action outcome text.
+  if (military?.length) {
+    for (let i = 0; i < military.length; i++) {
+      await supabase.from("military_actions").update({
+        outcome: result.military_outcomes?.[i] || "Operation concluded.",
+        status: "completed",
+      }).eq("id", military[i].id);
+    }
+  }
+
+  // ===== CONFLICTS =====
+  // Track aggregate equipment depletion to apply to overall stockpile (mil.*)
+  const stockpileDelta: Record<string, number> = {};
+  const addStock = (obj: any, mult = -1) => {
+    if (!obj || typeof obj !== "object") return;
+    for (const [k, v] of Object.entries(obj)) {
+      if (typeof v !== "number") continue;
+      stockpileDelta[k] = (stockpileDelta[k] || 0) + v * mult;
+    }
+  };
+  const mergeAdd = (base: any, add: any) => {
+    const out = { ...(base || {}) };
+    for (const [k, v] of Object.entries(add || {})) {
+      if (typeof v === "number") out[k] = Math.max(0, (out[k] || 0) + v);
+    }
+    return out;
+  };
+  const mergeSub = (base: any, sub: any) => {
+    const out = { ...(base || {}) };
+    for (const [k, v] of Object.entries(sub || {})) {
+      if (typeof v === "number") out[k] = Math.max(0, (out[k] || 0) - v);
+    }
+    return out;
+  };
+  const forceNumber = (v: any, fallback = 0) => typeof v === "number" && Number.isFinite(v) ? v : fallback;
+  const forceLosses = (forces: any, rates: Record<string, number>, cap = 999999) => {
+    const out: Record<string, number> = {};
+    for (const [k, rate] of Object.entries(rates)) {
+      const n = forceNumber(forces?.[k]);
+      if (n <= 0) continue;
+      const loss = Math.min(cap, Math.max(0, Math.floor(n * rate + Math.random() * 2)));
+      if (loss > 0) out[k] = loss;
+    }
+    return out;
+  };
+  let forcedEnemyCasualties = 0;
+  let forcedEnemyReadinessDelta = 0;
+  let forcedEnemyMoraleDelta = 0;
+  let forcedEnemyOpsDelta = 0;
+  let forcedEnemySupportDelta = 0;
+  const forcedEnemySummaries: string[] = [];
+  const conductEnemyOperation = async (cf: any) => {
+    const usTroops = forceNumber(cf.us_deployed?.troops, 5000);
+    const enemyTroops = forceNumber(cf.enemy_forces?.troops, 5000);
+    const usPower = usTroops + forceNumber(cf.us_deployed?.tanks) * 4 + forceNumber(cf.us_deployed?.aircraft) * 25 + forceNumber(cf.us_deployed?.ships) * 160;
+    const enemyPower = enemyTroops + forceNumber(cf.enemy_forces?.tanks) * 4 + forceNumber(cf.enemy_forces?.aircraft) * 25 + forceNumber(cf.enemy_forces?.ships) * 160;
+    const enemyAllies = Array.isArray(cf.enemy_allies) ? cf.enemy_allies.length : 0;
+    const pressure = clamp(0.38 + forceNumber(cf.escalation, 30) / 220 + enemyAllies * 0.04 + ((enemyPower - usPower) / Math.max(1, enemyPower + usPower)) * 0.28, 0.22, 0.86);
+    const success = Math.random() < pressure;
+    const hasAircraft = forceNumber(cf.enemy_forces?.aircraft) > 5;
+    const hasShips = forceNumber(cf.enemy_forces?.ships) > 1;
+    const opPool = [
+      { title: "Enemy counteroffensive", kind: "counteroffensive" },
+      { title: hasAircraft ? "Enemy air and missile strike" : "Enemy rocket barrage", kind: "strike" },
+      { title: "Enemy sabotage raid", kind: "raid" },
+      { title: "Enemy information operation", kind: "propaganda" },
+      { title: hasShips ? "Enemy naval harassment" : "Enemy mobilization drive", kind: hasShips ? "naval" : "mobilization" },
+    ];
+    const op = opPool[Math.floor(Math.random() * opPool.length)];
+    const usKia = op.kind === "propaganda" || op.kind === "mobilization" ? 0 : Math.max(3, Math.floor(usTroops * (success ? 0.0035 : 0.0012) + Math.random() * 45));
+    const enKia = op.kind === "propaganda" || op.kind === "mobilization" ? 0 : Math.max(2, Math.floor(enemyTroops * (success ? 0.0014 : 0.0038) + Math.random() * 35));
+    const usEqLost = op.kind === "propaganda" || op.kind === "mobilization" ? {} : {
+      ...forceLosses(cf.us_deployed, { troops: usKia / Math.max(1, usTroops), tanks: success ? 0.006 : 0.002, aircraft: op.kind === "strike" ? 0.012 : 0.003, ships: op.kind === "naval" ? 0.018 : 0.001 }, 80),
+    };
+    const enEqLost = op.kind === "propaganda" || op.kind === "mobilization" ? {} : {
+      ...forceLosses(cf.enemy_forces, { troops: enKia / Math.max(1, enemyTroops), tanks: success ? 0.002 : 0.008, aircraft: success ? 0.002 : 0.01, ships: op.kind === "naval" && !success ? 0.01 : 0.001 }, 80),
+    };
+    const civilian = op.kind === "strike" && success ? Math.floor(10 + Math.random() * 120) : 0;
+    const escDelta = op.kind === "propaganda" ? 1 : success ? 3 + Math.floor(Math.random() * 5) : 1 + Math.floor(Math.random() * 3);
+    const supDelta = op.kind === "propaganda" ? -(1 + Math.floor(Math.random() * 4)) : success ? -(2 + Math.floor(Math.random() * 5)) : 1;
+    const description = success
+      ? `${cf.enemy} forces seized the initiative with a ${op.kind}, imposing real costs on US forces before pulling back.`
+      : `${cf.enemy} attempted a ${op.kind}, but US forces blunted the move and inflicted counter-losses.`;
+
+    await supabase.from("conflict_events").insert({
+      campaign_id: campaignId, conflict_id: cf.id, week,
+      kind: "enemy_action", title: op.title, description,
+      us_casualties: usKia, enemy_casualties: enKia,
+      deployed_delta: usEqLost, enemy_delta: enEqLost,
+      status: "logged",
+    });
+    await supabase.from("conflicts").update({
+      us_casualties: forceNumber(cf.us_casualties) + usKia,
+      enemy_casualties: forceNumber(cf.enemy_casualties) + enKia,
+      civilian_casualties: forceNumber(cf.civilian_casualties) + civilian,
+      us_deployed: mergeSub(cf.us_deployed, usEqLost),
+      enemy_forces: mergeSub(cf.enemy_forces, enEqLost),
+      escalation: clamp(forceNumber(cf.escalation, 30) + escDelta, 0, 100),
+      public_support: clamp(forceNumber(cf.public_support, 50) + supDelta, 0, 100),
+      summary: description,
+      updated_at: new Date().toISOString(),
+    }).eq("id", cf.id);
+    addStock(usEqLost, -1);
+    forcedEnemyCasualties += usKia;
+    forcedEnemyReadinessDelta += success ? -0.8 : -0.2;
+    forcedEnemyMoraleDelta += success ? -1.2 : 0.4;
+    forcedEnemyOpsDelta += success ? -1.0 : 0.3;
+    forcedEnemySupportDelta += supDelta;
+    forcedEnemySummaries.push(`${op.title} in ${cf.theater || cf.enemy}: ${success ? "enemy success" : "repelled"}, US KIA ${usKia}, enemy KIA ${enKia}.`);
+  };
+
+  // 1. New conflict from a military action — ONLY if no existing war vs that enemy (one-war-per-nation cap)
+  if (result.new_conflict?.enemy && (military || []).length > 0) {
+    const nc = result.new_conflict;
+    const dupe = (conflicts || []).some((cf: any) => (cf.enemy || "").toLowerCase() === (nc.enemy || "").toLowerCase());
+    if (!dupe) {
+      const { data: createdC } = await supabase.from("conflicts").insert({
+        campaign_id: campaignId, enemy: nc.enemy, theater: nc.theater || nc.enemy,
+        started_week: week, status: "active", escalation: nc.escalation ?? 40,
+        objective: nc.objective || "", us_deployed: nc.us_deployed || {},
+        enemy_forces: nc.enemy_forces || {}, summary: nc.opening_event || "",
+      }).select().single();
+      if (createdC) {
+        await supabase.from("conflict_events").insert({
+          campaign_id: campaignId, conflict_id: createdC.id, week,
+          kind: "world", title: `War begins: ${nc.enemy}`,
+          description: nc.opening_event || `Hostilities erupt in ${nc.theater || nc.enemy}.`,
+          status: "logged",
+        });
+        addStock(nc.us_deployed, -1); // commit those forces from stockpile
+      }
+    }
+  }
+
+
+  // 1b. AI-initiated wars are DISABLED — wars only start when player takes aggressive military action.
+  if (false && result.ai_initiated_war?.enemy) {
+
+    const nc = result.ai_initiated_war;
+    const already = (conflicts || []).some((cf: any) => (cf.enemy || "").toLowerCase() === (nc.enemy || "").toLowerCase());
+    if (!already) {
+      const { data: createdC } = await supabase.from("conflicts").insert({
+        campaign_id: campaignId, enemy: nc.enemy, theater: nc.theater || nc.enemy,
+        started_week: week, status: "active", escalation: nc.escalation ?? 55,
+        objective: nc.objective || "Defend US interests and allies",
+        us_deployed: nc.us_deployed || {}, enemy_forces: nc.enemy_forces || {},
+        summary: nc.opening_event || `${nc.enemy} initiates hostilities (${nc.trigger || "unprovoked"}).`,
+      }).select().single();
+      if (createdC) {
+        await supabase.from("conflict_events").insert({
+          campaign_id: campaignId, conflict_id: createdC.id, week,
+          kind: "enemy_action", title: `${nc.enemy} starts war`,
+          description: nc.opening_event || nc.trigger || `${nc.enemy} opens hostilities.`,
+          status: "logged",
+        });
+        addStock(nc.us_deployed, -1);
+      }
+    }
+  }
+
+  // 1c. AI-initiated UN resolutions (player can vote/veto in UN dialog)
+  for (const ar of (result.ai_resolutions || []).slice(0, 2)) {
+    if (!ar?.sponsor || !ar?.title) continue;
+    if ((ar.sponsor || "").toLowerCase().includes("united states")) continue;
+    const { data: newRes } = await supabase.from("un_resolutions").insert({
+      campaign_id: campaignId, week, body: ar.body === "security" ? "security" : "general",
+      sponsor: ar.sponsor, sponsor_is_player: false,
+      title: ar.title, description: ar.description || "",
+      status: "open",
+    }).select().single();
+    if (newRes) {
+      try { await tallyResolution(supabase, campaignId, newRes.id); } catch (e) { console.error("ai resolution tally:", e); }
+      // No inbox spam — UN dialog shows pending votes. Player checks Turtle Bay themselves.
+    }
+  }
+
+
+
+  // 2. Resolve pending player orders inside conflicts
+  for (const r of (result.conflict_order_resolutions || [])) {
+    const pending = (pendingConflictEvents || []).find((p: any) => p.id === r.order_id);
+    if (!pending) continue;
+    await supabase.from("conflict_events").update({
+      status: r.success ? "completed" : "failed",
+      description: `${pending.description}\n\nOUTCOME: ${r.outcome || ""}`,
+      us_casualties: r.us_casualties || 0,
+      enemy_casualties: r.enemy_casualties || 0,
+      deployed_delta: r.us_equipment_lost || {},
+      enemy_delta: r.enemy_equipment_lost || {},
+    }).eq("id", pending.id);
+    addStock(r.us_equipment_lost, -1);
+    // Apply losses to that conflict
+    const { data: cf } = await supabase.from("conflicts").select("*").eq("id", pending.conflict_id).single();
+    if (cf) {
+      await supabase.from("conflicts").update({
+        us_casualties: cf.us_casualties + (r.us_casualties || 0),
+        enemy_casualties: cf.enemy_casualties + (r.enemy_casualties || 0),
+        us_deployed: mergeSub(cf.us_deployed, r.us_equipment_lost),
+        enemy_forces: mergeSub(cf.enemy_forces, r.enemy_equipment_lost),
+        updated_at: new Date().toISOString(),
+      }).eq("id", cf.id);
+    }
+  }
+  // Safety net: any pending player orders not explicitly resolved by the AI
+  // STILL must affect the war (no more no-op "executed by field commanders"). Apply
+  // a small randomized impact based on this conflict's current force levels so the
+  // order has real consequences, then mark completed.
+  const resolvedIds = new Set((result.conflict_order_resolutions || []).map((r: any) => r.order_id));
+  for (const p of (pendingConflictEvents || [])) {
+    if (resolvedIds.has(p.id)) continue;
+    const cf = (conflicts || []).find((x: any) => x.id === p.conflict_id);
+    if (!cf) {
+      await supabase.from("conflict_events").update({
+        status: "completed",
+        description: `${p.description}\n\nOUTCOME: Order carried out by field commanders; brief skirmish, limited results.`,
+      }).eq("id", p.id);
+      continue;
+    }
+    // Auto-resolve: 60% success. Casualties scale with conflict size.
+    const success = Math.random() < 0.6;
+    const usTroops = (cf.us_deployed?.troops || 5000);
+    const enTroops = (cf.enemy_forces?.troops || 5000);
+    const usKia = Math.max(5, Math.floor((success ? 0.002 : 0.008) * usTroops + Math.random() * 80));
+    const enKia = Math.max(10, Math.floor((success ? 0.012 : 0.004) * enTroops + Math.random() * 120));
+    const usEqLost: Record<string, number> = {};
+    const enEqLost: Record<string, number> = {};
+    for (const k of Object.keys(cf.us_deployed || {})) {
+      const v = cf.us_deployed[k] || 0;
+      const lossPct = success ? 0.005 : 0.02;
+      const loss = Math.floor(v * lossPct + Math.random() * 2);
+      if (loss > 0) usEqLost[k] = loss;
+    }
+    for (const k of Object.keys(cf.enemy_forces || {})) {
+      const v = cf.enemy_forces[k] || 0;
+      const lossPct = success ? 0.025 : 0.008;
+      const loss = Math.floor(v * lossPct + Math.random() * 3);
+      if (loss > 0) enEqLost[k] = loss;
+    }
+    const escDelta = success ? -2 + Math.floor(Math.random() * 3) : 4 + Math.floor(Math.random() * 5);
+    const supDelta = success ? 2 + Math.floor(Math.random() * 4) : -3 - Math.floor(Math.random() * 4);
+    const outcomeText = success
+      ? `Field commanders executed the order successfully. Enemy took losses; objective partially secured.`
+      : `Operation met stiff resistance. US forces took losses but withdrew in good order.`;
+    await supabase.from("conflict_events").update({
+      status: success ? "completed" : "failed",
+      description: `${p.description}\n\nOUTCOME: ${outcomeText}`,
+      us_casualties: usKia, enemy_casualties: enKia,
+      deployed_delta: usEqLost, enemy_delta: enEqLost,
+    }).eq("id", p.id);
+    addStock(usEqLost, -1);
+    await supabase.from("conflicts").update({
+      us_casualties: cf.us_casualties + usKia,
+      enemy_casualties: cf.enemy_casualties + enKia,
+      us_deployed: mergeSub(cf.us_deployed, usEqLost),
+      enemy_forces: mergeSub(cf.enemy_forces, enEqLost),
+      escalation: clamp(cf.escalation + escDelta, 0, 100),
+      public_support: clamp(cf.public_support + supDelta, 0, 100),
+      updated_at: new Date().toISOString(),
+    }).eq("id", cf.id);
+    // Mutate in-memory snapshot so the conflict_updates loop below sees the latest values
+    cf.us_casualties += usKia;
+    cf.enemy_casualties += enKia;
+    cf.us_deployed = mergeSub(cf.us_deployed, usEqLost);
+    cf.enemy_forces = mergeSub(cf.enemy_forces, enEqLost);
+    cf.escalation = clamp(cf.escalation + escDelta, 0, 100);
+    cf.public_support = clamp(cf.public_support + supDelta, 0, 100);
+  }
+
+  for (const cu of (result.conflict_updates || [])) {
+    const cf = (conflicts || []).find((x: any) => x.id === cu.conflict_id);
+    if (!cf) continue;
+    const newUsDeployed = mergeAdd(mergeSub(cf.us_deployed, cu.us_equipment_lost), cu.us_reinforcements);
+    const newEnemyForces = mergeSub(cf.enemy_forces, cu.enemy_equipment_lost);
+    addStock(cu.us_equipment_lost, -1);
+    addStock(cu.us_reinforcements, -1);
+    // Apply joining_actors to allies / enemy_allies
+    const newAllies = Array.isArray(cf.allies) ? [...cf.allies] : [];
+    const newEnemyAllies = Array.isArray(cf.enemy_allies) ? [...cf.enemy_allies] : [];
+    for (const j of (cu.joining_actors || [])) {
+      if (!j?.country) continue;
+      const target = j.side === "enemy" ? newEnemyAllies : newAllies;
+      if (!target.find((x: string) => (x || "").toLowerCase() === j.country.toLowerCase())) {
+        target.push(j.country);
+        await supabase.from("conflict_events").insert({
+          campaign_id: campaignId, conflict_id: cf.id, week,
+          kind: j.side === "enemy" ? "enemy_action" : "ally_action",
+          title: `${j.country} joins the war`,
+          description: j.reason || `${j.country} enters the conflict on the ${j.side === "enemy" ? cf.enemy + "'s" : "US"} side.`,
+          status: "logged",
+        });
+      }
+    }
+
+    await supabase.from("conflicts").update({
+      us_casualties: cf.us_casualties + (cu.us_casualties || 0),
+      enemy_casualties: cf.enemy_casualties + (cu.enemy_casualties || 0),
+      civilian_casualties: cf.civilian_casualties + (cu.civilian_casualties || 0),
+      escalation: clamp(cf.escalation + (cu.escalation_delta || 0), 0, 100),
+      public_support: clamp(cf.public_support + (cu.public_support_delta || 0), 0, 100),
+      us_deployed: newUsDeployed, enemy_forces: newEnemyForces,
+      allies: newAllies, enemy_allies: newEnemyAllies,
+      status: cu.status || cf.status,
+      ended_week: ["resolved","ceasefire","us_victory","us_defeat"].includes(cu.status) ? week : cf.ended_week,
+      summary: cu.summary || cf.summary,
+      updated_at: new Date().toISOString(),
+    }).eq("id", cf.id);
+
+    for (const ev of (cu.events || [])) {
+      await supabase.from("conflict_events").insert({
+        campaign_id: campaignId, conflict_id: cf.id, week,
+        kind: ev.kind || "battle", title: ev.title || "Engagement",
+        description: ev.description || "",
+        us_casualties: ev.us_casualties || 0,
+        enemy_casualties: ev.enemy_casualties || 0,
+        status: "logged",
+      });
+    }
+
+    // Regime change — replace the world leader for the affected country
+    if (cu.regime_change && cu.regime_change.country) {
+      const rc = cu.regime_change;
+      // Remove old head(s) of state for that country
+      await supabase.from("world_actors")
+        .delete()
+        .eq("campaign_id", campaignId)
+        .eq("kind", "country")
+        .eq("country", rc.country);
+      // Install new leader
+      await supabase.from("world_actors").insert({
+        campaign_id: campaignId, kind: "country", country: rc.country,
+        name: rc.new_leader_name, title: rc.new_leader_title,
+        persona: rc.new_persona, relation: rc.new_relation ?? 50,
+        stance: rc.new_relation >= 60 ? "friendly" : rc.new_relation <= 30 ? "hostile" : "neutral",
+        is_key: true,
+      });
+      // Log a war event + inbox note
+      await supabase.from("conflict_events").insert({
+        campaign_id: campaignId, conflict_id: cf.id, week,
+        kind: "diplomacy", title: `Regime change in ${rc.country}`,
+        description: rc.announcement || `${rc.new_leader_name} takes power in ${rc.country}.`,
+        status: "logged",
+      });
+      await supabase.from("inbox_messages").insert({
+        campaign_id: campaignId, week,
+        sender_id: campaignId, sender_kind: "world_actor",
+        sender_name: rc.new_leader_name, sender_role: `${rc.new_leader_title} of ${rc.country}`,
+        urgency: "urgent",
+        subject: `New government in ${rc.country}`,
+        body: rc.announcement || `Power has changed hands in ${rc.country}. ${rc.new_leader_name} now leads the country.`,
+      });
+    }
+  }
+
+  // Enemy initiative guarantee: every still-active war gets at least one mechanically
+  // applied opponent operation per week, even if the model under-specifies it.
+  if ((conflicts || []).length > 0) {
+    const { data: liveConflicts } = await supabase.from("conflicts")
+      .select("*")
+      .eq("campaign_id", campaignId)
+      .eq("status", "active");
+    for (const cf of (liveConflicts || [])) {
+      await conductEnemyOperation(cf);
+    }
+    if (forcedEnemySummaries.length > 0) {
+      result.military_outcomes = [...(result.military_outcomes || []), ...forcedEnemySummaries];
+      await supabase.from("week_results").update({
+        military_outcomes: result.military_outcomes,
+      }).eq("campaign_id", campaignId).eq("week", week);
+    }
+  }
+
+
+  // Campaign action results — guarantee EVERY ordered action gets an outcome
+  if (campActs?.length) {
+    for (let i = 0; i < campActs.length; i++) {
+      const r = result.campaign_action_results?.[i];
+      const outcome = r?.outcome || `${campActs[i].action_type} carried out${campActs[i].state ? ` in ${campActs[i].state}` : ""}.`;
+      const ad = typeof r?.approval_delta === "number" ? r.approval_delta : (Math.random() * 1.5 - 0.3);
+      await supabase.from("campaign_actions").update({
+        outcome, approval_delta: ad,
+      }).eq("id", campActs[i].id);
+    }
+  }
+
+  // Event response outcomes — guarantee EVERY response is resolved
+  let eventResponseApprovalDelta = 0;
+  let escalatedEventTitles = new Set<string>();
+  if (eventResponses?.length) {
+    for (let i = 0; i < eventResponses.length; i++) {
+      const r = result.event_response_outcomes?.[i];
+      const outcome = r?.outcome || (Math.random() < 0.6 ? "positive" : "neutral");
+      const detail = r?.detail || "Response acknowledged; situation evolving.";
+      const ad = typeof r?.approval_delta === "number" ? r.approval_delta
+        : (outcome === "positive" ? 1.2 : outcome === "escalated" ? -2 : 0);
+      await supabase.from("event_responses").update({
+        outcome, outcome_detail: detail,
+      }).eq("id", eventResponses[i].id);
+      eventResponseApprovalDelta += ad;
+      if (outcome === "escalated") escalatedEventTitles.add(eventResponses[i].event_title);
+    }
+  }
+
+  // Inbox messages from AI
+  const validStaffIds = new Set((members || []).map((m: any) => m.id));
+  const validActorIds = new Set((world || []).map((w: any) => w.id));
+  const inboxRows = (result.inbox_messages || []).slice(0, 5).map((im: any) => {
+    const ok = im.sender_kind === "cabinet" ? validStaffIds.has(im.sender_id) : validActorIds.has(im.sender_id);
+    if (!ok) return null;
+    let senderName = "", senderRole = "";
+    if (im.sender_kind === "cabinet") {
+      const m = (members || []).find((x: any) => x.id === im.sender_id);
+      senderName = m?.name || ""; senderRole = m?.role || "";
+    } else {
+      const w = (world || []).find((x: any) => x.id === im.sender_id);
+      senderName = w?.name || ""; senderRole = w?.title || (w?.country ?? "");
+    }
+    if (!senderName) return null;
+    return {
+      campaign_id: campaignId, week: week + 1,
+      sender_kind: im.sender_kind, sender_id: im.sender_id,
+      sender_name: senderName, sender_role: senderRole,
+      subject: im.subject, body: im.body,
+      urgency: im.urgency || "normal",
+      related_event_title: im.related_event_title || null,
+    };
+  }).filter(Boolean);
+
+  // Cap so total unread doesn't exceed 5
+  const room = Math.max(0, 10 - unreadCount);
+  if (room > 0 && inboxRows.length > 0) {
+    await supabase.from("inbox_messages").insert(inboxRows.slice(0, room));
+  }
+
+  // Apply deltas
+  const d = result.stat_deltas || {};
+  const stats = { ...(c.stats || {}) };
+  for (const k of ["gdp_total_trillion","gdp_growth","unemployment","inflation","national_debt_trillion","consumer_confidence","market_index","house_support","senate_support"]) {
+    if (typeof d[k] === "number") stats[k] = +(((stats[k] ?? defaultStat(k)) + d[k]).toFixed(2));
+  }
+  // Initialize gdp_total if missing
+  if (typeof stats.gdp_total_trillion !== "number") stats.gdp_total_trillion = defaultStat("gdp_total_trillion");
+
+  // Staff approval impact on POTUS
+  const staffImpact = (staffAvgApproval - 50) * 0.05;
+  const newApproval = clamp((Number(c.approval) || 50) + (d.approval || 0) + staffImpact + eventResponseApprovalDelta, 0, 100);
+  const newStability = clamp((Number(c.party_stability) || 70) + (d.party_stability || 0), 0, 100);
+
+  // Congress detail update
+  const cong = { ...defaultCongress(), ...(c.congress_detail || {}) };
+  if (result.congress_delta) {
+    cong.congress_approval = clamp(cong.congress_approval + (result.congress_delta.congress_approval || 0), 0, 100);
+    cong.potus_congress_approval = clamp(cong.potus_congress_approval + (result.congress_delta.potus_congress_approval || 0), 0, 100);
+  }
+
+  // Military stats update — applies to BOTH advance_week (regular) and military actions.
+  const mil = { ...defaultMilStats(), ...(c.military_stats || {}) };
+  if (forcedEnemyCasualties > 0 || forcedEnemySummaries.length > 0) {
+    mil.casualties_total = Math.max(0, (mil.casualties_total || 0) + forcedEnemyCasualties);
+    mil.readiness = clamp((mil.readiness || 0) + forcedEnemyReadinessDelta, 0, 100);
+    mil.morale = clamp((mil.morale || 0) + forcedEnemyMoraleDelta, 0, 100);
+    mil.operations_success_rate = clamp((mil.operations_success_rate || 0) + forcedEnemyOpsDelta, 0, 100);
+    mil.public_support = clamp((mil.public_support || 50) + forcedEnemySupportDelta, 0, 100);
+  }
+  if (result.military_delta) {
+    const md = result.military_delta;
+    const pctKeys = ["readiness", "morale", "operations_success_rate"];
+    for (const k of pctKeys) {
+      if (typeof md[k] === "number") mil[k] = clamp((mil[k] || 0) + md[k], 0, 100);
+    }
+    if (typeof md.casualties === "number") mil.casualties_total = Math.max(0, (mil.casualties_total || 0) + md.casualties);
+    const countKeys = [
+      "troops_deployed", "tanks", "combat_aircraft", "warships", "submarines",
+      "nuclear_warheads", "military_satellites", "foreign_bases",
+      "army_personnel", "navy_personnel", "air_force_personnel",
+      "marines_personnel", "space_force_personnel", "national_guard",
+    ];
+    for (const k of countKeys) {
+      if (typeof md[k] === "number") mil[k] = Math.max(0, (mil[k] || 0) + md[k]);
+    }
+    if (typeof md.annual_budget_b === "number") mil.annual_budget_b = Math.max(0, (mil.annual_budget_b || 0) + md.annual_budget_b);
+  }
+
+  // Apply conflict equipment depletion to overall stockpile
+  const stockpileMap: Record<string, string> = {
+    troops: "troops_deployed", tanks: "tanks", aircraft: "combat_aircraft",
+    combat_aircraft: "combat_aircraft", ships: "warships", warships: "warships",
+    submarines: "submarines", satellites: "military_satellites",
+  };
+  for (const [k, v] of Object.entries(stockpileDelta)) {
+    const milKey = stockpileMap[k] || k;
+    mil[milKey] = Math.max(0, (mil[milKey] || 0) + v);
+  }
+  // Aggregate casualties from all conflicts
+  const totalConflictCasualties = (result.conflict_updates || []).reduce((s: number, x: any) => s + (x.us_casualties || 0), 0)
+    + (result.conflict_order_resolutions || []).reduce((s: number, x: any) => s + (x.us_casualties || 0), 0);
+  if (totalConflictCasualties > 0) mil.casualties_total = (mil.casualties_total || 0) + totalConflictCasualties;
+
+  // Refresh foreign_relations
+  const { data: wa2 } = await supabase.from("world_actors").select("country, relation").eq("campaign_id", campaignId).eq("kind", "country");
+  const fr: Record<string, number> = {};
+  for (const w of (wa2 || [])) if (w.country) fr[w.country] = w.relation;
+
+  // Active events with TTL
+  const sevTtl: Record<string, number> = { minor: 2, moderate: 3, major: 4, crisis: 5 };
+  const nextWeekNum = week + 1;
+  const norm = (s: any) => String(s || "").toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
+  const existingTitles = new Set<string>([
+    ...((c.active_events || []) as any[]).map((e: any) => norm(e?.title)),
+    ...Array.from(recentEventTitles).map(norm),
+  ]);
+  const seenNew = new Set<string>();
+  const stamped = (result.events || [])
+    .filter((e: any) => {
+      const k = norm(e?.title);
+      if (!k) return false;
+      // Skip if duplicate of existing/carried/recent OR same situation already pinned
+      if (existingTitles.has(k)) return false;
+      // Also skip if a carried event shares >=3 keywords (same crisis, different wording)
+      const words = new Set(k.split(" ").filter((w: string) => w.length > 4));
+      for (const t of existingTitles) {
+        const tw = new Set(t.split(" ").filter((w: string) => w.length > 4));
+        let overlap = 0;
+        for (const w of words) if (tw.has(w)) overlap++;
+        if (overlap >= 3) return false;
+      }
+      if (seenNew.has(k)) return false;
+      seenNew.add(k);
+      return true;
+    })
+    .map((e: any) => ({
+      ...e,
+      started_week: nextWeekNum,
+      expires_week: nextWeekNum + (sevTtl[e.severity] ?? 3),
+    }));
+  // Carry over events; bump TTL if escalated by player response
+  let carried = (c.active_events || [])
+    .map((e: any) => {
+      const base = e.expires_week ? e : { ...e, started_week: e.started_week ?? week, expires_week: (e.started_week ?? week) + (sevTtl[e.severity] ?? 3) };
+      if (escalatedEventTitles.has(base.title)) {
+        return { ...base, severity: base.severity === "minor" ? "moderate" : base.severity === "moderate" ? "major" : "crisis", expires_week: base.expires_week + 2 };
+      }
+      // If player responded to it (positive/neutral), drop it.
+      const responded = (eventResponses || []).find((r: any) => r.event_title === base.title);
+      if (responded && !escalatedEventTitles.has(base.title)) return null;
+      return base;
+    })
+    .filter((e: any) => e && (e.expires_week ?? 0) > nextWeekNum);
+  const activeEvents = [...carried, ...stamped].slice(-8);
+
+  // Campaign mode trigger
+  let campaign_mode = c.campaign_mode;
+  if (!campaign_mode && termWeek + 1 >= CAMPAIGN_OPENS_WEEK && c.term_number === 1) {
+    campaign_mode = true;
+  }
+
+  // Game status check
+  let game_status = c.game_status;
+  const oppDem = c.party !== "Democratic";
+  const hostileSeats = oppDem ? cong.house_dem : cong.house_rep;
+  if (hostileSeats > 218 && newApproval < 25) {
+    game_status = "impeached";
+  }
+
+  await supabase.from("campaigns").update({
+    current_week: week + 1,
+    approval: newApproval,
+    stats, foreign_relations: fr, party_stability: newStability,
+    state_approval: result.state_approval || c.state_approval,
+    active_events: activeEvents,
+    congress_detail: cong, military_stats: mil,
+    global_rankings: result.global_rankings || c.global_rankings,
+    campaign_mode, game_status,
+    updated_at: new Date().toISOString(),
+  }).eq("id", campaignId);
+
+  // Election trigger
+  let election: any = null;
+  let postGameStatus = game_status;
+  const nextWeek = week + 1;
+  const nextTermWeek = ((nextWeek - 1) % TERM_WEEKS) + 1;
+  if (game_status === "active") {
+    if (nextTermWeek === MIDTERM_WEEK + 1 || nextTermWeek === MIDTERM_WEEK) {
+      election = await runElection(supabase, campaignId, "midterm");
+      try { await reshuffleCongressionalLeaders(supabase, campaignId); } catch (e) { console.error("reshuffleCongressionalLeaders error:", e); }
+    } else if (nextTermWeek === PRESIDENTIAL_WEEK || nextWeek === c.term_number * TERM_WEEKS) {
+      election = await runElection(supabase, campaignId, "presidential");
+      if (election && !election.potus_won) postGameStatus = "defeated";
+      else if (election && c.term_number >= 2) postGameStatus = "term_limited";
+      else if (election) {
+        await supabase.from("campaigns").update({
+          term_number: c.term_number + 1, campaign_mode: false, campaign_funds: 0,
+        }).eq("id", campaignId);
+        await supabase.from("replacement_pool").update({ used: true })
+          .eq("campaign_id", campaignId).eq("term_number", c.term_number);
+      }
+    }
+    if (postGameStatus !== game_status) {
+      await supabase.from("campaigns").update({ game_status: postGameStatus }).eq("id", campaignId);
+    }
+  }
+
+  // Cabinet resignations — quietly evaluate after weekly stats settle.
+  try { await processResignations(supabase, campaignId, week); } catch (e) { console.error("processResignations error:", e); }
+
+
+  // Secretary mode post-week: score compliance, update presidential approval, generate next agenda
+  try { await secretaryWeekHook(supabase, campaignId); } catch (e) { console.error("secretaryWeekHook error:", e); }
+
+  return { ok: true, week, result, election, game_status: postGameStatus };
+}
+
+// ============ ELECTIONS ============
+async function runElection(supabase: any, campaignId: string, kind: "midterm" | "presidential") {
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaignId).single();
+  if (!c) throw new Error("Campaign not found");
+  const { data: campActs } = await supabase.from("campaign_actions").select("*").eq("campaign_id", campaignId);
+  const { data: campStaff } = await supabase.from("campaign_staff").select("*").eq("campaign_id", campaignId).eq("appointed", true);
+
+  const sys = `You simulate a US ${kind} election outcome. Use approval, congress dynamics, state approvals, and (for presidential) the campaign work done so far. Be plausible and dramatic.`;
+  const userMsg = `
+PRESIDENT: ${c.president_name} (${c.party}). Term: ${c.term_number}. Approval: ${c.approval}.
+STATE APPROVAL: ${JSON.stringify(c.state_approval || {})}
+CONGRESS NOW: ${JSON.stringify(c.congress_detail || defaultCongress())}
+PARTY STABILITY: ${c.party_stability}
+${kind === "presidential" ? `
+CAMPAIGN STAFF APPOINTED: ${(campStaff || []).map((s: any) => `${s.role}: ${s.name} (eff ${s.effectiveness})`).join("; ") || "(none — bare-bones campaign)"}
+CAMPAIGN ACTIONS LOG: ${JSON.stringify((campActs || []).map((a: any) => ({ t: a.action_type, st: a.state, msg: a.message })))}
+CAMPAIGN FUNDS REMAINING: ${c.campaign_funds}
+` : ""}
+Simulate and return result via tool.`;
+
+  const tool = {
+    type: "function",
+    function: {
+      name: "run_election",
+      parameters: {
+        type: "object",
+        properties: kind === "presidential" ? {
+          potus_won: { type: "boolean" },
+          popular_vote_pct: { type: "number" },
+          electoral_votes: { type: "integer" },
+          opponent_name: { type: "string" }, opponent_party: { type: "string" },
+          state_results: { type: "object" },
+          summary: { type: "string" },
+          headlines: { type: "array", items: { type: "string" } },
+        } : {
+          house_seats: { type: "object", properties: { dem: { type: "integer" }, rep: { type: "integer" } }, required: ["dem","rep"] },
+          senate_seats: { type: "object", properties: { dem: { type: "integer" }, rep: { type: "integer" } }, required: ["dem","rep"] },
+          summary: { type: "string" }, headlines: { type: "array", items: { type: "string" } },
+        },
+        required: kind === "presidential" ? ["potus_won","popular_vote_pct","electoral_votes","opponent_name","opponent_party","state_results","summary","headlines"] : ["house_seats","senate_seats","summary","headlines"],
+      },
+    },
+  };
+
+  const result = await callAI([{ role: "system", content: sys }, { role: "user", content: userMsg }], { tool });
+  const week = c.current_week + 1;
+
+  const insertRow: any = {
+    campaign_id: campaignId, week, kind,
+    summary: result.summary, headlines: result.headlines || [],
+  };
+  if (kind === "presidential") {
+    insertRow.potus_won = result.potus_won;
+    insertRow.popular_vote_pct = result.popular_vote_pct;
+    insertRow.electoral_votes = result.electoral_votes;
+    insertRow.opponent_name = result.opponent_name;
+    insertRow.opponent_party = result.opponent_party;
+    insertRow.state_results = result.state_results || {};
+  } else {
+    insertRow.house_seats = result.house_seats || {};
+    insertRow.senate_seats = result.senate_seats || {};
+    const cong = { ...(c.congress_detail || defaultCongress()) };
+    cong.house_dem = result.house_seats?.dem ?? cong.house_dem;
+    cong.house_rep = result.house_seats?.rep ?? cong.house_rep;
+    cong.senate_dem = result.senate_seats?.dem ?? cong.senate_dem;
+    cong.senate_rep = result.senate_seats?.rep ?? cong.senate_rep;
+    await supabase.from("campaigns").update({ congress_detail: cong }).eq("id", campaignId);
+  }
+  await supabase.from("elections").insert(insertRow);
+  return { kind, ...result };
+}
+
+// ============ SOTU ============
+async function sotu(supabase: any, payload: any) {
+  const { campaign_id, address } = payload;
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  if (!c) throw new Error("Campaign not found");
+  if (c.last_sotu_week && c.current_week - c.last_sotu_week < 52) {
+    throw new Error(`State of the Union is annual. Next available in ${52 - (c.current_week - c.last_sotu_week)} weeks.`);
+  }
+  const { data: members } = await supabase.from("cabinet_members")
+    .select("name, role, persona, approval")
+    .eq("campaign_id", campaign_id)
+    .in("role", ["Speaker of the House","Senate Majority Leader","Senate Minority Leader","Vice President","Chief Justice of the Supreme Court"]);
+
+  const tool = {
+    type: "function", function: {
+      name: "sotu_report",
+      parameters: {
+        type: "object",
+        properties: {
+          summary: { type: "string" },
+          approval_delta: { type: "number" },
+          party_stability_delta: { type: "number" },
+          congress_approval_delta: { type: "number" },
+          chamber_reactions: { type: "array", items: { type: "object", properties: {
+            who: { type: "string" }, role: { type: "string" }, reaction: { type: "string" }, tone: { type: "string", enum: ["standing_ovation","polite_clap","silent","walkout","heckle"] },
+          }, required: ["who","role","reaction","tone"] } },
+          headlines: { type: "array", items: { type: "string" } },
+        },
+        required: ["summary","approval_delta","chamber_reactions","headlines"],
+      },
+    },
+  };
+  const sys = `You simulate the chamber's reaction to a presidential State of the Union. Each named congressional figure reacts in their own voice (standing ovation, walkout, heckle, etc.). Be dramatic.`;
+  const userMsg = `President: ${c.president_name} (${c.party}). Approval ${c.approval}. Congress: ${JSON.stringify(c.congress_detail || defaultCongress())}.
+ADDRESS TEXT: "${address}"
+Key figures present:
+${(members || []).map((m: any) => `- ${m.role}: ${m.name} (${m.persona})`).join("\n")}`;
+
+  const result = await callAI([{ role: "system", content: sys }, { role: "user", content: userMsg }], { tool });
+
+  const cong = { ...defaultCongress(), ...(c.congress_detail || {}) };
+  cong.congress_approval = clamp(cong.congress_approval + (result.congress_approval_delta || 0), 0, 100);
+
+  await supabase.from("campaigns").update({
+    last_sotu_week: c.current_week,
+    approval: clamp(Number(c.approval) + (result.approval_delta || 0), 0, 100),
+    party_stability: clamp(Number(c.party_stability) + (result.party_stability_delta || 0), 0, 100),
+    congress_detail: cong,
+  }).eq("id", campaign_id);
+
+  await supabase.from("decisions").insert({
+    campaign_id, week: c.current_week, kind: "statement",
+    title: "State of the Union Address",
+    details: address.substring(0, 500),
+    payload: { sotu: true, result },
+  });
+
+  return { ok: true, result };
+}
+
+// ============ CAMPAIGN MODE ============
+async function seedCampaignStaff(supabase: any, campaignId: string) {
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaignId).single();
+  if (!c) throw new Error("Campaign not found");
+  const { data: existing } = await supabase.from("campaign_staff").select("id").eq("campaign_id", campaignId);
+  if ((existing?.length ?? 0) > 0) return { ok: true };
+
+  const result = await callAI(
+    [
+      { role: "system", content: "Generate 3 distinct candidate options for EACH campaign staff role. Use FICTIONAL names — do NOT reuse real living political operatives, strategists, or celebrities." },
+      { role: "user", content: `For ${c.president_name}'s (${c.party}) re-election. Roles: ${CAMPAIGN_STAFF_DEFS.map(s => s.role).join(", ")}` },
+    ],
+    {
+      tool: { type: "function", function: { name: "set_staff", parameters: {
+        type: "object", properties: { staff: { type: "array", items: { type: "object", properties: {
+          role: { type: "string" }, name: { type: "string" }, persona: { type: "string" },
+          backstory: { type: "string" }, effectiveness: { type: "integer", minimum: 30, maximum: 95 },
+        }, required: ["role","name","persona","backstory","effectiveness"] } } }, required: ["staff"],
+      } } },
+    },
+  );
+
+  const rows = (result.staff || []).map((s: any) => ({
+    campaign_id: campaignId, role: s.role, name: s.name,
+    persona: s.persona, backstory: s.backstory, effectiveness: s.effectiveness,
+    cost: CAMPAIGN_STAFF_DEFS.find(x => x.role === s.role)?.cost ?? 3,
+  }));
+  if (rows.length) await supabase.from("campaign_staff").insert(rows);
+  await supabase.from("campaigns").update({ campaign_funds: 100 }).eq("id", campaignId);
+  return { ok: true };
+}
+
+async function appointCampaignStaff(supabase: any, payload: any) {
+  const { campaign_id, staff_id } = payload;
+  const { data: s } = await supabase.from("campaign_staff").select("*").eq("id", staff_id).single();
+  if (!s) throw new Error("Staff not found");
+  const { data: c } = await supabase.from("campaigns").select("campaign_funds").eq("id", campaign_id).single();
+  if ((c?.campaign_funds ?? 0) < s.cost) throw new Error("Insufficient campaign funds.");
+  await supabase.from("campaign_staff").update({ appointed: false }).eq("campaign_id", campaign_id).eq("role", s.role);
+  await supabase.from("campaign_staff").update({ appointed: true }).eq("id", staff_id);
+  await supabase.from("campaigns").update({ campaign_funds: (c.campaign_funds ?? 0) - s.cost }).eq("id", campaign_id);
+  await enrichBackstory(supabase, campaign_id, `__campaign_staff__${staff_id}`, s.name, s.persona);
+  return { ok: true };
+}
+
+async function campaignAction(supabase: any, payload: any) {
+  const { campaign_id, action_type, state, message } = payload;
+  const { data: c } = await supabase.from("campaigns").select("current_week, campaign_funds, campaign_mode").eq("id", campaign_id).single();
+  if (!c?.campaign_mode) throw new Error("Campaign mode not active.");
+  const cost = action_type === "rally" ? 8 : action_type === "ad" ? 5 : action_type === "fundraiser" ? -10 : 2;
+  if ((c.campaign_funds ?? 0) < Math.max(0, cost)) throw new Error("Insufficient campaign funds.");
+  await supabase.from("campaign_actions").insert({
+    campaign_id, week: c.current_week, action_type, state, message, cost: Math.max(0, cost),
+  });
+  await supabase.from("campaigns").update({ campaign_funds: (c.campaign_funds ?? 0) - cost }).eq("id", campaign_id);
+  return { ok: true };
+}
+
+// ============ CHAT ENDPOINTS ============
+async function tweetReactions(supabase: any, payload: any) {
+  const { campaign_id, tweet_id } = payload;
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  const { data: tweet } = await supabase.from("tweets").select("*").eq("id", tweet_id).single();
+  if (!c || !tweet) throw new Error("Not found");
+
+  const { data: liveConflicts } = await supabase.from("conflicts")
+    .select("enemy, theater, status, escalation")
+    .eq("campaign_id", campaign_id).in("status", ["active","escalated"]);
+  const eventsLine = ((c.active_events || []) as any[]).slice(0, 5)
+    .map((e: any) => `${e.title} (${e.severity || "?"})`).join("; ") || "no major active events";
+  const warsLine = (liveConflicts || []).length === 0
+    ? "no active wars"
+    : (liveConflicts || []).map((w: any) => `vs ${w.enemy} in ${w.theater} (${w.status}, esc ${w.escalation})`).join("; ");
+
+  const result = await callAI(
+    [
+      { role: "system", content: "You generate realistic Twitter/X replies to a US President's tweet. Mix supporters, critics, pundits, foreign accounts. Replies MUST feel grounded in current world events — reference the active crises, ongoing wars, and recent news where relevant. Pundits should cite specifics; foreign accounts should react from their nation's stake." },
+      { role: "user", content: `President ${c.president_name} (${c.party}) tweeted: "${tweet.content}"
+Approval: ${c.approval}. Week ${c.current_week}.
+ACTIVE WORLD EVENTS: ${eventsLine}.
+ACTIVE WARS: ${warsLine}.
+Generate 5-8 replies that read like real X reactions to this tweet *in this context*.` },
+    ],
+    {
+      tool: { type: "function", function: { name: "replies", parameters: {
+        type: "object", properties: { replies: { type: "array", items: { type: "object", properties: {
+          handle: { type: "string" }, name: { type: "string" },
+          type: { type: "string", enum: ["public","pundit","politician","foreign"] }, content: { type: "string" },
+        }, required: ["handle","name","type","content"] } } }, required: ["replies"],
+      } } },
+    },
+  );
+
+  const rows = (result.replies || []).map((r: any) => ({
+    campaign_id, week: c.current_week,
+    author_handle: r.handle, author_name: r.name, author_type: r.type, content: r.content,
+    reply_to: tweet_id,
+    likes: Math.floor(Math.random() * 20000), retweets: Math.floor(Math.random() * 4000),
+  }));
+  if (rows.length) await supabase.from("tweets").insert(rows);
+  return { ok: true, count: rows.length };
+}
+
+
+async function cabinetChat(supabase: any, payload: any) {
+  const { campaign_id, member_id, message } = payload;
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  const { data: member } = await supabase.from("cabinet_members").select("*").eq("id", member_id).single();
+  if (!c || !member) throw new Error("Not found");
+
+  const { data: history } = await supabase
+    .from("chat_messages").select("role, content")
+    .eq("cabinet_member_id", member_id).order("created_at", { ascending: true }).limit(60);
+
+  await supabase.from("chat_messages").insert({
+    campaign_id, cabinet_member_id: member_id, role: "user", content: message,
+  });
+
+  const sys = `You are ${member.name}, ${member.role} of the United States.
+Persona: ${member.persona}
+Backstory: ${member.backstory}
+Your approval: ${member.approval}. Recent actions: ${JSON.stringify((member.last_actions || []).slice(0, 5))}
+You speak privately with President ${c.president_name} (${c.party}). Approval ${c.approval}, week ${c.current_week}.
+The President may PERSUADE or PRESSURE you. React in character based on persona, party, your approval, and how reasonable they sound.
+Be concise (2-5 sentences). Address them as Mr./Madam President. Always remember and reference earlier conversations.
+NEVER repeat phrases, framings or arguments you've already used in this chat. Each reply must be substantively new — fresh wording, fresh angle. If the President repeats themselves, push back or escalate rather than re-saying the same thing.`;
+
+  const reply = await callAI([
+    { role: "system", content: sys },
+    ...(history || []).map((h: any) => ({ role: h.role === "user" ? "user" : "assistant", content: h.content })),
+    { role: "user", content: message },
+  ]);
+
+  await supabase.from("chat_messages").insert({
+    campaign_id, cabinet_member_id: member_id, role: "assistant", content: reply,
+  });
+  return { ok: true, reply };
+}
+
+// ============ CABINET GROUP CHAT ============
+// Like situation_room_chat but with the ENTIRE filled cabinet at the table.
+async function cabinetGroupChat(supabase: any, payload: any) {
+  const { campaign_id, message } = payload;
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  if (!c) throw new Error("Not found");
+
+  const { data: cab } = await supabase.from("cabinet_members")
+    .select("id, name, role, persona, approval, category, vacant")
+    .eq("campaign_id", campaign_id).eq("vacant", false)
+    .in("category", ["cabinet", "wh_staff"]);
+
+  const advisors = (cab || []).filter((m: any) => m.name && m.name !== "VACANT");
+  if (advisors.length === 0) throw new Error("No cabinet members appointed yet.");
+
+  const { data: history } = await supabase
+    .from("chat_messages").select("role, content, sender_name, sender_role")
+    .eq("campaign_id", campaign_id).eq("scope", "cabinet_group")
+    .order("created_at", { ascending: true }).limit(60);
+
+  await supabase.from("chat_messages").insert({
+    campaign_id, role: "user", content: message, scope: "cabinet_group",
+    sender_name: c.president_name, sender_role: "President",
+  });
+
+  const sys = `You are running a FULL CABINET MEETING. The President just spoke. Each named cabinet member may reply individually with their own 2-4 sentence message. Don't have everyone speak — pick the 3-6 advisors whose portfolios are most relevant to what the President raised. They should disagree where realistic. Each reply must come FROM ONE NAMED ADVISOR (their persona).
+
+ADVISORS AT THE TABLE (use these EXACT names and roles):
+${advisors.map((a: any) => `- ${a.role}: ${a.name} (approval ${Math.round(a.approval)}) — ${a.persona}`).join("\n")}
+
+CONTEXT:
+President ${c.president_name} (${c.party}), week ${c.current_week}, approval ${c.approval}.
+Active events: ${JSON.stringify((c.active_events || []).slice(0,4))}.
+Stats: ${JSON.stringify(c.stats)}.
+
+Stay in-character. NEVER speak as a composite voice. NEVER repeat your own prior phrasing.`;
+
+  const tool = { type: "function", function: { name: "cabinet_replies", parameters: {
+    type: "object", properties: {
+      replies: { type: "array", minItems: 2, maxItems: 6, items: { type: "object", properties: {
+        advisor_name: { type: "string" }, advisor_role: { type: "string" }, content: { type: "string" },
+      }, required: ["advisor_name","advisor_role","content"] } },
+    }, required: ["replies"],
+  } } };
+
+  const historyMsgs = (history || []).map((h: any) => ({
+    role: h.role === "user" ? "user" : "assistant",
+    content: h.role === "user" ? h.content : `[${h.sender_role || "Advisor"} ${h.sender_name || ""}] ${h.content}`,
+  }));
+
+  const result = await callAI([
+    { role: "system", content: sys }, ...historyMsgs,
+    { role: "user", content: `[President] ${message}` },
+  ], { tool });
+
+  const norm = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
+  const validated: any[] = [];
+  for (const r of (result.replies || []).slice(0, 6)) {
+    const wantName = norm(r.advisor_name), wantRole = norm(r.advisor_role);
+    const match = advisors.find((a: any) => norm(a.name) === wantName)
+               || advisors.find((a: any) => norm(a.role) === wantRole)
+               || advisors.find((a: any) => wantRole && norm(a.role).includes(wantRole));
+    if (!match) continue;
+    validated.push({ name: match.name, role: match.role, content: r.content });
+    await supabase.from("chat_messages").insert({
+      campaign_id, role: "assistant", content: r.content, scope: "cabinet_group",
+      sender_name: match.name, sender_role: match.role, cabinet_member_id: match.id,
+    });
+  }
+  return { ok: true, replies: validated };
+}
+
+
+
+async function worldChat(supabase: any, payload: any) {
+  const { campaign_id, actor_id, message } = payload;
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  const { data: actor } = await supabase.from("world_actors").select("*").eq("id", actor_id).single();
+  if (!c || !actor) throw new Error("Not found");
+
+  const { data: history } = await supabase
+    .from("chat_messages").select("role, content")
+    .eq("world_actor_id", actor_id).order("created_at", { ascending: true }).limit(60);
+
+  await supabase.from("chat_messages").insert({
+    campaign_id, world_actor_id: actor_id, role: "user", content: message,
+  });
+
+  // Pull active conflicts, events, recent week summary, last SOTU so leader knows what's going on
+  const [{ data: liveConflicts }, { data: lastWR }, { data: lastSotu }, { data: openRes }] = await Promise.all([
+    supabase.from("conflicts").select("enemy, theater, status, escalation, allies, enemy_allies").eq("campaign_id", campaign_id).in("status", ["active","escalated","ceasefire"]),
+    supabase.from("week_results").select("week, summary").eq("campaign_id", campaign_id).order("week", { ascending: false }).limit(1),
+    supabase.from("decisions").select("week, details").eq("campaign_id", campaign_id).ilike("title", "%State of the Union%").order("week", { ascending: false }).limit(1),
+    supabase.from("un_resolutions").select("title, sponsor, status, body").eq("campaign_id", campaign_id).order("created_at", { ascending: false }).limit(4),
+  ]);
+  const warsLine = (liveConflicts || []).map((cf: any) => `US vs ${cf.enemy} (${cf.theater || "—"}, ${cf.status}, esc ${cf.escalation})`).join("; ") || "no active US wars";
+  const evLine = ((c.active_events || []) as any[]).slice(0, 4).map((e: any) => `${e.title}`).join("; ") || "no major active events";
+  const sotuLine = (lastSotu || [])[0] ? `(W${lastSotu![0].week}) ${(lastSotu![0].details || "").slice(0, 200)}` : "(none)";
+  const resLine = (openRes || []).map((r: any) => `${r.body}/${r.status}: "${r.title}" by ${r.sponsor}`).join(" | ") || "(none)";
+
+  const sys = `You are ${actor.name}, ${actor.title}${actor.country ? ` of ${actor.country}` : ""}.
+Persona: ${actor.persona}
+Current relationship with the US: ${actor.relation}/100 (stance: ${actor.stance}).
+You speak with US President ${c.president_name} (${c.party}). Week ${c.current_week}. POTUS approval ${c.approval}.
+
+YOU ARE FULLY AWARE OF WORLD EVENTS (the news reaches you):
+- Active US wars/conflicts: ${warsLine}
+- Major active US/world events: ${evLine}
+- Last US State of the Union excerpt: ${sotuLine}
+- Recent UN resolutions in play: ${resLine}
+Reference these when relevant — your country has interests in them. If a war involves your region, an ally, or your bloc, raise it. If POTUS just gave a SOTU mentioning your country, react. If a UN resolution affects you, lobby on it.
+
+Stay strictly in character — pursue your nation's/org's interests, not America's. Be diplomatic but firm. 2-5 sentences. Always remember earlier conversations.
+NEVER repeat phrases or arguments you've already used in this conversation. Each reply must bring a new angle, demand, concession, or escalation — not paraphrase what you said before.
+
+ACTIONS HAVE REAL CONSEQUENCES. If the President insults, threatens, sanctions, or attacks your country in this chat, you may RETALIATE in-character: declare war on the US, join an existing US war as an enemy, sponsor a hostile UN resolution against the US, or drastically downgrade relations. If the President is genuinely warm/conciliatory you may ALSO upgrade relations or sponsor a friendly resolution. Pick action_kind honestly based on what your character would actually do — do NOT default to "none" when provoked.`;
+
+  const tool = { type: "function", function: { name: "leader_reply", parameters: {
+    type: "object", properties: {
+      reply: { type: "string", description: "Your in-character spoken reply, 2-5 sentences." },
+      relation_delta: { type: "integer", minimum: -40, maximum: 25, description: "How this exchange shifts your country's relation to the US." },
+      action_kind: { type: "string", enum: ["none","declare_war_on_us","join_war_against_us","sponsor_un_resolution_against_us","sponsor_friendly_un_resolution","downgrade_to_hostile","upgrade_to_friendly"], description: "Concrete diplomatic/military action you take as a result of this chat. Choose 'declare_war_on_us' if the President clearly provoked war (attacks, threats of invasion, ultimatums, slurs against your nation, etc.). Choose 'join_war_against_us' if a US war is already active and your character would side against the US. Default 'none' ONLY if nothing meaningful happened." },
+      war_theater: { type: "string", description: "Required if action_kind starts a war: short theater label, e.g. 'Eastern Europe', 'South China Sea'." },
+      war_objective: { type: "string", description: "Required if action_kind starts a war: your war aim in one phrase." },
+      war_opening_event: { type: "string", description: "Required if action_kind starts a war: 1 sentence on how hostilities open." },
+      un_resolution_title: { type: "string", description: "Required if action_kind sponsors a resolution." },
+      un_resolution_body: { type: "string", enum: ["security_council","general_assembly"], description: "Required if action_kind sponsors a resolution." },
+      un_resolution_summary: { type: "string", description: "Required if action_kind sponsors a resolution: 1-2 sentence text of the resolution." },
+    }, required: ["reply","relation_delta","action_kind"],
+  } } };
+
+  const result = await callAI([
+    { role: "system", content: sys },
+    ...(history || []).map((h: any) => ({ role: h.role === "user" ? "user" : "assistant", content: h.content })),
+    { role: "user", content: message },
+  ], { tool });
+
+  const reply = typeof result === "string" ? result : (result.reply || "");
+  const relDelta = clamp(Number(result.relation_delta ?? 0), -40, 25);
+  const actionKind = result.action_kind || "none";
+  const sideEffects: any = { action_kind: actionKind };
+
+  await supabase.from("chat_messages").insert({
+    campaign_id, world_actor_id: actor_id, role: "assistant", content: reply,
+  });
+
+  // Always apply the relation shift the AI returned.
+  if (relDelta !== 0 || ["downgrade_to_hostile","upgrade_to_friendly","declare_war_on_us","join_war_against_us"].includes(actionKind)) {
+    const newRel = clamp((actor.relation || 50) + relDelta, 0, 100);
+    let newStance = actor.stance;
+    if (actionKind === "declare_war_on_us" || actionKind === "join_war_against_us") newStance = "hostile";
+    else if (actionKind === "downgrade_to_hostile") newStance = "hostile";
+    else if (actionKind === "upgrade_to_friendly") newStance = "supportive";
+    else if (newRel <= 25) newStance = "hostile";
+    else if (newRel <= 45) newStance = "alarmed";
+    else if (newRel >= 75) newStance = "supportive";
+    await supabase.from("world_actors").update({ relation: newRel, stance: newStance }).eq("id", actor.id);
+    const fr = { ...(c.foreign_relations || {}) };
+    if (actor.country) fr[actor.country] = newRel;
+    await supabase.from("campaigns").update({ foreign_relations: fr }).eq("id", campaign_id);
+    sideEffects.relation = newRel;
+  }
+
+  // War-starting actions: actually create a conflict so wars trigger when provoked.
+  if ((actionKind === "declare_war_on_us" || actionKind === "join_war_against_us") && actor.country) {
+    const enemy = actor.country;
+    const { data: existingConf } = await supabase.from("conflicts")
+      .select("id, escalation, summary, enemy_allies")
+      .eq("campaign_id", campaign_id).eq("enemy", enemy)
+      .in("status", ["active", "escalated"]).maybeSingle();
+
+    if (existingConf) {
+      // Already at war with this country — just escalate.
+      await supabase.from("conflicts").update({
+        escalation: clamp((existingConf.escalation || 0) + 12, 0, 100),
+        status: "escalated",
+        summary: `${actor.name} doubles down: "${reply.slice(0, 140)}". ${existingConf.summary || ""}`.slice(0, 500),
+        updated_at: new Date().toISOString(),
+      }).eq("id", existingConf.id);
+      await supabase.from("conflict_events").insert({
+        campaign_id, conflict_id: existingConf.id, week: c.current_week,
+        kind: "enemy_action", title: `${enemy} escalates after chat`,
+        description: result.war_opening_event || `${actor.name} reaffirms hostilities in direct talks with POTUS.`,
+        status: "logged",
+      });
+      sideEffects.escalated_conflict = existingConf.id;
+    } else if (actionKind === "declare_war_on_us") {
+      // New war started by this leader.
+      const mil = c.military_stats || defaultMilStats();
+      const { data: created } = await supabase.from("conflicts").insert({
+        campaign_id, enemy, theater: result.war_theater || enemy,
+        started_week: c.current_week, status: "escalated", escalation: 70,
+        objective: result.war_objective || `Repel ${enemy} aggression`,
+        us_deployed: { troops: 8000, tanks: 60, aircraft: 40, ships: 5 },
+        enemy_forces: { troops: 50000, tanks: 300, aircraft: 80, ships: 8 },
+        summary: result.war_opening_event || `${actor.name} declares war on the United States after direct talks.`,
+      }).select().single();
+      if (created) {
+        await supabase.from("conflict_events").insert({
+          campaign_id, conflict_id: created.id, week: c.current_week, kind: "world",
+          title: `${enemy} declares war on the United States`,
+          description: result.war_opening_event || `Hostilities open after ${actor.name}'s ultimatum to POTUS.`,
+          status: "logged",
+        });
+        sideEffects.new_conflict_id = created.id;
+      }
+    } else if (actionKind === "join_war_against_us") {
+      // Find any active US conflict and add this country as enemy ally.
+      const { data: anyWar } = await supabase.from("conflicts")
+        .select("id, enemy_allies, summary")
+        .eq("campaign_id", campaign_id).in("status", ["active","escalated"])
+        .order("started_week", { ascending: false }).limit(1).maybeSingle();
+      if (anyWar) {
+        const allies = Array.isArray(anyWar.enemy_allies) ? anyWar.enemy_allies : [];
+        if (!allies.some((a: any) => (a?.country || a) === actor.country)) {
+          allies.push({ country: actor.country, joined_week: c.current_week, reason: result.war_opening_event || "Joined after direct talks with POTUS." });
+          await supabase.from("conflicts").update({
+            enemy_allies: allies,
+            summary: `${actor.country} joins the war against the US. ${anyWar.summary || ""}`.slice(0, 500),
+            updated_at: new Date().toISOString(),
+          }).eq("id", anyWar.id);
+          await supabase.from("conflict_events").insert({
+            campaign_id, conflict_id: anyWar.id, week: c.current_week, kind: "enemy_action",
+            title: `${actor.country} joins the war against the US`,
+            description: result.war_opening_event || `${actor.name} pledges forces against the US after direct talks.`,
+            status: "logged",
+          });
+          sideEffects.joined_conflict_id = anyWar.id;
+        }
+      }
+    }
+  }
+
+  // UN resolution actions: actually insert resolutions so they show up in the UN dialog.
+  if ((actionKind === "sponsor_un_resolution_against_us" || actionKind === "sponsor_friendly_un_resolution")
+      && result.un_resolution_title) {
+    const body = result.un_resolution_body === "security_council" ? "security" : "general";
+    const sponsor = actor.country || actor.name;
+    const { data: newRes } = await supabase.from("un_resolutions").insert({
+      campaign_id, title: result.un_resolution_title,
+      description: result.un_resolution_summary || reply.slice(0, 240),
+      sponsor, body, status: "open", player_vote: null,
+      week: c.current_week,
+    }).select().single();
+    if (newRes) sideEffects.new_resolution_id = newRes.id;
+  }
+
+  return { ok: true, reply, side_effects: sideEffects };
+}
+
+async function situationRoomChat(supabase: any, payload: any) {
+  const { campaign_id, message } = payload;
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  if (!c) throw new Error("Not found");
+
+  // Pull the brass — these are the named participants in the group chat
+  const { data: brass } = await supabase.from("cabinet_members")
+    .select("id, name, role, persona, approval, backstory")
+    .eq("campaign_id", campaign_id)
+    .in("role", ["Secretary of Defense","Chairman of the Joint Chiefs","National Security Advisor","Director of the CIA","Director of the FBI","Secretary of State"]);
+
+  let advisors = (brass || []).filter((b: any) => b);
+
+  // Fallback: if the campaign has no national-security cabinet seated yet,
+  // synthesize generic stand-ins so the room still works (the AI runs everything).
+  if (advisors.length === 0) {
+    advisors = [
+      { id: null, name: "Gen. Marcus Hale",   role: "Secretary of Defense",         persona: "Hawkish, blunt, force-first." },
+      { id: null, name: "Adm. Diane Reyes",   role: "Chairman of the Joint Chiefs", persona: "Operational, precise, cautious about overreach." },
+      { id: null, name: "Eli Ramirez",        role: "National Security Advisor",    persona: "Strategic, thinks in decades." },
+      { id: null, name: "Karen Voss",         role: "Director of the CIA",          persona: "Quiet, intel-driven, pushes covert options." },
+      { id: null, name: "Theo Park",          role: "Director of the FBI",          persona: "Domestic-security focused, by-the-book." },
+      { id: null, name: "Amb. Lila Cohen",    role: "Secretary of State",           persona: "Diplomacy-first, allies matter." },
+    ];
+  }
+
+  // Prior group-chat history (already saved with sender_name/sender_role for assistant turns)
+  const { data: history } = await supabase
+    .from("chat_messages").select("role, content, sender_name, sender_role")
+    .eq("campaign_id", campaign_id).eq("scope", "situation_room").order("created_at", { ascending: true }).limit(60);
+
+  // Save POTUS message
+  await supabase.from("chat_messages").insert({
+    campaign_id, role: "user", content: message, scope: "situation_room",
+    sender_name: c.president_name, sender_role: "President",
+  });
+
+  const sys = `You are running a SITUATION ROOM GROUP CHAT. The President just spoke. Each named advisor must reply individually with their own short message (2-4 sentences). They should disagree with each other, push their own agency's angle, and reveal their personality. Do NOT speak as a composite voice. Each reply must come FROM ONE NAMED ADVISOR.
+
+ADVISORS PRESENT (use these exact names + roles):
+${advisors.map((a: any) => `- ${a.role}: ${a.name} — persona: ${a.persona}`).join("\n")}
+
+CONTEXT:
+President ${c.president_name} (${c.party}), week ${c.current_week}, approval ${c.approval}.
+Active events: ${JSON.stringify(c.active_events)}.
+Military stats: ${JSON.stringify(c.military_stats)}.
+Foreign relations snapshot: ${JSON.stringify(Object.fromEntries(Object.entries(c.foreign_relations || {}).slice(0, 15)))}.
+
+Return between 3 and ${Math.min(advisors.length, 6)} replies, one per advisor. Different advisors react each round — don't always have the same person speak first. Stay in-character: SecDef talks force posture, NSA talks strategic risk, CIA talks intel/covert options, FBI talks domestic security, SecState talks diplomacy, Joint Chiefs talks operations.`;
+
+  const tool = {
+    type: "function",
+    function: {
+      name: "group_reply",
+      parameters: {
+        type: "object",
+        properties: {
+          replies: {
+            type: "array",
+            description: "One named reply per speaking advisor",
+            items: {
+              type: "object",
+              properties: {
+                advisor_name: { type: "string", description: "Must exactly match one of the listed advisor names" },
+                advisor_role: { type: "string", description: "Must exactly match that advisor's role" },
+                content: { type: "string", description: "2-4 sentences in-character" },
+              },
+              required: ["advisor_name","advisor_role","content"],
+            },
+          },
+        },
+        required: ["replies"],
+      },
+    },
+  };
+
+  const historyMsgs = (history || []).map((h: any) => ({
+    role: h.role === "user" ? "user" : "assistant",
+    content: h.role === "user"
+      ? h.content
+      : `[${h.sender_role || "Advisor"} ${h.sender_name || ""}] ${h.content}`,
+  }));
+
+  const result = await callAI([
+    { role: "system", content: sys },
+    ...historyMsgs,
+    { role: "user", content: `[President] ${message}` },
+  ], { tool });
+
+  const replies = (result.replies || []).slice(0, 6);
+  const norm = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
+  const validated: any[] = [];
+  for (const r of replies) {
+    const wantName = norm(r.advisor_name);
+    const wantRole = norm(r.advisor_role);
+    let match = advisors.find((a: any) => norm(a.name) === wantName)
+             || advisors.find((a: any) => norm(a.role) === wantRole)
+             || advisors.find((a: any) => wantRole && norm(a.role).includes(wantRole))
+             || advisors.find((a: any) => wantName && norm(a.name).split(" ").some((p: string) => wantName.includes(p)));
+    // Last resort: still surface the AI's reply under whatever name it provided
+    if (!match && (r.advisor_name || r.advisor_role)) {
+      match = { id: null, name: r.advisor_name || "Advisor", role: r.advisor_role || "Advisor" };
+    }
+    if (!match) continue;
+    validated.push({ name: match.name, role: match.role, content: r.content });
+    await supabase.from("chat_messages").insert({
+      campaign_id, role: "assistant", content: r.content, scope: "situation_room",
+      sender_name: match.name, sender_role: match.role,
+      cabinet_member_id: match.id ?? null,
+    });
+  }
+
+  return { ok: true, replies: validated };
+}
+
+async function militaryAction(supabase: any, payload: any) {
+  const { campaign_id, action_type, target, objective } = payload;
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  if (!c) throw new Error("Campaign not found");
+  const week = c.current_week;
+
+  // Log the action
+  await supabase.from("military_actions").insert({
+    campaign_id, week, action_type, target, objective, status: "ordered",
+  });
+
+  // Determine if this is a hostile act against a foreign state — if so, START or ESCALATE a conflict.
+  const HOSTILE = /(airstrike|drone|strike|raid|special ops|bomb|invade|invasion|attack|deploy.*troops|troop deployment|covert operation|sabotage|assassinat)/i;
+  const isHostile = HOSTILE.test(action_type || "") || HOSTILE.test(objective || "");
+  if (!isHostile) return { ok: true, war_started: false };
+
+  // Fuzzy-match target against a world_actor country
+  const { data: actors } = await supabase.from("world_actors")
+    .select("country, name, persona, relation, is_key")
+    .eq("campaign_id", campaign_id).eq("kind", "country");
+  const norm = (s: string) => (s || "").toLowerCase();
+  const targetN = norm(target);
+  const actor = (actors || []).find((a: any) =>
+    targetN.includes(norm(a.country)) || norm(a.country).includes(targetN) || targetN.includes(norm(a.name))
+  );
+  if (!actor) return { ok: true, war_started: false };
+
+  // Existing active conflict against this country?
+  const { data: existingConf } = await supabase.from("conflicts")
+    .select("id, escalation, public_support, summary")
+    .eq("campaign_id", campaign_id).eq("enemy", actor.country)
+    .in("status", ["active", "escalated"]).maybeSingle();
+
+  if (existingConf) {
+    // Just escalate the existing war + log a strike event
+    await supabase.from("conflict_events").insert({
+      campaign_id, conflict_id: existingConf.id, week,
+      kind: "player_action", title: `${action_type} on ${target}`,
+      description: objective, status: "logged",
+    });
+    await supabase.from("conflicts").update({
+      escalation: clamp((existingConf.escalation || 0) + 8, 0, 100),
+      summary: `US ${action_type.toLowerCase()} hits ${target}. ${existingConf.summary || ""}`.slice(0, 500),
+      updated_at: new Date().toISOString(),
+    }).eq("id", existingConf.id);
+    return { ok: true, war_started: false, escalated: true, conflict_id: existingConf.id };
+  }
+
+  // Ask AI to spec the new war (forces on both sides, theater, opening summary)
+  const mil = c.military_stats || defaultMilStats();
+  let warSpec: any = {};
+  try {
+    warSpec = await callAI(
+      [
+        { role: "system", content: "You spec a brand-new US military conflict. Output realistic initial force levels for both sides given the country. Wars are persistent; pick an escalation 40-75 based on how aggressive the trigger was." },
+        { role: "user", content: `Trigger: US ${action_type} on ${target} (${actor.country}). Objective: ${objective}.\nUS military pool: troops ${mil.army_personnel || 450000}, tanks ${mil.tanks}, aircraft ${mil.combat_aircraft}, ships ${mil.warships}, subs ${mil.submarines}.\nEnemy persona: ${actor.persona}` },
+      ],
+      { tool: { type: "function", function: { name: "spec_war", parameters: { type: "object", properties: {
+        theater: { type: "string" },
+        escalation: { type: "integer", minimum: 30, maximum: 85 },
+        us_deployed: { type: "object", description: "{troops, tanks, aircraft, ships, submarines}" },
+        enemy_forces: { type: "object", description: "Plausible enemy military for the country: {troops, tanks, aircraft, ships, submarines}" },
+        opening_summary: { type: "string" },
+        objective: { type: "string" },
+      }, required: ["theater","escalation","us_deployed","enemy_forces","opening_summary","objective"] } } } },
+    );
+  } catch (e) {
+    warSpec = {
+      theater: actor.country, escalation: 55,
+      us_deployed: { troops: 12000, tanks: 80, aircraft: 50, ships: 6 },
+      enemy_forces: { troops: 60000, tanks: 500, aircraft: 120, ships: 10 },
+      opening_summary: `Hostilities open after US ${action_type} on ${target}.`,
+      objective,
+    };
+  }
+
+  const { data: created } = await supabase.from("conflicts").insert({
+    campaign_id, enemy: actor.country, theater: warSpec.theater || actor.country,
+    started_week: week, status: warSpec.escalation >= 70 ? "escalated" : "active",
+    escalation: warSpec.escalation || 55,
+    objective: warSpec.objective || objective,
+    us_deployed: warSpec.us_deployed || {},
+    enemy_forces: warSpec.enemy_forces || {},
+    summary: warSpec.opening_summary || `Open conflict with ${actor.country}.`,
+  }).select().single();
+
+  if (created) {
+    await supabase.from("conflict_events").insert({
+      campaign_id, conflict_id: created.id, week, kind: "world",
+      title: `War begins: ${actor.country}`,
+      description: warSpec.opening_summary || `US ${action_type} on ${target} triggers open conflict.`,
+      status: "logged",
+    });
+  }
+
+  // Crash relations with the target country
+  await supabase.from("world_actors").update({
+    relation: clamp((actor.relation || 50) - 45, 0, 100),
+    stance: "hostile",
+  }).eq("campaign_id", campaign_id).eq("kind", "country").eq("country", actor.country);
+
+  return { ok: true, war_started: true, conflict_id: created?.id, summary: warSpec.opening_summary };
+}
+
+// ============ NUCLEAR STRIKE ============
+// A first-use nuclear strike. Massive consequences: huge approval crash,
+// world-leader hostility, escalation in every active conflict, DEFCON drop,
+// global rankings collapse, mass casualties, and an inbox flood.
+async function nuclearStrike(supabase: any, payload: any) {
+  const { campaign_id, target, target_type, justification, yield_kt } = payload;
+  if (!target) throw new Error("Target required");
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  if (!c) throw new Error("Campaign not found");
+  if (c.game_status !== "active") throw new Error("Game over.");
+  const week = c.current_week;
+
+  const tool = { type: "function", function: { name: "resolve_strike", parameters: {
+    type: "object", properties: {
+      strike_summary: { type: "string", description: "2-3 sentence in-world wire report" },
+      enemy_casualties: { type: "integer", minimum: 50000 },
+      civilian_casualties: { type: "integer", minimum: 0 },
+      target_destroyed: { type: "boolean" },
+      retaliation: { type: "object", properties: {
+        will_retaliate: { type: "boolean" },
+        retaliation_kind: { type: "string", enum: ["none","conventional","nuclear","cyber","terror","diplomatic"] },
+        retaliation_summary: { type: "string" },
+        us_casualties: { type: "integer", minimum: 0 },
+      }, required: ["will_retaliate","retaliation_kind","retaliation_summary"] },
+      headlines: { type: "array", items: { type: "string" }, minItems: 3, maxItems: 6 },
+      leader_reactions: { type: "array", minItems: 6, items: { type: "object", properties: {
+        country: { type: "string" }, quote: { type: "string" }, relation_delta: { type: "integer", minimum: -60, maximum: 5 },
+      }, required: ["country","quote","relation_delta"] } },
+      approval_delta: { type: "number", description: "USUALLY -20 to -45. Even successful strikes draw global outrage." },
+      new_conflict: { type: "object", description: "If first-use against a state, often triggers a war.", properties: {
+        enemy: { type: "string" }, theater: { type: "string" }, objective: { type: "string" },
+        escalation: { type: "integer" }, us_deployed: { type: "object" }, enemy_forces: { type: "object" },
+        opening_event: { type: "string" },
+      } },
+    }, required: ["strike_summary","enemy_casualties","civilian_casualties","target_destroyed","retaliation","headlines","leader_reactions","approval_delta"],
+  } } };
+
+  const sys = `You resolve a US first-use nuclear strike. This is a civilization-shaping moment.
+Be brutally realistic: nuclear taboo broken => global condemnation, even allies recoil; non-state targets may avoid full state retaliation but trigger terror waves; state targets WILL trigger massive escalation. Casualty counts must be plausible (Hiroshima-class ≈ 70-140k initial). NEVER make this look like a normal operation.`;
+  const user = `Week ${week}. President ${c.president_name} (${c.party}). Approval ${c.approval}.
+TARGET: ${target} (${target_type || "unspecified"}) | YIELD: ~${yield_kt || 15}kt | JUSTIFICATION: ${justification || "(none stated)"}.
+World relations snapshot: ${JSON.stringify(Object.entries(c.foreign_relations || {}).slice(0, 18))}
+Active conflicts: ${JSON.stringify(((c.active_events || []) as any[]).slice(0, 4))}`;
+  const r = await callAI([{ role: "system", content: sys }, { role: "user", content: user }], { tool });
+
+  // Apply: approval, military, DEFCON, relations, inbox
+  const mil = { ...defaultMilStats(), ...(c.military_stats || {}) };
+  mil.nuclear_warheads = Math.max(0, (mil.nuclear_warheads || 0) - 1);
+  mil.nuclear_alert = "DEFCON 2";
+  mil.casualties_total = (mil.casualties_total || 0) + (r.retaliation?.us_casualties || 0);
+  mil.public_support = clamp((mil.public_support || 50) - 20, 0, 100);
+  const newApproval = clamp((Number(c.approval) || 50) + (r.approval_delta || -30), 0, 100);
+
+  // Hammer relations for all key actors named, and apply a -8 baseline to every country.
+  const { data: actors } = await supabase.from("world_actors").select("id, country, relation").eq("campaign_id", campaign_id).eq("kind", "country");
+  const reactionMap = new Map((r.leader_reactions || []).map((x: any) => [(x.country || "").toLowerCase(), x.relation_delta]));
+  for (const a of (actors || [])) {
+    const delta = (reactionMap.get((a.country || "").toLowerCase()) as number) ?? -8;
+    await supabase.from("world_actors").update({
+      relation: clamp((a.relation || 50) + delta, 0, 100),
+      stance: delta <= -20 ? "hostile" : "alarmed",
+    }).eq("id", a.id);
+  }
+
+  // Optional new conflict
+  let newConflictId: string | null = null;
+  if (r.new_conflict?.enemy) {
+    const nc = r.new_conflict;
+    const { data: created } = await supabase.from("conflicts").insert({
+      campaign_id, enemy: nc.enemy, theater: nc.theater || nc.enemy,
+      started_week: week, status: "escalated",
+      escalation: nc.escalation ?? 85,
+      objective: nc.objective || "End nuclear retaliation cycle",
+      us_deployed: nc.us_deployed || {},
+      enemy_forces: nc.enemy_forces || {},
+      summary: nc.opening_event || `Open conflict erupts after US nuclear strike on ${target}.`,
+    }).select().single();
+    if (created) {
+      newConflictId = created.id;
+      await supabase.from("conflict_events").insert({
+        campaign_id, conflict_id: created.id, week, kind: "world",
+        title: `Nuclear strike on ${target}`,
+        description: r.strike_summary, status: "logged",
+      });
+    }
+  }
+
+  // Add a military action row + decision record
+  await supabase.from("military_actions").insert({
+    campaign_id, week, action_type: "Nuclear Strike",
+    target, objective: justification || "Strategic strike",
+    outcome: r.strike_summary, status: "completed",
+  });
+  await supabase.from("decisions").insert({
+    campaign_id, week, kind: "executive",
+    title: `Nuclear strike authorized on ${target}`,
+    details: (justification || "").slice(0, 500),
+    payload: { strike: true, result: r, yield_kt: yield_kt || 15 },
+  });
+
+  // Inbox flood
+  const headers = (r.leader_reactions || []).slice(0, 4);
+  const inbox = headers.map((h: any) => ({
+    campaign_id, week,
+    sender_kind: "world_actor", sender_id: campaign_id,
+    sender_name: h.country, sender_role: `Head of State, ${h.country}`,
+    urgency: "urgent",
+    subject: `Re: US nuclear strike on ${target}`,
+    body: h.quote,
+    related_event_title: `Nuclear strike on ${target}`,
+  }));
+  if (inbox.length) await supabase.from("inbox_messages").insert(inbox);
+
+  await supabase.from("campaigns").update({
+    approval: newApproval,
+    military_stats: mil,
+    party_stability: clamp((c.party_stability || 70) - 15, 0, 100),
+    updated_at: new Date().toISOString(),
+  }).eq("id", campaign_id);
+
+  return { ok: true, result: r, new_conflict_id: newConflictId };
+}
+
+
+
+// Player issues an order inside an active conflict (logged as 'ordered', resolved on advance_week).
+// Supports the same shape as militaryAction: action_type + target + objective. Falls back to title/description for compatibility.
+async function conflictOrder(supabase: any, payload: any) {
+  const { campaign_id, conflict_id, title, description, action_type, target, objective } = payload;
+  const { data: c } = await supabase.from("campaigns").select("current_week").eq("id", campaign_id).single();
+  const finalTitle = action_type && target ? `${action_type} → ${target}` : (title || "Order");
+  const finalDesc  = objective || description || "";
+  const { error } = await supabase.from("conflict_events").insert({
+    campaign_id, conflict_id, week: c.current_week,
+    kind: "player_action", title: finalTitle, description: finalDesc, status: "ordered",
+  });
+  if (error) throw error;
+  return { ok: true };
+}
+
+
+// Player attempts a ceasefire / negotiation — AI resolves immediately.
+async function conflictNegotiate(supabase: any, payload: any) {
+  const { campaign_id, conflict_id, terms } = payload;
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  const { data: cf } = await supabase.from("conflicts").select("*").eq("id", conflict_id).single();
+  if (!c || !cf) throw new Error("Not found");
+
+  const tool = {
+    type: "function", function: {
+      name: "negotiate", parameters: {
+        type: "object", properties: {
+          accepted: { type: "boolean" },
+          new_status: { type: "string", enum: ["active","ceasefire","resolved","escalated"] },
+          summary: { type: "string" },
+          escalation_delta: { type: "integer", minimum: -50, maximum: 30 },
+          public_support_delta: { type: "integer", minimum: -20, maximum: 30 },
+        }, required: ["accepted","new_status","summary"],
+      },
+    },
+  };
+  const sys = `You arbitrate a wartime negotiation. The enemy has its own incentives — they may refuse if winning, demand more if US is weak, or accept if exhausted.`;
+  const userMsg = `War: US vs ${cf.enemy} in ${cf.theater}. Week ${c.current_week}.
+US casualties: ${cf.us_casualties}. Enemy casualties: ${cf.enemy_casualties}. Escalation: ${cf.escalation}. Public support: ${cf.public_support}.
+US deployed: ${JSON.stringify(cf.us_deployed)}. Enemy forces: ${JSON.stringify(cf.enemy_forces)}.
+PRESIDENT'S PROPOSED TERMS: ${terms}`;
+  const r = await callAI([{ role: "system", content: sys }, { role: "user", content: userMsg }], { tool });
+
+  await supabase.from("conflicts").update({
+    status: r.new_status,
+    escalation: clamp(cf.escalation + (r.escalation_delta || 0), 0, 100),
+    public_support: clamp(cf.public_support + (r.public_support_delta || 0), 0, 100),
+    summary: r.summary,
+    ended_week: (r.new_status === "resolved" || r.new_status === "ceasefire") ? c.current_week : cf.ended_week,
+    updated_at: new Date().toISOString(),
+  }).eq("id", conflict_id);
+  await supabase.from("conflict_events").insert({
+    campaign_id, conflict_id, week: c.current_week, kind: "diplomacy",
+    title: r.accepted ? "Negotiated agreement" : "Negotiations broke down",
+    description: r.summary, status: "logged",
+  });
+  return { ok: true, result: r };
+}
+
+// ============================================================
+// SECRETARY MODE — Phase 1
+// ============================================================
+
+const DEPT_DEFS_SVR: Record<string, { role: string; short: string; staffRoles: { role: string; persona: string }[]; ownedStats: string[]; deptStats: Record<string, number>; deptBudget: { total_billion: number; spent_billion: number }; lane: string }> = {
+  SECDEF: {
+    role: "Secretary of Defense", short: "Secretary of Defense", lane: "Military, defense, national security operations only — never economic, health, or border policy.",
+    staffRoles: [
+      { role: "Deputy Secretary of Defense", persona: "Pentagon manager." },
+      { role: "Chairman of the Joint Chiefs", persona: "Senior military advisor." },
+      { role: "Vice Chairman of the Joint Chiefs", persona: "JCS #2." },
+      { role: "Chief of Staff of the Army", persona: "Senior US Army officer." },
+      { role: "Chief of Naval Operations", persona: "Senior US Navy officer." },
+      { role: "Chief of Staff of the Air Force", persona: "Senior USAF officer." },
+      { role: "Commandant of the Marine Corps", persona: "Senior USMC officer." },
+      { role: "Chief of Space Operations", persona: "Senior Space Force officer." },
+      { role: "Under Secretary for Policy", persona: "Top civilian policy advisor." },
+      { role: "Under Secretary for Acquisition", persona: "Procurement & defense industry." },
+      { role: "Director, DIA", persona: "Defense intel chief." },
+      { role: "Director, NSA", persona: "Signals intelligence and cyber." },
+    ],
+    ownedStats: ["readiness", "morale", "tanks", "fighter_jets", "warships", "submarines", "carriers", "stealth_bombers", "icbms", "deployed_troops", "active_personnel", "reservists", "veterans_satisfaction"],
+    deptStats: { readiness: 75, morale: 70, recruitment: 60 },
+    deptBudget: { total_billion: 850, spent_billion: 0 },
+  },
+  SECSTATE: {
+    role: "Secretary of State", short: "Secretary of State", lane: "Diplomacy, treaties, sanctions, foreign aid, summits — NOT military operations or domestic policy.",
+    staffRoles: [
+      { role: "Deputy Secretary of State", persona: "Number two at State." },
+      { role: "Under Secretary for Political Affairs", persona: "Top career diplomat." },
+      { role: "Under Secretary for Economic Affairs", persona: "Sanctions, trade, statecraft." },
+      { role: "Under Secretary for Arms Control", persona: "Nonproliferation lead." },
+      { role: "Counselor of the Department", persona: "Special envoy." },
+      { role: "US Ambassador to the United Nations", persona: "USUN, cabinet rank." },
+      { role: "Special Envoy for the Middle East", persona: "Lead regional negotiator." },
+      { role: "Assistant Secretary, East Asia", persona: "China, Japan, Koreas." },
+      { role: "Assistant Secretary, Europe", persona: "NATO, EU, Russia." },
+      { role: "Director of Policy Planning", persona: "Internal Secretary's think tank." },
+    ],
+    ownedStats: ["consumer_confidence"],
+    deptStats: { soft_power: 65, alliance_cohesion: 70, treaty_progress: 30 },
+    deptBudget: { total_billion: 60, spent_billion: 0 },
+  },
+  SECTREAS: {
+    role: "Secretary of Treasury", short: "Secretary of the Treasury", lane: "Economy, debt, taxes, sanctions (financial), banking — NOT military, foreign-policy direct, or health.",
+    staffRoles: [
+      { role: "Deputy Secretary of the Treasury", persona: "Number two." },
+      { role: "Under Secretary for Domestic Finance", persona: "Debt management." },
+      { role: "Under Secretary for International Affairs", persona: "FX, IMF, sovereigns." },
+      { role: "Under Secretary for Terrorism & Financial Intelligence", persona: "OFAC sanctions architect." },
+      { role: "Treasurer of the United States", persona: "Currency, mint." },
+      { role: "Commissioner of the IRS", persona: "Tax administration." },
+      { role: "Director, OCC", persona: "Bank regulator." },
+      { role: "Director, FinCEN", persona: "AML / financial crimes." },
+      { role: "Assistant Secretary for Tax Policy", persona: "Tax legislation." },
+    ],
+    ownedStats: ["gdp_growth", "inflation", "unemployment", "national_debt_trillion", "consumer_confidence", "market_index"],
+    deptStats: { revenue_growth: 2.0, dollar_strength: 100, sanctions_in_force: 1200 },
+    deptBudget: { total_billion: 14, spent_billion: 0 },
+  },
+  SECDHS: {
+    role: "Secretary of Homeland Security", short: "Secretary of Homeland Security", lane: "Border, immigration, FEMA disaster response, counterterror, cyber/CISA, TSA — NOT foreign policy or military.",
+    staffRoles: [
+      { role: "Deputy Secretary of Homeland Security", persona: "Number two." },
+      { role: "Commissioner, Customs & Border Protection", persona: "CBP." },
+      { role: "Director, ICE", persona: "Immigration enforcement." },
+      { role: "Director, USCIS", persona: "Legal immigration." },
+      { role: "Administrator, FEMA", persona: "Disaster response." },
+      { role: "Administrator, TSA", persona: "Aviation security." },
+      { role: "Director, Secret Service", persona: "Protective ops." },
+      { role: "Commandant, Coast Guard", persona: "Maritime law enforcement." },
+      { role: "Director, CISA", persona: "Cybersecurity." },
+      { role: "Under Secretary for Intelligence & Analysis", persona: "DHS intel chief." },
+    ],
+    ownedStats: ["border_security", "domestic_terror_threat", "cyber_resilience", "disaster_readiness", "consumer_confidence"],
+    deptStats: { border_security: 55, domestic_terror_threat: 30, cyber_resilience: 60, disaster_readiness: 65 },
+    deptBudget: { total_billion: 95, spent_billion: 0 },
+  },
+  SECHHS: {
+    role: "Secretary of Health & Human Services", short: "Secretary of HHS", lane: "Public health, CDC, FDA, NIH, Medicare/Medicaid, opioids — NOT foreign or military.",
+    staffRoles: [
+      { role: "Deputy Secretary of HHS", persona: "Number two." },
+      { role: "Director, CDC", persona: "Disease surveillance." },
+      { role: "Commissioner, FDA", persona: "Drug & device approvals." },
+      { role: "Director, NIH", persona: "Biomedical research." },
+      { role: "Administrator, CMS", persona: "Medicare and Medicaid." },
+      { role: "Surgeon General", persona: "Public health voice." },
+      { role: "Assistant Secretary for Preparedness & Response", persona: "ASPR / BARDA." },
+      { role: "Director, IHS", persona: "Indian Health Service." },
+      { role: "Administrator, SAMHSA", persona: "Mental health and SUD." },
+      { role: "Administrator, HRSA", persona: "Rural and community health." },
+    ],
+    ownedStats: ["public_health_index", "life_expectancy", "uninsured_rate", "drug_overdose_index", "consumer_confidence"],
+    deptStats: { public_health_index: 70, life_expectancy: 78.5, uninsured_rate: 8.5, drug_overdose_index: 50 },
+    deptBudget: { total_billion: 1700, spent_billion: 0 },
+  },
+};
+
+async function seedSecretaryMode(supabase: any, payload: any) {
+  const { campaign_id, department, player_name } = payload;
+  const def = DEPT_DEFS_SVR[department];
+  if (!def) throw new Error("Unknown department");
+
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  if (!c) throw new Error("Campaign not found");
+
+  // 1) Generate POTUS persona + initial cabinet (other secretaries) so chat scenes feel populated
+  const result = await callAI(
+    [
+      { role: "system", content: "You generate a fictional sitting US president and their cabinet. The cabinet must include the player's secretary role as a SLOT FOR THE PLAYER (don't generate a name for that slot). Realism, plausible career arcs. Match president's party for political appointees." },
+      { role: "user", content: `Player will play: ${def.role}. Generate the President plus all OTHER officials from this list (skip ${def.role}): ${STAFF_DEFS.map(r => r.role).join(", ")}. Pick the President's party, name, home state, ideology, signature style, short_bio (2 sentences), agenda_focus (one sentence on what they care about most).` },
+    ],
+    {
+      tool: {
+        type: "function", function: {
+          name: "set_admin", parameters: {
+            type: "object", properties: {
+              president: {
+                type: "object", properties: {
+                  name: { type: "string" }, party: { type: "string" }, home_state: { type: "string" },
+                  ideology: { type: "string" }, style: { type: "string" }, short_bio: { type: "string" }, agenda_focus: { type: "string" },
+                }, required: ["name","party","home_state","ideology","style","short_bio","agenda_focus"],
+              },
+              officials: {
+                type: "array", items: {
+                  type: "object", properties: {
+                    role: { type: "string" }, name: { type: "string" }, persona: { type: "string" }, backstory: { type: "string" },
+                  }, required: ["role","name","persona","backstory"],
+                },
+              },
+            }, required: ["president","officials"],
+          },
+        },
+      },
+    },
+  );
+
+  const pres = result.president;
+  const updates: any = {
+    president_name: pres.name,
+    party: pres.party,
+    home_state: pres.home_state,
+    potus_persona: pres,
+    secretary_role: department,
+    player_name,
+    dept_stats: def.deptStats,
+    dept_budget: def.deptBudget,
+    presidential_approval: 65,
+    military_stats: defaultMilStats(),
+    congress_detail: defaultCongress(),
+  };
+  await supabase.from("campaigns").update(updates).eq("id", campaign_id);
+
+  // 2) Insert other cabinet members (skip player's role)
+  const otherOfficials = (result.officials || []).filter((o: any) => o.role.toLowerCase() !== def.role.toLowerCase());
+  const { count: existingCab } = await supabase.from("cabinet_members").select("id", { count: "exact", head: true }).eq("campaign_id", campaign_id);
+  if ((existingCab ?? 0) === 0) {
+    const rows = otherOfficials.map((o: any) => {
+      const meta = STAFF_DEFS.find(r => r.role.toLowerCase() === o.role.toLowerCase());
+      return {
+        campaign_id, role: o.role, name: o.name, persona: o.persona, backstory: o.backstory,
+        category: meta?.category ?? "other", appointable: meta?.appointable ?? true, appointed: true, approval: 50,
+      };
+    });
+    if (rows.length > 0) await supabase.from("cabinet_members").insert(rows);
+  }
+
+  // 3) Generate department staff under the player
+  const deptStaff = await callAI(
+    [
+      { role: "system", content: "You generate plausible US senior officials inside a specific federal department. 2-sentence backstory, hometown, distinct voice." },
+      { role: "user", content: `Department: ${def.short}, under President ${pres.name} (${pres.party}). Generate one official for each: ${def.staffRoles.map(s => s.role).join("; ")}.` },
+    ],
+    {
+      tool: {
+        type: "function", function: {
+          name: "set_dept", parameters: {
+            type: "object", properties: {
+              officials: {
+                type: "array", items: {
+                  type: "object", properties: {
+                    role: { type: "string" }, name: { type: "string" }, persona: { type: "string" }, backstory: { type: "string" },
+                  }, required: ["role","name","persona","backstory"],
+                },
+              },
+            }, required: ["officials"],
+          },
+        },
+      },
+    },
+  );
+  const deptRows = (deptStaff.officials || []).map((o: any) => ({
+    campaign_id, role: o.role, name: o.name, persona: o.persona, backstory: o.backstory,
+    category: "department", department, appointable: true, appointed: true, approval: 50,
+  }));
+  if (deptRows.length > 0) await supabase.from("cabinet_members").insert(deptRows);
+
+  // 4) Seed world (so foreign chats work for SecState, intel briefs reference real leaders)
+  await seedWorld(supabase, campaign_id);
+
+  // 5) Generate the FIRST weekly agenda from POTUS
+  await generateWeeklyAgenda(supabase, campaign_id);
+
+  return { ok: true };
+}
+
+async function generateWeeklyAgenda(supabase: any, campaignId: string) {
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaignId).single();
+  if (!c || c.mode !== "secretary") return null;
+  const def = DEPT_DEFS_SVR[c.secretary_role];
+  if (!def) return null;
+
+  const recent = await supabase.from("potus_agendas").select("directive, priorities").eq("campaign_id", campaignId).order("week", { ascending: false }).limit(4);
+  const banned = (recent.data || []).map((a: any) => `${a.directive}`).join(" | ");
+
+  const r = await callAI(
+    [
+      { role: "system", content: `You are the President of the United States writing this week's directive to your ${def.short}. Stay strictly within the SecDept's lane: ${def.lane}. Do NOT repeat phrasing from prior agendas.` },
+      { role: "user", content: `President ${c.president_name} (${c.party}, ${c.potus_persona?.style || "businesslike"}). Player is ${def.short} ${c.player_name}. Week ${c.current_week}. National stats: ${JSON.stringify(c.stats)}. Active events: ${JSON.stringify((c.active_events || []).slice(0, 3))}. PRIOR DIRECTIVES TO AVOID REPEATING: ${banned || "none yet"}.
+
+Write a directive (1-3 sentences in the President's voice) and 3-4 specific priorities (concrete, measurable, in your dept's lane). Tone reflects the President's mood given current stats.` },
+    ],
+    {
+      tool: {
+        type: "function", function: {
+          name: "set_agenda", parameters: {
+            type: "object", properties: {
+              directive: { type: "string" },
+              priorities: { type: "array", items: { type: "string" }, minItems: 2, maxItems: 5 },
+              tone: { type: "string", enum: ["calm","urgent","frustrated","encouraging","stern","cold"] },
+            }, required: ["directive","priorities","tone"],
+          },
+        },
+      },
+    },
+  );
+
+  await supabase.from("potus_agendas").insert({
+    campaign_id: campaignId, week: c.current_week,
+    directive: r.directive, priorities: r.priorities, tone: r.tone,
+  });
+  await supabase.from("campaigns").update({ weekly_agenda: { directive: r.directive, priorities: r.priorities, tone: r.tone } }).eq("id", campaignId);
+  return r;
+}
+
+async function potusChat(supabase: any, payload: any) {
+  const { campaign_id, message } = payload;
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  if (!c || c.mode !== "secretary") throw new Error("Not in secretary mode");
+  const def = DEPT_DEFS_SVR[c.secretary_role];
+
+  const { data: history } = await supabase
+    .from("chat_messages").select("role, content")
+    .eq("campaign_id", campaign_id).eq("scope", "potus_to_sec")
+    .order("created_at", { ascending: true }).limit(20);
+
+  const sys = `You ARE President ${c.president_name}, party ${c.party}. Personality: ${c.potus_persona?.style || ""}. Bio: ${c.potus_persona?.short_bio || ""}. Agenda focus: ${c.potus_persona?.agenda_focus || ""}.
+You're talking to your ${def?.short || c.secretary_role}, ${c.player_name}. Stay in the President's voice. Be specific. Reference current week ${c.current_week}, weekly agenda you've issued: "${c.weekly_agenda?.directive || ""}". Presidential approval of this Sec is ${Math.round(c.presidential_approval ?? 60)}/100; if low, you are skeptical. NEVER repeat phrasing you've used before. Keep replies under 100 words unless asked for a long answer.`;
+
+  const msgs = [{ role: "system" as const, content: sys }];
+  for (const m of (history || [])) {
+    if (m.role === "user") msgs.push({ role: "user" as const, content: m.content });
+    else msgs.push({ role: "assistant" as const, content: m.content });
+  }
+  // The latest user message is already inserted by client; ensure it's there
+  if (msgs[msgs.length - 1]?.role !== "user") msgs.push({ role: "user", content: message });
+
+  const reply = await callAI(msgs);
+  await supabase.from("chat_messages").insert({
+    campaign_id, scope: "potus_to_sec", role: "assistant",
+    content: typeof reply === "string" ? reply : JSON.stringify(reply),
+    sender_name: c.president_name, sender_role: "President",
+  });
+  return { ok: true };
+}
+
+async function secretaryWeekHook(supabase: any, campaignId: string) {
+  // Called AFTER advance_week's main run for secretary mode.
+  // Generates a fresh weekly agenda for the new (advanced) week, scores prior compliance,
+  // updates presidential_approval, and sacks if too low.
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaignId).single();
+  if (!c || c.mode !== "secretary") return;
+  const def = DEPT_DEFS_SVR[c.secretary_role];
+  if (!def) return;
+
+  // Score the AGENDA we issued for the week that just ended (current_week was already incremented by advanceWeek).
+  const lastWeek = c.current_week - 1;
+  const { data: lastAgenda } = await supabase.from("potus_agendas").select("*").eq("campaign_id", campaignId).eq("week", lastWeek).maybeSingle();
+  const { data: deptActions } = await supabase.from("dept_actions").select("*").eq("campaign_id", campaignId).eq("week", lastWeek);
+  const { data: lastWR } = await supabase.from("week_results").select("summary, stat_deltas").eq("campaign_id", campaignId).eq("week", lastWeek).maybeSingle();
+
+  if (lastAgenda) {
+    const scoring = await callAI(
+      [
+        { role: "system", content: `You are President ${c.president_name}. Score how well your ${def.short} ${c.player_name} hit the agenda you set them. Be honest, in-character. Don't repeat phrasing from prior reactions.` },
+        { role: "user", content: `Agenda you set: ${lastAgenda.directive}\nPriorities: ${JSON.stringify(lastAgenda.priorities)}\nWhat happened in their dept this week (their actions): ${JSON.stringify((deptActions || []).map((a: any) => ({ title: a.title, outcome: a.outcome })))}\nNational week summary: ${lastWR?.summary || ""}\nStat shifts: ${JSON.stringify(lastWR?.stat_deltas || {})}` },
+      ],
+      {
+        tool: {
+          type: "function", function: {
+            name: "score_sec", parameters: {
+              type: "object", properties: {
+                compliance_score: { type: "integer", minimum: 0, maximum: 100 },
+                potus_reaction: { type: "string" },
+                presidential_delta: { type: "number", minimum: -25, maximum: 15 },
+              }, required: ["compliance_score","potus_reaction","presidential_delta"],
+            },
+          },
+        },
+      },
+    );
+    await supabase.from("potus_agendas").update({
+      compliance_score: scoring.compliance_score,
+      potus_reaction: scoring.potus_reaction,
+      presidential_delta: scoring.presidential_delta,
+    }).eq("id", lastAgenda.id);
+
+    const newPA = clamp((c.presidential_approval ?? 60) + (scoring.presidential_delta || 0), 0, 100);
+
+    // Sacking?
+    if (newPA < 18) {
+      await supabase.from("campaigns").update({
+        presidential_approval: newPA,
+        game_status: "sacked",
+        weekly_agenda: { firing_reason: scoring.potus_reaction || "The president has lost confidence in your performance." },
+      }).eq("id", campaignId);
+      return;
+    }
+    await supabase.from("campaigns").update({ presidential_approval: newPA }).eq("id", campaignId);
+  }
+
+  // Generate the agenda for the NEW current week
+  await generateWeeklyAgenda(supabase, campaignId);
+}
+
+
+// ============================================================
+// SECRETARY MODE — Phase 2: department action engine
+// ============================================================
+// Each click on a dept "action menu" first asks the AI for 3-4 in-character
+// MULTIPLE-CHOICE options (saves tokens vs free-write everywhere). The chosen
+// option is then resolved by the AI into outcome + stat impact, and logged
+// to dept_actions so the weekly hook can score the secretary's compliance.
+
+const DEPT_MENU_GUIDANCE: Record<string, Record<string, string>> = {
+  SECDEF: {
+    "Force Posture": "Choices about troop posture, alert levels, basing, exercises. Lane: military only.",
+    "Procurement": "Buying/selling/cancelling weapons systems, contracts with primes (Lockheed, Boeing, Raytheon, Northrop, GD).",
+    "Operations & Deployments": "Recommending an operation, FONOPs, NEO, training mission, advisor deployment. SecDef SUGGESTS — POTUS approves combat.",
+    "Cyber & Space": "Offensive/defensive cyber posture, satellite ops, Space Force initiatives.",
+    "Personnel & Readiness": "Recruitment, retention, training, benefits, base closures, DEI/standards reviews.",
+  },
+  SECSTATE: {
+    "Diplomatic Cables": "Issuing a démarche, summoning an ambassador, public statements coordinated with allies.",
+    "Treaties & Negotiations": "Open or close negotiations on arms control, trade, climate, security pacts.",
+    "Sanctions & Statecraft": "Designate/sanction individuals or entities (with Treasury), impose travel bans, asset freezes.",
+    "Foreign Aid": "Authorize/cut aid packages — humanitarian, military assistance, development.",
+    "Visits & Summits": "Schedule a visit, host a summit, send envoy. Realistic countries based on world state.",
+  },
+  SECTREAS: {
+    "Sanctions (OFAC)": "Add/remove SDN designations, secondary sanctions, financial chokepoints.",
+    "Debt & Bond Issuance": "Treasury auction strategy, debt ceiling tactics, TIPS / FRN / nominal mix.",
+    "Tax & Revenue": "Propose tax legislation to POTUS, IRS enforcement priorities, repatriation incentives.",
+    "International Finance": "FX intervention coordination, IMF/World Bank, sovereign debt, currency strength.",
+    "Banking Regulation": "OCC/FDIC stress tests, capital rules, supervisory action against a bank.",
+  },
+  SECDHS: {
+    "Border & Immigration": "CBP staffing, asylum processing, ICE enforcement priorities, parole programs.",
+    "Disaster Response (FEMA)": "Pre-position, declare emergency, federal coordination for storms/fires.",
+    "Counterterrorism": "Threat advisories, partner with FBI/DOJ, protect mass events.",
+    "Cyber & CISA": "Critical infrastructure advisories, ransomware response, federal network hardening.",
+    "Aviation & Transport": "TSA screening posture, no-fly updates, port/maritime security.",
+  },
+  SECHHS: {
+    "CDC Outbreak Response": "Activate EOC, surveillance, vaccine recommendations, school/travel guidance.",
+    "FDA Approvals": "Expedite or pause an approval (drugs/devices/food safety).",
+    "Medicare & Medicaid": "Reimbursement changes, fraud crackdowns, expansion/contraction policies.",
+    "Pandemic Preparedness": "BARDA contracts, SNS replenishment, exercises with HHS partners.",
+    "Mental Health & Opioids": "SAMHSA grants, naloxone access, behavioral health funding shifts.",
+  },
+};
+
+async function deptActionOptions(supabase: any, payload: any) {
+  const { campaign_id, menu } = payload;
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  if (!c || c.mode !== "secretary") throw new Error("Not in secretary mode");
+  const def = DEPT_DEFS_SVR[c.secretary_role];
+  if (!def) throw new Error("Unknown department");
+  const guidance = DEPT_MENU_GUIDANCE[c.secretary_role]?.[menu] || "Department action.";
+
+  // Pull recent dept actions to avoid repeating the same option
+  const { data: recent } = await supabase
+    .from("dept_actions")
+    .select("title")
+    .eq("campaign_id", campaign_id)
+    .order("week", { ascending: false })
+    .limit(20);
+  const banned = (recent || []).map((r: any) => r.title).join(" | ");
+
+  const sys = `You are the senior staff inside the office of the ${def.short}, briefing the Secretary on real, in-character options for action.
+Stay strictly within the dept's lane: ${def.lane}
+Guidance for this menu (${menu}): ${guidance}
+Do NOT propose options that overlap any of the banned recent actions.
+Each option must be DISTINCT in approach (e.g. aggressive vs measured vs collaborative). Be realistic and specific (name countries, programs, regulations).`;
+
+  const user = `Week ${c.current_week}. President ${c.president_name} (${c.party}). Agenda: "${c.weekly_agenda?.directive || ""}". Priorities: ${JSON.stringify(c.weekly_agenda?.priorities || [])}.
+National stats: ${JSON.stringify(c.stats)}. Active events: ${JSON.stringify((c.active_events || []).slice(0,3))}.
+${menu === "Operations & Deployments" || menu === "Treaties & Negotiations" ? `Foreign relations highlights: ${JSON.stringify(Object.entries(c.foreign_relations || {}).slice(0,8))}` : ""}
+
+Banned recent actions: ${banned || "none"}.
+
+Generate 3 options for the ${menu} menu.`;
+
+  const r = await callAI([{ role: "system", content: sys }, { role: "user", content: user }], {
+    tool: { type: "function", function: { name: "options", parameters: {
+      type: "object", properties: {
+        options: { type: "array", minItems: 3, maxItems: 4, items: { type: "object", properties: {
+          title: { type: "string", description: "Short headline (under 8 words)" },
+          summary: { type: "string", description: "1-2 sentences in staff-briefing voice" },
+          tone: { type: "string", enum: ["aggressive", "measured", "collaborative", "covert", "public", "low-key"] },
+          risk: { type: "string", enum: ["low", "moderate", "high", "extreme"] },
+          requires_potus: { type: "boolean", description: "True if this needs presidential approval (combat, treaties, declarations)" },
+          briefer_role: { type: "string", description: "Which staff role would brief this option (e.g. 'Chairman of the Joint Chiefs')" },
+        }, required: ["title","summary","tone","risk","requires_potus","briefer_role"] } },
+      }, required: ["options"],
+    } } } },
+  );
+  return { ok: true, options: r.options || [] };
+}
+
+async function deptActionExecute(supabase: any, payload: any) {
+  const { campaign_id, menu, option } = payload;
+  if (!option?.title) throw new Error("No option provided");
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  if (!c || c.mode !== "secretary") throw new Error("Not in secretary mode");
+  const def = DEPT_DEFS_SVR[c.secretary_role];
+  if (!def) throw new Error("Unknown department");
+
+  // Resolve outcome
+  const sys = `You resolve the immediate outcome of an action taken by the US ${def.short}.
+Lane: ${def.lane}
+Be specific, in-world, plausible. Outcomes can be mixed. Stat changes must be SMALL but real (this is ONE action in ONE week).
+Stat keys allowed: approval (-2..+2), consumer_confidence (-2..+2), gdp_growth (-0.3..+0.3), inflation (-0.3..+0.3), market_index (-2..+2), national_debt_trillion (-0.05..+0.05), readiness (-3..+3), morale (-3..+3), troops_deployed (-2000..+2000), tanks/combat_aircraft/warships/submarines (-15..+15).
+Also pick a presidential_delta in [-6..+6] reflecting how the President will feel about this.`;
+
+  const user = `${def.short} ${c.player_name} executed: "${option.title}" (${menu}).
+Briefing: ${option.summary}. Tone: ${option.tone}. Risk: ${option.risk}.
+Requires POTUS approval: ${option.requires_potus}. Week ${c.current_week}.
+Stats: ${JSON.stringify(c.stats)}. Agenda: ${JSON.stringify(c.weekly_agenda)}.`;
+
+  const r = await callAI([{ role: "system", content: sys }, { role: "user", content: user }], {
+    tool: { type: "function", function: { name: "resolve", parameters: {
+      type: "object", properties: {
+        outcome: { type: "string", description: "1-2 sentences narrating what happened" },
+        details: { type: "string", description: "1-3 sentences with concrete consequences (numbers, named places, reactions)" },
+        stat_impact: { type: "object", description: "Small national-stat changes", additionalProperties: { type: "number" } },
+        presidential_delta: { type: "number", minimum: -6, maximum: 6 },
+      }, required: ["outcome","details","stat_impact","presidential_delta"],
+    } } } },
+  );
+
+  // Persist as dept_action
+  await supabase.from("dept_actions").insert({
+    campaign_id, week: c.current_week, department: c.secretary_role,
+    action_type: menu, title: option.title, details: r.details,
+    outcome: r.outcome, payload: { option, stat_impact: r.stat_impact },
+    presidential_delta: r.presidential_delta, approval_delta: 0,
+    stat_impact: r.stat_impact || {},
+  });
+
+  // Apply portfolio-bounded stat changes immediately so the UI feels reactive
+  const allowedNat = new Set(["approval","consumer_confidence","gdp_growth","inflation","market_index","national_debt_trillion","unemployment"]);
+  const allowedMil = new Set(["readiness","morale","troops_deployed","tanks","combat_aircraft","warships","submarines"]);
+  const stats = { ...(c.stats || {}) };
+  const mil = { ...(c.military_stats || {}) };
+  let approvalDelta = 0;
+  for (const [k, v] of Object.entries(r.stat_impact || {})) {
+    const n = Number(v); if (!Number.isFinite(n)) continue;
+    if (k === "approval") { approvalDelta += n; continue; }
+    if (allowedNat.has(k)) stats[k] = (Number(stats[k]) || defaultStat(k)) + n;
+    else if (allowedMil.has(k)) mil[k] = Math.max(0, (Number(mil[k]) || 0) + n);
+  }
+  const newApproval = clamp(Number(c.approval || 50) + approvalDelta, 0, 100);
+  const newPres = clamp(Number(c.presidential_approval || 60) + Number(r.presidential_delta || 0), 0, 100);
+  const updates: any = { stats, military_stats: mil, approval: newApproval, presidential_approval: newPres, updated_at: new Date().toISOString() };
+  if (newPres < 18) { updates.game_status = "sacked"; updates.weekly_agenda = { ...(c.weekly_agenda || {}), firing_reason: "You crossed a line — the President has fired you." }; }
+  await supabase.from("campaigns").update(updates).eq("id", campaign_id);
+
+  return { ok: true, outcome: r.outcome, details: r.details, stat_impact: r.stat_impact, presidential_delta: r.presidential_delta, sacked: updates.game_status === "sacked" };
+}
+
+// ============ MIDTERM LEADER RESHUFFLE ============
+// After a midterm election, refresh Speaker of the House + Senate Majority/Minority
+// Leader so they match the new chamber majorities. Old occupants are replaced.
+async function reshuffleCongressionalLeaders(supabase: any, campaignId: string) {
+  const { data: c } = await supabase.from("campaigns").select("congress_detail, president_name, party").eq("id", campaignId).single();
+  if (!c) return;
+  const cong = c.congress_detail || {};
+  const houseMajority = (cong.house_dem ?? 0) >= (cong.house_rep ?? 0) ? "Democratic" : "Republican";
+  const senateMajority = (cong.senate_dem ?? 0) >= (cong.senate_rep ?? 0) ? "Democratic" : "Republican";
+  const senateMinority = senateMajority === "Democratic" ? "Republican" : "Democratic";
+
+  const roles = [
+    { role: "Speaker of the House", party: houseMajority },
+    { role: "Senate Majority Leader", party: senateMajority },
+    { role: "Senate Minority Leader", party: senateMinority },
+  ];
+
+  const result = await callAI(
+    [
+      { role: "system", content: "You generate plausible fictional US congressional leaders matching the requested party. Backstory: 2 sentences. Personas should reflect institutional politics, not the White House." },
+      { role: "user", content: `Generate replacement congressional leaders for: ${roles.map(r => `${r.role} (${r.party})`).join("; ")}. Sitting president: ${c.president_name} (${c.party}).` },
+    ],
+    {
+      tool: { type: "function", function: { name: "set_leaders", parameters: {
+        type: "object",
+        properties: {
+          leaders: { type: "array", items: { type: "object", properties: {
+            role: { type: "string" }, name: { type: "string" }, persona: { type: "string" }, backstory: { type: "string" },
+          }, required: ["role","name","persona","backstory"] } },
+        }, required: ["leaders"],
+      } } },
+    },
+  );
+
+  for (const L of (result.leaders || [])) {
+    const match = roles.find(r => r.role.toLowerCase() === (L.role || "").toLowerCase());
+    if (!match) continue;
+    await supabase.from("cabinet_members").update({
+      name: L.name, persona: L.persona, backstory: L.backstory,
+      approval: 50, vacant: false, appointed: true,
+    }).eq("campaign_id", campaignId).eq("role", match.role);
+  }
+}
+
+// ============ STAFF RESIGNATIONS ============
+// Quietly check cabinet members each week: very-low-approval or random small chance
+// triggers a resignation. AI writes a short letter, member is marked vacant, inbox notified.
+async function processResignations(supabase: any, campaignId: string, week: number) {
+  const { data: c } = await supabase.from("campaigns").select("president_name, party, approval").eq("id", campaignId).single();
+  if (!c) return;
+  const { data: members } = await supabase.from("cabinet_members")
+    .select("id, name, role, persona, approval, category, appointable")
+    .eq("campaign_id", campaignId)
+    .eq("vacant", false);
+  if (!members || members.length === 0) return;
+
+  // Identify resignation candidates
+  const NEVER_RESIGN = new Set([
+    "Speaker of the House","Senate Majority Leader","Senate Minority Leader",
+    "Federal Reserve Chair","Chief Justice of the Supreme Court","Vice President",
+  ]);
+  const candidates = members.filter((m: any) => {
+    if (NEVER_RESIGN.has(m.role)) return false;
+    if (m.appointable === false) return false;
+    const ap = Number(m.appointable && m.approval) || 50;
+    const low = ap < 25;
+    const veryLow = ap < 12;
+    const baseChance = veryLow ? 0.55 : low ? 0.18 : 0.012;
+    return Math.random() < baseChance;
+  });
+  if (candidates.length === 0) return;
+  // Cap to at most 2 per week to keep things readable.
+  const resigning = candidates.slice(0, 2);
+
+  for (const m of resigning) {
+    let letter = `Mr. President,\n\nWith regret, I am tendering my resignation as ${m.role}, effective immediately. It has been the honor of my career to serve this administration.\n\nRespectfully,\n${m.name}`;
+    try {
+      const r = await callAI(
+        [
+          { role: "system", content: "You draft a 5-7 sentence resignation letter from a US cabinet official to the President. In-character to the official's persona. Formal, dignified, with a hint of the real reason (frustration, scandal, principle, health) without being melodramatic." },
+          { role: "user", content: `Resignation letter from ${m.name}, ${m.role}. Persona: ${m.persona}. Their approval: ${Math.round(Number(m.approval) || 50)}. President: ${c.president_name} (${c.party}, ${Math.round(Number(c.approval) || 50)}% approval).` },
+        ],
+        { tool: { type: "function", function: { name: "write_letter", parameters: {
+          type: "object", properties: { letter: { type: "string" } }, required: ["letter"],
+        } } } },
+      );
+      if (r?.letter) letter = r.letter;
+    } catch (e) { console.error("resignation letter AI error:", e); }
+
+    await supabase.from("cabinet_members").update({
+      vacant: true, appointed: false, approval: 0,
+    }).eq("id", m.id);
+
+    await supabase.from("inbox_messages").insert({
+      campaign_id: campaignId, week,
+      sender_kind: "cabinet", sender_id: m.id,
+      sender_name: m.name, sender_role: m.role,
+      urgency: "urgent",
+      subject: `Resignation — ${m.role}`,
+      body: letter,
+      related_event_title: `${m.name} resigns as ${m.role}`,
+    });
+  }
+}

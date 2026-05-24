@@ -1,0 +1,213 @@
+import { useEffect, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { PresidentialSeal } from "@/components/PresidentialSeal";
+import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2 } from "lucide-react";
+import { toast } from "sonner";
+import { DecisionPanel } from "@/components/oval/DecisionPanel";
+import { StatsRibbon } from "@/components/oval/StatsRibbon";
+import { ActiveEvents } from "@/components/oval/ActiveEvents";
+import { PendingDecisions } from "@/components/oval/PendingDecisions";
+import { WeekResultDialog } from "@/components/oval/WeekResultDialog";
+import { TwitterDialog } from "@/components/oval/TwitterDialog";
+import { CabinetDialog } from "@/components/oval/CabinetDialog";
+import { StatsDialog } from "@/components/oval/StatsDialog";
+import { ForeignDialog } from "@/components/oval/ForeignDialog";
+import { HistoryDialog } from "@/components/oval/HistoryDialog";
+import { SituationRoomDialog } from "@/components/oval/SituationRoomDialog";
+import { CongressDialog } from "@/components/oval/CongressDialog";
+import { CampaignDialog } from "@/components/oval/CampaignDialog";
+import { GameOverDialog } from "@/components/oval/GameOverDialog";
+import { UNDialog } from "@/components/oval/UNDialog";
+import { InboxDialog } from "@/components/oval/InboxDialog";
+import { EventResponseDialog } from "@/components/oval/EventResponseDialog";
+
+export default function Oval() {
+  const { id } = useParams<{ id: string }>();
+  const [params] = useSearchParams();
+  const adminView = params.get("admin") === "1";
+  const navigate = useNavigate();
+  const [campaign, setCampaign] = useState<any>(null);
+  const [decisions, setDecisions] = useState<any[]>([]);
+  const [advancing, setAdvancing] = useState(false);
+  const [decisionKind, setDecisionKind] = useState<null | "policy" | "statement">(null);
+  const [latestResult, setLatestResult] = useState<any>(null);
+  const [latestElection, setLatestElection] = useState<any>(null);
+  const [showResult, setShowResult] = useState(false);
+  const [openDialog, setOpenDialog] = useState<null | "twitter" | "cabinet" | "stats" | "foreign" | "history" | "situation" | "congress" | "campaign" | "un" | "inbox">(null);
+  const [autoOpenSender, setAutoOpenSender] = useState<any | null>(null);
+  const [respondEvent, setRespondEvent] = useState<any | null>(null);
+  const [unreadInbox, setUnreadInbox] = useState(0);
+
+  const load = async () => {
+    if (!id) return;
+    const [{ data: c }, { data: d }, { count: ic }] = await Promise.all([
+      supabase.from("campaigns").select("*").eq("id", id).single(),
+      supabase.from("decisions").select("*").eq("campaign_id", id).order("created_at", { ascending: false }),
+      supabase.from("inbox_messages").select("id", { count: "exact", head: true }).eq("campaign_id", id).eq("read", false),
+    ]);
+    setCampaign(c);
+    setDecisions((d || []).filter((x: any) => x.week === c?.current_week));
+    setUnreadInbox(ic || 0);
+  };
+  useEffect(() => { load(); }, [id]);
+
+  const advanceWeek = async () => {
+    setAdvancing(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("potus-ai", {
+        body: { action: "advance_week", campaign_id: id },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setLatestResult(data.result);
+      setLatestElection(data.election || null);
+      setShowResult(true);
+      await load();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to advance week");
+    } finally {
+      setAdvancing(false);
+    }
+  };
+
+  if (!campaign) return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Entering Oval Office…</div>;
+
+  const gameOver = campaign.game_status && campaign.game_status !== "active";
+  const lock = (fn: () => void) => () => { if (adminView) { toast.error("Read-only: admin inspection mode"); return; } fn(); };
+
+  return (
+    <main className="min-h-screen pb-24">
+      <header className="presidential-bg border-b border-accent/30 sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <button onClick={() => navigate("/")} className="text-primary-foreground/70 hover:text-primary-foreground shrink-0">
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <PresidentialSeal className="w-10 h-10 shrink-0" />
+            <div className="min-w-0">
+              <h1 className="serif text-lg sm:text-xl font-bold text-primary-foreground truncate">President {campaign.president_name}</h1>
+              <p className="text-xs text-primary-foreground/60 truncate">{campaign.party} · {campaign.home_state} · Term {campaign.term_number} · Week {campaign.current_week}</p>
+            </div>
+          </div>
+          <div className="text-right shrink-0">
+            <div className="text-2xl sm:text-3xl serif font-bold text-accent">{Math.round(campaign.approval)}%</div>
+            <div className="text-[10px] uppercase tracking-wider text-primary-foreground/60">Approval</div>
+          </div>
+        </div>
+        <StatsRibbon campaign={campaign} />
+        {adminView && (
+          <div className="bg-destructive text-destructive-foreground text-center text-[11px] font-bold uppercase tracking-widest py-1">
+            Admin inspection mode — read-only
+          </div>
+        )}
+      </header>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        {unreadInbox > 0 && !adminView && (
+          <button
+            onClick={() => setOpenDialog("inbox")}
+            className="w-full paper p-3 rounded border-l-4 border-accent flex items-center gap-3 hover:shadow-presidential transition-all text-left"
+          >
+            <Mail className="w-5 h-5 text-accent" />
+            <div className="flex-1">
+              <div className="font-semibold text-sm">{unreadInbox} unread message{unreadInbox === 1 ? "" : "s"} in your inbox</div>
+              <div className="text-xs text-muted-foreground">Officials and foreign leaders are trying to reach you.</div>
+            </div>
+            <span className="text-xs text-accent font-bold">OPEN →</span>
+          </button>
+        )}
+        <ActiveEvents events={campaign.active_events || []} onRespond={adminView ? undefined : (e) => setRespondEvent(e)} />
+
+        <div className="grid lg:grid-cols-3 gap-6">
+          <section className="lg:col-span-2 space-y-4">
+            <div>
+              <h2 className="serif text-2xl font-bold mb-1">The Resolute Desk</h2>
+              <p className="text-sm text-muted-foreground">Make decisions for week {campaign.current_week}, then advance time.</p>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-3">
+              <ActionTile icon={FileText} label="Issue Policy" desc="Sign an executive order or push legislation." onClick={lock(() => setDecisionKind("policy"))} />
+              <ActionTile icon={Megaphone} label="Public Statement" desc="Address the nation or the press corps." onClick={lock(() => setDecisionKind("statement"))} />
+              <ActionTile icon={Twitter} label="Twitter / X" desc="Tweet, read replies, see what they're saying." onClick={() => setOpenDialog("twitter")} highlight />
+              <ActionTile icon={Users} label="Cabinet & Staff" desc="Chat with VP, Sec. of State, Joint Chiefs, more." onClick={() => setOpenDialog("cabinet")} />
+              <ActionTile icon={Landmark} label="Congress" desc="Seats, approval, deliver State of the Union." onClick={() => setOpenDialog("congress")} />
+              <ActionTile icon={BarChart3} label="Economy & Stats" desc="GDP, debt, inflation, polling, congress." onClick={() => setOpenDialog("stats")} />
+              <ActionTile icon={Globe} label="Foreign Relations" desc="Chat with world heads of state — every nation." onClick={() => setOpenDialog("foreign")} />
+              <ActionTile icon={Globe2} label="United Nations" desc="Sponsor resolutions, vote, brief your UN Ambassador." onClick={() => setOpenDialog("un")} />
+              <ActionTile icon={Mail} label={`Inbox${unreadInbox > 0 ? ` (${unreadInbox})` : ""}`} desc="Messages from officials and world leaders." onClick={() => setOpenDialog("inbox")} highlight={unreadInbox > 0} />
+              <ActionTile icon={Crosshair} label="Situation Room" desc="Order military action. Brief with the brass." onClick={() => setOpenDialog("situation")} highlight />
+              {campaign.campaign_mode && (
+                <ActionTile icon={Vote} label="Campaign HQ" desc="Hire staff, hold rallies, run ads. Win re-election." onClick={() => setOpenDialog("campaign")} highlight />
+              )}
+            </div>
+
+            <PendingDecisions decisions={decisions} onChange={load} />
+          </section>
+
+          <aside className="space-y-4">
+            <Card className="paper p-5">
+              <div className="flex items-center gap-2 text-sm font-semibold mb-2">
+                <Calendar className="w-4 h-4 text-accent" /> Week {campaign.current_week}
+              </div>
+              <p className="text-xs text-muted-foreground mb-4">
+                {decisions.length === 0
+                  ? "No decisions queued. The country drifts. Take action, or roll the dice."
+                  : `${decisions.length} decision${decisions.length === 1 ? "" : "s"} queued for this week.`}
+              </p>
+              <Button onClick={advanceWeek} disabled={advancing || gameOver || adminView} className="w-full bg-gradient-gold text-accent-foreground shadow-gold">
+                {advancing ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Simulating…</> : <><FastForward className="w-4 h-4 mr-2" /> {adminView ? "Locked (admin view)" : "Advance 1 Week"}</>}
+              </Button>
+            </Card>
+
+            <Card className="paper p-5">
+              <button onClick={() => setOpenDialog("history")} className="text-sm font-semibold flex items-center gap-2 hover:text-accent">
+                <Building2 className="w-4 h-4" /> Presidential Archive
+              </button>
+              <p className="text-xs text-muted-foreground mt-2">Past weeks, scores, and outcomes.</p>
+            </Card>
+          </aside>
+        </div>
+      </div>
+
+      {decisionKind && (
+        <DecisionPanel campaign={campaign} kind={decisionKind} onClose={() => setDecisionKind(null)} onSaved={() => { setDecisionKind(null); load(); }} />
+      )}
+      {showResult && latestResult && (
+        <WeekResultDialog
+          result={latestResult}
+          week={campaign.current_week - 1}
+          election={latestElection}
+          rankings={campaign.global_rankings}
+          onClose={() => setShowResult(false)}
+        />
+      )}
+      {openDialog === "twitter" && <TwitterDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} />}
+      {openDialog === "cabinet" && <CabinetDialog campaign={campaign} onClose={() => { setOpenDialog(null); setAutoOpenSender(null); }} autoOpenSender={autoOpenSender} />}
+      {openDialog === "stats" && <StatsDialog campaign={campaign} onClose={() => setOpenDialog(null)} />}
+      {openDialog === "foreign" && <ForeignDialog campaign={campaign} onClose={() => { setOpenDialog(null); setAutoOpenSender(null); }} autoOpenSender={autoOpenSender} />}
+      {openDialog === "history" && <HistoryDialog campaign={campaign} onClose={() => setOpenDialog(null)} />}
+      {openDialog === "situation" && <SituationRoomDialog campaign={campaign} onClose={() => setOpenDialog(null)} />}
+      {openDialog === "congress" && <CongressDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} />}
+      {openDialog === "campaign" && <CampaignDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} />}
+      {openDialog === "un" && <UNDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} />}
+      {openDialog === "inbox" && <InboxDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} onOpenSender={(m: any) => { setAutoOpenSender(m); setOpenDialog(m.sender_kind === "cabinet" ? "cabinet" : "foreign"); }} />}
+      {respondEvent && <EventResponseDialog campaign={campaign} event={respondEvent} onClose={() => { setRespondEvent(null); load(); }} />}
+
+      {gameOver && !showResult && <GameOverDialog status={campaign.game_status} election={latestElection} />}
+    </main>
+  );
+}
+
+function ActionTile({ icon: Icon, label, desc, onClick, highlight }: any) {
+  return (
+    <button onClick={onClick}
+      className={`text-left paper p-4 rounded-md hover:shadow-presidential transition-all hover:-translate-y-0.5 group ${highlight ? "seal-border" : ""}`}>
+      <Icon className={`w-5 h-5 mb-2 ${highlight ? "text-accent" : "text-primary"}`} />
+      <div className="font-semibold text-sm">{label}</div>
+      <div className="text-xs text-muted-foreground mt-1">{desc}</div>
+    </button>
+  );
+}

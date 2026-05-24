@@ -1,0 +1,305 @@
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Loader2, Mic, Landmark, Gavel, Lock } from "lucide-react";
+import { toast } from "sonner";
+
+const TONE: Record<string, { label: string; cls: string }> = {
+  standing_ovation: { label: "Standing ovation", cls: "bg-emerald-600 text-white" },
+  polite_clap:      { label: "Polite applause",  cls: "bg-amber-500 text-zinc-900" },
+  silent:           { label: "Stone silent",     cls: "bg-zinc-500 text-white" },
+  walkout:          { label: "Walkout",          cls: "bg-orange-600 text-white" },
+  heckle:           { label: "Heckled",          cls: "bg-red-700 text-white" },
+};
+
+export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
+  const cong = campaign.congress_detail || {};
+  const lastSotuWeek: number | null = campaign.last_sotu_week ?? null;
+  const weeksSince = lastSotuWeek ? campaign.current_week - lastSotuWeek : 999;
+  const sotuAvailable = weeksSince >= 52;
+
+  const [open, setOpen] = useState(false);
+  const [address, setAddress] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [lastSotu, setLastSotu] = useState<any>(null);
+  const [leaders, setLeaders] = useState<any[]>([]);
+
+  useEffect(() => {
+    supabase.from("cabinet_members").select("name, role, persona, approval")
+      .eq("campaign_id", campaign.id)
+      .in("role", ["Speaker of the House","Senate Majority Leader","Senate Minority Leader"])
+      .then(({ data }) => setLeaders(data || []));
+  }, [campaign.id]);
+
+  const fire = async () => {
+    if (!address.trim()) return;
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("potus-ai", {
+        body: { action: "sotu", campaign_id: campaign.id, address },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setLastSotu(data.result);
+      toast.success("State of the Union delivered.");
+      setOpen(false); setAddress("");
+      onChange?.();
+    } catch (e: any) { toast.error(e.message); }
+    finally { setBusy(false); }
+  };
+
+  const houseDem = cong.house_dem ?? 213;
+  const houseRep = cong.house_rep ?? 222;
+  const senateDem = cong.senate_dem ?? 47;
+  const senateRep = cong.senate_rep ?? 53;
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto p-0">
+        {/* Capitol header */}
+        <div className="bg-gradient-to-b from-stone-100 to-stone-50 border-b-4 border-stone-300 px-6 py-5 relative overflow-hidden">
+          <div className="absolute inset-0 opacity-[0.04]" style={{ backgroundImage: "repeating-linear-gradient(90deg, #000 0, #000 2px, transparent 2px, transparent 40px)" }} />
+          <div className="relative flex items-center gap-3">
+            <Landmark className="w-9 h-9 text-stone-700" strokeWidth={1.2} />
+            <div>
+              <div className="text-[10px] uppercase tracking-[0.35em] text-stone-500">United States · 119th</div>
+              <DialogHeader>
+                <DialogTitle className="serif text-3xl font-bold text-stone-800">Congress</DialogTitle>
+              </DialogHeader>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-5 space-y-4">
+          {/* Chambers — hemicycle SVG */}
+          <div className="grid sm:grid-cols-2 gap-3">
+            <ChamberCard name="House of Representatives" majority={218} dem={houseDem} rep={houseRep} totalSeats={435} potusParty={campaign.party} />
+            <ChamberCard name="Senate" majority={51} dem={senateDem} rep={senateRep} totalSeats={100} potusParty={campaign.party} />
+          </div>
+
+
+          {/* Approval gauges */}
+          <div className="grid sm:grid-cols-3 gap-3">
+            <ApprovalCard label="Congressional approval" value={Math.round(cong.congress_approval ?? 22)} />
+            <ApprovalCard label="POTUS approval in Congress" value={Math.round(cong.potus_congress_approval ?? 30)} />
+            <ApprovalCard label="Party stability" value={Math.round(campaign.party_stability ?? 70)} />
+          </div>
+
+          {/* Leadership */}
+          <div className="bg-card border border-border rounded-md">
+            <div className="border-b border-border px-4 py-2 text-xs uppercase tracking-wider text-muted-foreground font-semibold flex items-center gap-2">
+              <Gavel className="w-3.5 h-3.5" /> Congressional Leadership
+            </div>
+            <div className="divide-y divide-border">
+              {leaders.length === 0 && <p className="p-4 text-xs text-muted-foreground italic">Leadership not yet seeded.</p>}
+              {leaders.map(l => {
+                const ap = Math.round(Number(l.approval) || 0);
+                return (
+                  <div key={l.role} className="flex items-center justify-between px-4 py-2.5">
+                    <div>
+                      <div className="font-semibold text-sm">{l.name}</div>
+                      <div className="text-xs text-muted-foreground">{l.role}</div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-xs text-muted-foreground">approval</div>
+                      <div className={`font-bold text-base ${ap >= 50 ? "text-success" : ap >= 30 ? "text-accent" : "text-destructive"}`}>{ap}%</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* SOTU */}
+          <div className="seal-border rounded-md p-4">
+            <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
+              <div>
+                <div className="serif text-xl font-bold flex items-center gap-2">
+                  <Mic className="w-4 h-4 text-accent" /> State of the Union
+                  {!sotuAvailable && <Lock className="w-3.5 h-3.5 text-muted-foreground" />}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {sotuAvailable
+                    ? "Available now — annual address before a joint session"
+                    : `Locked. Unavailable for ${52 - weeksSince} more weeks (until week ${(lastSotuWeek ?? 0) + 52}).`}
+                </div>
+              </div>
+              <TooltipProvider delayDuration={150}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span tabIndex={0}>
+                      <Button onClick={() => setOpen(true)} disabled={!sotuAvailable} className="bg-gradient-gold text-accent-foreground">
+                        {sotuAvailable ? <Mic className="w-4 h-4 mr-2" /> : <Lock className="w-4 h-4 mr-2" />}
+                        Deliver SOTU
+                      </Button>
+                    </span>
+                  </TooltipTrigger>
+                  {!sotuAvailable && (
+                    <TooltipContent>
+                      Unavailable until week {(lastSotuWeek ?? 0) + 52} ({52 - weeksSince} weeks).
+                      The SOTU is delivered annually.
+                    </TooltipContent>
+                  )}
+                </Tooltip>
+              </TooltipProvider>
+            </div>
+            {lastSotu && (
+              <div className="mt-3 space-y-2 border-t border-border pt-3">
+                <p className="text-sm italic text-muted-foreground">"{lastSotu.summary}"</p>
+                <div className="space-y-1.5">
+                  {(lastSotu.chamber_reactions || []).map((r: any, i: number) => (
+                    <div key={i} className="text-xs border-l-2 border-accent pl-2 py-0.5">
+                      <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+                        <span className="font-semibold">{r.who}</span>
+                        <span className="text-muted-foreground">· {r.role}</span>
+                        <span className={`${TONE[r.tone]?.cls || "bg-muted"} text-[10px] px-1.5 py-0.5 rounded ml-auto font-semibold`}>
+                          {TONE[r.tone]?.label || r.tone}
+                        </span>
+                      </div>
+                      <p className="italic text-muted-foreground">"{r.reaction}"</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {open && (
+          <Dialog open onOpenChange={() => setOpen(false)}>
+            <DialogContent>
+              <DialogHeader><DialogTitle className="serif">Deliver the State of the Union</DialogTitle></DialogHeader>
+              <p className="text-xs text-muted-foreground">Outline your priorities, accomplishments, and call-outs. The chamber will react in real time.</p>
+              <Textarea rows={6} placeholder="Mr. Speaker, Madam Vice President, members of Congress…" value={address} onChange={e => setAddress(e.target.value)} />
+              <div className="flex gap-2 justify-end">
+                <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+                <Button onClick={fire} disabled={busy || !address.trim()} className="bg-gradient-gold text-accent-foreground">
+                  {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Mic className="w-4 h-4 mr-2" />}
+                  Deliver Address
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+function ChamberCard({ name, majority, dem, rep, totalSeats, potusParty }: any) {
+  const total = dem + rep;
+  const demPct = (dem / total) * 100;
+  const potusInControl =
+    (potusParty === "Democratic" && dem >= majority) ||
+    (potusParty === "Republican" && rep >= majority);
+
+  return (
+    <div className="bg-card border border-border rounded-md p-4">
+      <div className="flex items-center justify-between mb-2">
+        <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">{name}</div>
+        {potusInControl
+          ? <span className="text-[10px] bg-success text-success-foreground px-1.5 py-0.5 rounded font-semibold">YOUR PARTY</span>
+          : <span className="text-[10px] bg-destructive text-destructive-foreground px-1.5 py-0.5 rounded font-semibold">OPPOSITION</span>}
+      </div>
+      <div className="flex items-end justify-between mb-1">
+        <div><span className="text-2xl serif font-bold text-primary">{dem}</span><span className="text-xs text-muted-foreground"> Dem</span></div>
+        <div className="text-right"><span className="text-2xl serif font-bold text-destructive">{rep}</span><span className="text-xs text-muted-foreground"> Rep</span></div>
+      </div>
+
+      <Hemicycle totalSeats={totalSeats} demSeats={dem} repSeats={rep} />
+
+      <div className="h-1 bg-muted rounded overflow-hidden flex mt-1">
+        <div className="bg-primary h-full" style={{ width: `${demPct}%` }} />
+        <div className="bg-destructive h-full flex-1" />
+      </div>
+      <div className="text-[10px] text-muted-foreground mt-1">{majority} needed for majority</div>
+    </div>
+  );
+}
+
+// Parliamentary hemicycle: arranges seats in concentric semicircular arcs,
+// filled left-to-right with Democrats then Republicans.
+function Hemicycle({ totalSeats, demSeats, repSeats }: { totalSeats: number; demSeats: number; repSeats: number }) {
+  const W = 300;
+  const H = 160;
+  const cx = W / 2;
+  const cy = H - 10;
+  const innerR = 50;
+  const outerR = 135;
+
+  // Choose number of arcs so seats per arc stay readable
+  const rows = totalSeats <= 100 ? 5 : totalSeats <= 200 ? 7 : 9;
+  const totalRendered = Math.min(totalSeats, demSeats + repSeats) || totalSeats;
+
+  // Compute seat positions: distribute seats across rows proportionally to arc length.
+  const radii: number[] = [];
+  for (let i = 0; i < rows; i++) {
+    radii.push(innerR + ((outerR - innerR) * i) / (rows - 1));
+  }
+  const arcLengths = radii.map(r => Math.PI * r);
+  const sumLen = arcLengths.reduce((a, b) => a + b, 0);
+  const seatsPerRow = arcLengths.map(l => Math.round((l / sumLen) * totalRendered));
+  // Fix rounding to match total
+  let diff = totalRendered - seatsPerRow.reduce((a, b) => a + b, 0);
+  let i = 0;
+  while (diff !== 0) {
+    seatsPerRow[i % rows] += diff > 0 ? 1 : -1;
+    diff += diff > 0 ? -1 : 1;
+    i++;
+  }
+
+  // Build flat seat list, ordered from the political LEFT (π) to RIGHT (0).
+  const seats: { x: number; y: number; idx: number }[] = [];
+  let idx = 0;
+  for (let r = 0; r < rows; r++) {
+    const n = seatsPerRow[r];
+    const radius = radii[r];
+    for (let s = 0; s < n; s++) {
+      // angle from π (left) down to 0 (right)
+      const t = n === 1 ? 0.5 : s / (n - 1);
+      const angle = Math.PI * (1 - t);
+      const x = cx + radius * Math.cos(angle);
+      const y = cy - radius * Math.sin(angle);
+      seats.push({ x, y, idx: idx++ });
+    }
+  }
+  // Sort seats by angular position (left → right) for fill order
+  // currently they are grouped by row; resort by approximate angle
+  seats.sort((a, b) => Math.atan2(cy - a.y, a.x - cx) > Math.atan2(cy - b.y, b.x - cx) ? -1 : 1);
+
+  const seatR = totalSeats <= 100 ? 4.5 : totalSeats <= 200 ? 3.5 : 2.6;
+  const demColor = "hsl(var(--primary))";
+  const repColor = "hsl(var(--destructive))";
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto block">
+      {seats.map((s, i) => (
+        <circle
+          key={i}
+          cx={s.x}
+          cy={s.y}
+          r={seatR}
+          fill={i < demSeats ? demColor : repColor}
+          opacity={0.95}
+        />
+      ))}
+    </svg>
+  );
+}
+
+
+function ApprovalCard({ label, value }: { label: string; value: number }) {
+  const color = value >= 50 ? "text-success" : value >= 30 ? "text-accent" : "text-destructive";
+  return (
+    <div className="bg-card border border-border rounded-md p-3">
+      <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">{label}</div>
+      <div className={`text-2xl serif font-bold ${color}`}>{value}%</div>
+      <div className="h-1 bg-muted rounded overflow-hidden mt-1">
+        <div className={`h-full ${value >= 50 ? "bg-success" : value >= 30 ? "bg-accent" : "bg-destructive"}`} style={{ width: `${value}%` }} />
+      </div>
+    </div>
+  );
+}

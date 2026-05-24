@@ -1,0 +1,298 @@
+import { useEffect, useState, useRef } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { Loader2, Send, ArrowLeft, UserPlus, UserX, Lock, Users } from "lucide-react";
+import { toast } from "sonner";
+
+const CATEGORIES = [
+  { key: "cabinet", label: "Cabinet" },
+  { key: "department", label: "Department" },
+  { key: "wh_staff", label: "WH Staff" },
+  { key: "other", label: "Other" },
+];
+
+export const CabinetDialog = ({ campaign, onClose, autoOpenSender }: any) => {
+  const [members, setMembers] = useState<any[]>([]);
+  const [active, setActive] = useState<any | null>(null);
+  const [chatting, setChatting] = useState(false);
+  const [messages, setMessages] = useState<any[]>([]);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [seeding, setSeeding] = useState(false);
+  const [picker, setPicker] = useState<{ role: string; candidates: any[] } | null>(null);
+  const [pickerLoading, setPickerLoading] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const loadMembers = async () => {
+    const { data } = await supabase.from("cabinet_members").select("*").eq("campaign_id", campaign.id).order("role");
+    setMembers(data || []);
+  };
+  useEffect(() => { loadMembers(); }, [campaign.id]);
+  useEffect(() => {
+    // Always run seed_cabinet on mount — idempotent server-side, backfills any
+    // missing roles (e.g. SECCOM/SECEDU for older campaigns).
+    if (seeding) return;
+    setSeeding(true);
+    supabase.functions.invoke("potus-ai", { body: { action: "seed_cabinet", campaign_id: campaign.id } })
+      .then(() => { loadMembers(); setSeeding(false); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [campaign.id]);
+
+
+  // Auto-open the sender's chat when launched from inbox
+  useEffect(() => {
+    if (!autoOpenSender || members.length === 0 || active) return;
+    const m = members.find((x: any) =>
+      x.id === autoOpenSender.sender_id ||
+      x.name === autoOpenSender.sender_name ||
+      x.role === autoOpenSender.sender_role
+    );
+    if (m) {
+      openProfile(m).then(() => setChatting(true));
+    }
+  }, [autoOpenSender, members]);
+
+  const openProfile = async (m: any) => {
+    setActive(m);
+    setChatting(false);
+    const { data } = await supabase.from("chat_messages").select("*")
+      .eq("cabinet_member_id", m.id).order("created_at", { ascending: true });
+    setMessages(data || []);
+  };
+
+  const send = async () => {
+    if (!input.trim() || !active) return;
+    const text = input;
+    setInput("");
+    setBusy(true);
+    setMessages(m => [...m, { role: "user", content: text, id: crypto.randomUUID() }]);
+    try {
+      const { data, error } = await supabase.functions.invoke("potus-ai", {
+        body: { action: "cabinet_chat", campaign_id: campaign.id, member_id: active.id, message: text },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setMessages(m => [...m, { role: "assistant", content: data.reply, id: crypto.randomUUID() }]);
+      setTimeout(() => scrollRef.current?.scrollTo({ top: 99999, behavior: "smooth" }), 50);
+    } catch (e: any) { toast.error(e.message); }
+    finally { setBusy(false); }
+  };
+
+  const openPicker = async (role: string) => {
+    setPickerLoading(true);
+    setPicker({ role, candidates: [] });
+    const { data, error } = await supabase.functions.invoke("potus-ai", {
+      body: { action: "ensure_pool", campaign_id: campaign.id, role },
+    });
+    setPickerLoading(false);
+    if (error) { toast.error(error.message); setPicker(null); return; }
+    setPicker({ role, candidates: data.candidates || [] });
+  };
+
+  const pick = async (candId: string) => {
+    setBusy(true);
+    const { error } = await supabase.functions.invoke("potus-ai", {
+      body: { action: "appoint_from_pool", campaign_id: campaign.id, candidate_id: candId },
+    });
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success("Appointed.");
+    setPicker(null); setActive(null); loadMembers();
+  };
+
+  const sack = async (m: any) => {
+    if (!confirm(`Sack ${m.name} (${m.role})? You'll need to pick a replacement from the candidate pool.`)) return;
+    const { error } = await supabase.functions.invoke("potus-ai", {
+      body: { action: "sack", campaign_id: campaign.id, member_id: m.id },
+    });
+    if (error) return toast.error(error.message);
+    toast.success(`${m.name} sacked.`);
+    setActive(null); loadMembers();
+    openPicker(m.role);
+  };
+
+  const apprColor = (a: number) => a >= 60 ? "bg-success" : a >= 45 ? "bg-accent" : a >= 30 ? "bg-destructive/60" : "bg-destructive";
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-4xl h-[90vh] flex flex-col p-0">
+        <DialogHeader className="p-4 border-b">
+          <DialogTitle className="serif text-2xl flex items-center gap-2">
+            {active && <button onClick={() => { setActive(null); setChatting(false); }}><ArrowLeft className="w-5 h-5" /></button>}
+            {active ? `${active.name} · ${active.role}` : "Cabinet & Staff"}
+          </DialogTitle>
+        </DialogHeader>
+
+        {!active ? (
+          <div className="flex-1 overflow-hidden flex flex-col">
+            {seeding && (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground px-4 pt-3">
+                <Loader2 className="w-4 h-4 animate-spin" /> Assembling your team…
+              </div>
+            )}
+            <Tabs defaultValue="cabinet" className="flex-1 overflow-hidden flex flex-col">
+              <TabsList className="mx-4 mt-3 grid grid-cols-4 w-auto">
+                {CATEGORIES.map(c => <TabsTrigger key={c.key} value={c.key}>{c.label}</TabsTrigger>)}
+              </TabsList>
+              {CATEGORIES.map(cat => (
+                <TabsContent key={cat.key} value={cat.key} className="flex-1 overflow-y-auto p-4">
+                  {cat.key === "cabinet" && false && (
+                    <div className="mb-3 flex justify-end" />
+                  )}
+
+                  <div className="grid sm:grid-cols-2 gap-2">
+                    {members.filter(m => m.category === cat.key).map(m => m.vacant ? (
+                      <Card key={m.id} className="paper p-3 border-dashed border-2 border-muted opacity-80">
+                        <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold truncate">{m.role}</div>
+                        <div className="font-bold serif text-muted-foreground italic">VACANT</div>
+                        <p className="text-xs text-muted-foreground my-1.5">Position vacant — appoint a successor.</p>
+                        <Button size="sm" variant="outline" className="w-full mt-1" onClick={() => openPicker(m.role)}>
+                          <UserPlus className="w-3.5 h-3.5 mr-1.5" /> Appoint
+                        </Button>
+                      </Card>
+                    ) : (
+                      <Card key={m.id} className="paper p-3 cursor-pointer hover:shadow-presidential transition-all" onClick={() => openProfile(m)}>
+                        <div className="text-[10px] uppercase tracking-wider text-accent font-semibold truncate">{m.role}</div>
+                        <div className="font-bold serif">{m.name}</div>
+                        <p className="text-xs text-muted-foreground line-clamp-2 my-1.5">{m.persona}</p>
+                        <div className="flex items-center gap-2 mt-2">
+                          <span className="text-[10px] text-muted-foreground shrink-0">Approval</span>
+                          <div className="h-1.5 bg-muted rounded flex-1 overflow-hidden">
+                            <div className={`h-full ${apprColor(Number(m.approval))}`} style={{ width: `${m.approval}%` }} />
+                          </div>
+                          <span className="text-[10px] font-bold">{Math.round(Number(m.approval))}</span>
+                        </div>
+                      </Card>
+                    ))}
+                    {members.filter(m => m.category === cat.key).length === 0 && !seeding && (
+                      <p className="text-sm text-muted-foreground col-span-full text-center py-6">No one in this category.</p>
+                    )}
+                  </div>
+                </TabsContent>
+              ))}
+            </Tabs>
+          </div>
+        ) : !chatting ? (
+          <div className="flex-1 overflow-y-auto p-5 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="text-[10px] uppercase tracking-wider text-accent font-semibold">{active.role}</div>
+              <div className="flex items-center gap-2 ml-auto">
+                <span className="text-[10px] text-muted-foreground">Approval</span>
+                <div className="h-2 w-24 bg-muted rounded overflow-hidden">
+                  <div className={`h-full ${apprColor(Number(active.approval))}`} style={{ width: `${active.approval}%` }} />
+                </div>
+                <span className="text-xs font-bold">{Math.round(Number(active.approval))}</span>
+              </div>
+            </div>
+
+            <Card className="paper p-4">
+              <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-1">Backstory</div>
+              <p className="text-sm leading-relaxed">{active.backstory || active.persona}</p>
+            </Card>
+
+            <Card className="paper p-4">
+              <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-2">Recent actions</div>
+              {(active.last_actions || []).length === 0
+                ? <p className="text-xs text-muted-foreground italic">No notable actions yet — advance a week to see what they do.</p>
+                : <ul className="space-y-1.5">
+                    {(active.last_actions || []).slice(0, 8).map((a: any, i: number) => (
+                      <li key={i} className="text-xs"><span className="text-accent font-bold mr-2">W{a.week}</span>{a.action}</li>
+                    ))}
+                  </ul>}
+            </Card>
+
+            <Card className="paper p-4">
+              <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-2">Recent tweets</div>
+              {(active.member_tweets || []).length === 0
+                ? <p className="text-xs text-muted-foreground italic">Nothing posted yet.</p>
+                : <div className="space-y-2">
+                    {(active.member_tweets || []).slice(0, 3).map((t: any, i: number) => (
+                      <div key={i} className="text-xs border-l-2 border-accent pl-3">
+                        <div className="text-[10px] text-muted-foreground">Week {t.week}</div>
+                        {t.content}
+                      </div>
+                    ))}
+                  </div>}
+            </Card>
+
+            <div className="flex gap-2 flex-wrap">
+              <Button onClick={() => setChatting(true)} className="flex-1 bg-gradient-gold text-accent-foreground">
+                <Send className="w-4 h-4 mr-2" /> Chat & influence
+              </Button>
+              {active.appointable && active.role !== "Vice President" && (
+                <>
+                  <Button variant="outline" onClick={() => openPicker(active.role)}>
+                    <UserPlus className="w-4 h-4 mr-2" /> Replace
+                  </Button>
+                  <Button variant="destructive" onClick={() => sack(active)}>
+                    <UserX className="w-4 h-4 mr-2" /> Sack
+                  </Button>
+                </>
+              )}
+              {active.role === "Vice President" && (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground italic px-3 py-2 border border-dashed border-border rounded">
+                  <Lock className="w-3.5 h-3.5" />
+                  Elected on the same ticket — only Congress can remove the VP (impeachment).
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="text-xs text-muted-foreground p-3 border-b italic">{active.persona}</div>
+            <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-3">
+              {messages.length === 0 && <p className="text-sm text-muted-foreground text-center">Press them on policy, ask for intel, give orders.</p>}
+              {messages.map(m => (
+                <div key={m.id} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+                  <div className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${m.role === "user" ? "bg-primary text-primary-foreground" : "bg-secondary"}`}>
+                    {m.content}
+                  </div>
+                </div>
+              ))}
+              {busy && <div className="flex justify-start"><div className="bg-secondary rounded-lg px-3 py-2 text-sm"><Loader2 className="w-4 h-4 animate-spin" /></div></div>}
+            </div>
+            <div className="p-3 border-t flex gap-2">
+              <Input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === "Enter" && !e.shiftKey && send()}
+                placeholder="Try to influence their decision…" disabled={busy} />
+              <Button onClick={send} disabled={busy || !input.trim()}><Send className="w-4 h-4" /></Button>
+            </div>
+          </>
+        )}
+
+        {picker && (
+          <Dialog open onOpenChange={() => setPicker(null)}>
+            <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+              <DialogHeader><DialogTitle>Choose a {picker.role}</DialogTitle></DialogHeader>
+              {pickerLoading || picker.candidates.length === 0
+                ? <div className="flex items-center justify-center py-10 text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin mr-2" /> Vetting candidates…</div>
+                : <div className="space-y-2">
+                    {picker.candidates.map((c: any) => (
+                      <Card key={c.id} className="paper p-3">
+                        <div className="flex items-start justify-between gap-2 mb-1">
+                          <div>
+                            <div className="font-bold serif">{c.name}</div>
+                            <div className="text-xs text-accent font-semibold">{c.ideology}</div>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <div className="text-xs text-muted-foreground">Expected approval</div>
+                            <div className="text-lg serif font-bold">{c.expected_approval}</div>
+                          </div>
+                        </div>
+                        <p className="text-xs text-muted-foreground italic mb-2">{c.persona}</p>
+                        <p className="text-xs leading-relaxed mb-2">{c.backstory}</p>
+                        <Button size="sm" onClick={() => pick(c.id)} disabled={busy} className="w-full">Appoint {c.name.split(" ").slice(-1)[0]}</Button>
+                      </Card>
+                    ))}
+                  </div>}
+            </DialogContent>
+          </Dialog>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+};
