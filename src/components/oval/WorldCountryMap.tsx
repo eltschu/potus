@@ -68,7 +68,8 @@ export const WorldCountryMap = ({ actors, conflicts, onSelect }: Props) => {
               const key = country.toLowerCase();
               const actor = actorByCountry[key];
               const inWar = warSet.has(key);
-              const { fill, stroke } = tone(actor, inWar);
+              const isSelf = key === "united states";
+              const { fill, stroke } = tone(actor, inWar, isSelf);
               return (
                 <Geography
                   key={geo.rsmKey}
