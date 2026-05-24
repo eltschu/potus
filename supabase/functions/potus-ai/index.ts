@@ -1068,7 +1068,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
             voter_type: { type: "string" }, sentiment: { type: "string", enum: ["love","approve","mixed","disapprove","outraged"] }, comment: { type: "string" },
           }, required: ["voter_type","sentiment","comment"] } },
 
-          staff_actions: { type: "array", description: "AT LEAST 60% of staff. Each item one action + one tweet. ~30-50% should include stat_impact reflecting an autonomous initiative the secretary executed this week (SecDef shifts military stockpiles/readiness/morale, Treasury moves gdp/inflation/debt/market_index, AG/DHS approval/consumer_confidence, Energy/Commerce gdp_growth/inflation, etc.). A secretary may only touch their own portfolio.", items: { type: "object", properties: {
+          staff_actions: { type: "array", description: "AT LEAST 60% of staff. Each item one action + one tweet. ~30-50% should include stat_impact reflecting an autonomous initiative the secretary executed this week (SecDef shifts military stockpiles/readiness/morale, Treasury moves gdp/inflation/debt/market_index, AG/DHS approval/consumer_confidence, Energy/Commerce gdp_growth/inflation, etc.). A secretary may only touch their own portfolio. STAFF ARE NOT PERFECT — when a staff member's approval is below ~55, or they're inexperienced/amateurish per their persona, they SHOULD occasionally make a mistake this week (set the optional `mistake` object). Higher approval/competence = mostly competent. Aim for 1-3 mistakes per week across all staff, more if many are low-approval.", items: { type: "object", properties: {
             member_id: { type: "string" }, action: { type: "string" },
             approval_delta: { type: "number" }, tweet: { type: "string" },
             stat_impact: { type: "object", description: "Optional. Direct effect on national stats. Keys: approval, gdp_growth, gdp_total_trillion, unemployment, inflation, national_debt_trillion, consumer_confidence, market_index, troops_deployed, tanks, combat_aircraft, warships, submarines, military_satellites, readiness, morale.", properties: {
@@ -1081,6 +1081,17 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
               submarines: { type: "number" }, military_satellites: { type: "number" },
               readiness: { type: "number" }, morale: { type: "number" },
             } },
+            mistake: { type: "object", description: "Optional. Set when this staffer makes a real screw-up this week — a gaffe, leak, insult, overreach, or scandal driven by their inexperience/poor judgement. Be specific and in-character.", properties: {
+              kind: { type: "string", enum: ["gaffe","leak","insult","overreach","scandal","lie"] },
+              severity: { type: "integer", minimum: 1, maximum: 3, description: "1 minor embarrassment, 2 real headache, 3 full-blown crisis" },
+              description: { type: "string", description: "1-2 sentence in-world description of what they did" },
+              target_country: { type: "string", description: "If they angered a foreign leader — exact country name from WORLD ACTORS" },
+              target_member_id: { type: "string", description: "If they undermined/insulted another staff member — that member's id" },
+              voter_bloc: { type: "string", description: "If they alienated a specific voter group (e.g. 'rural voters', 'suburban moms', 'Black voters', 'union workers')" },
+              x_backlash: { type: "boolean", description: "True if it caused a viral negative pile-on on X" },
+              agenda_disruption: { type: "boolean", description: "True if it derails or distracts from the President's weekly agenda" },
+              presidential_approval_hit: { type: "number", description: "Negative number, typically -0.5 to -6 depending on severity" },
+            }, required: ["kind","severity","description"] },
           }, required: ["member_id","action","approval_delta","tweet"] } },
           stat_deltas: { type: "object", properties: {
             approval: { type: "number" }, party_stability: { type: "number" },
