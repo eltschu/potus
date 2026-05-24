@@ -53,6 +53,7 @@ const STAFF_DEFS = [
   { role: "National Security Advisor", category: "wh_staff", appointable: true },
   { role: "Senior Political Advisor", category: "wh_staff", appointable: true },
   { role: "White House Counsel", category: "wh_staff", appointable: true },
+  { role: "UN Ambassador", category: "wh_staff", appointable: true },
   { role: "Speaker of the House", category: "other", appointable: false },
   { role: "Senate Majority Leader", category: "other", appointable: false },
   { role: "Senate Minority Leader", category: "other", appointable: false },
