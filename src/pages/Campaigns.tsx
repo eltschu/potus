@@ -103,6 +103,8 @@ export default function Campaigns() {
         polling: {},
         state_approval: {},
         mode,
+        values_positions: mode === "potus" ? values : {},
+        cabinet_archetype: mode === "potus" ? archetype : "mixed",
       };
       if (mode === "potus") {
         baseInsert.president_name = name;
