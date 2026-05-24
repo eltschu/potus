@@ -117,7 +117,7 @@ export default function Campaigns() {
       const { data, error } = await supabase.from("campaigns").insert(baseInsert).select().single();
       if (error) throw error;
       if (mode === "potus") {
-        supabase.functions.invoke("potus-ai", { body: { action: "seed_cabinet", campaign_id: data.id } });
+        supabase.functions.invoke("potus-ai", { body: { action: "seed_cabinet", campaign_id: data.id, archetype, values_positions: values } });
         toast.success(`${name} sworn in as President`);
       } else {
         // Seed cabinet (incl. president persona generation) + dept staff
