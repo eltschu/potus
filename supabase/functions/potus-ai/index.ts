@@ -839,9 +839,19 @@ ${includePlayer && r.player_vote ? `\nPlayer (United States) voted: ${r.player_v
 
 // ============ ADVANCE WEEK ============
 async function advanceWeek(supabase: any, campaignId: string) {
+  // Quota check (admin bypass handled inside SQL function)
+  const { data: gate, error: gateErr } = await supabase.rpc("try_consume_week_advance", { _campaign_id: campaignId });
+  if (gateErr) throw new Error(gateErr.message);
+  if (!gate?.ok) {
+    const err: any = new Error("Weekly advance limit reached (5 per 24h). Ask an admin for more.");
+    err.status = 429;
+    throw err;
+  }
+
   const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaignId).single();
   if (!c) throw new Error("Campaign not found");
   if (c.game_status !== "active") throw new Error("Game over. Start a new campaign.");
+
 
   const week = c.current_week;
   const termWeek = ((week - 1) % TERM_WEEKS) + 1;
