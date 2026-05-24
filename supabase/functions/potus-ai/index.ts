@@ -477,8 +477,44 @@ async function seedCabinet(supabase: any, campaignId: string) {
       congress_detail: defaultCongress(),
     }).eq("id", campaignId);
   }
+
+  // Keep campaigns.un_ambassador JSON in sync with the cabinet_members row
+  // (legacy callers still read it).
+  await syncUnAmbassadorJson(supabase, campaignId);
+
   return { ok: true, added: rows.length };
 }
+
+// Mirror the UN Ambassador cabinet_members row into the legacy
+// campaigns.un_ambassador JSON snapshot. Safe to call anytime.
+async function syncUnAmbassadorJson(supabase: any, campaignId: string) {
+  const { data: m } = await supabase.from("cabinet_members")
+    .select("name, persona, backstory, vacant, approval")
+    .eq("campaign_id", campaignId).eq("role", "UN Ambassador").maybeSingle();
+  if (!m || m.vacant) return;
+  await supabase.from("campaigns").update({
+    un_ambassador: { name: m.name, persona: m.persona, backstory: m.backstory, approval: m.approval },
+  }).eq("id", campaignId);
+}
+
+// Mirror an inbox_messages row into chat_messages so it appears in the
+// member's private chat feed (and in the cabinet-group feed when relevant).
+// `inboxRow` is the same shape we insert into inbox_messages.
+async function mirrorInboxToChat(supabase: any, inboxRow: any) {
+  if (!inboxRow || inboxRow.sender_kind !== "cabinet" || !inboxRow.sender_id) return;
+  try {
+    await supabase.from("chat_messages").insert({
+      campaign_id: inboxRow.campaign_id,
+      cabinet_member_id: inboxRow.sender_id,
+      role: "assistant",
+      scope: "inbox",
+      sender_name: inboxRow.sender_name,
+      sender_role: inboxRow.sender_role,
+      content: `📬 ${inboxRow.subject}\n\n${inboxRow.body}`,
+    });
+  } catch (e) { console.error("mirrorInboxToChat error:", e); }
+}
+
 
 async function seedWorld(supabase: any, campaignId: string) {
   // IDEMPOTENT: never re-seed if any actors exist for this campaign.
