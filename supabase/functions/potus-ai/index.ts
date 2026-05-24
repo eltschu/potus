@@ -1762,7 +1762,9 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
   // Cap so total unread doesn't exceed 5
   const room = Math.max(0, 10 - unreadCount);
   if (room > 0 && inboxRows.length > 0) {
-    await supabase.from("inbox_messages").insert(inboxRows.slice(0, room));
+    const toInsert = inboxRows.slice(0, room);
+    await supabase.from("inbox_messages").insert(toInsert);
+    for (const row of toInsert) await mirrorInboxToChat(supabase, row);
   }
 
   // Apply deltas
