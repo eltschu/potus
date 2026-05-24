@@ -404,6 +404,26 @@ function defaultCongress() {
   return { house_dem: 213, house_rep: 222, senate_dem: 47, senate_rep: 53, congress_approval: 22, potus_congress_approval: 30 };
 }
 
+// Region/non-country labels that must NEVER be used as a war enemy.
+// Wars are always stated against a specific country.
+const NON_COUNTRY_LABELS = new Set([
+  "europe","middle east","asia","africa","south america","north america","central america",
+  "latin america","oceania","balkans","scandinavia","caucasus","central asia","southeast asia",
+  "east asia","west africa","north africa","east africa","horn of africa","sahel","gulf","persian gulf",
+  "south china sea","mediterranean","caribbean","arctic","levant","maghreb","eu","nato","arab world",
+  "western europe","eastern europe","sub-saharan africa","global south","global north",
+]);
+function isValidWarCountry(name: string | null | undefined): boolean {
+  if (!name) return false;
+  const n = String(name).trim().toLowerCase();
+  if (n.length < 2) return false;
+  if (NON_COUNTRY_LABELS.has(n)) return false;
+  // Reject anything that's obviously a region phrase
+  if (/\b(region|theater|theatre|peninsula|continent|bloc|alliance|coast|sea|ocean)\b/.test(n)) return false;
+  return true;
+}
+
+
 // ============ SEEDING ============
 const ARCHETYPE_GUIDE: Record<string, { hint: string; approvalRange: [number, number] }> = {
   experienced: { hint: "Pick seasoned veterans: former senators, governors, generals, agency heads with 20+ year careers. Backstories emphasize competence, institutional knowledge, low-drama professionalism.", approvalRange: [55, 70] },
