@@ -1908,13 +1908,14 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
   const inboxRows = (result.inbox_messages || []).slice(0, 5).map((im: any) => {
     const ok = im.sender_kind === "cabinet" ? validStaffIds.has(im.sender_id) : validActorIds.has(im.sender_id);
     if (!ok) return null;
-    let senderName = "", senderRole = "";
+    let senderName = "", senderRole = "", senderCountry = "";
     if (im.sender_kind === "cabinet") {
       const m = (members || []).find((x: any) => x.id === im.sender_id);
       senderName = m?.name || ""; senderRole = m?.role || "";
     } else {
       const w = (world || []).find((x: any) => x.id === im.sender_id);
       senderName = w?.name || ""; senderRole = w?.title || (w?.country ?? "");
+      senderCountry = (w?.country || "").toLowerCase();
     }
     if (!senderName) return null;
     return {
@@ -1924,13 +1925,28 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       subject: im.subject, body: im.body,
       urgency: im.urgency || "normal",
       related_event_title: im.related_event_title || null,
+      _country: senderCountry, _sender_id: im.sender_id,
     };
   }).filter(Boolean);
 
+  // De-spam: at most ONE inbox message per foreign country and per sender per week.
+  // Fixes the "Head of State of Russia + Putin personally" double-message bug.
+  const seenCountry = new Set<string>();
+  const seenSender = new Set<string>();
+  const dedup: any[] = [];
+  for (const row of inboxRows) {
+    if (row._sender_id && seenSender.has(row._sender_id)) continue;
+    if (row._country && seenCountry.has(row._country)) continue;
+    if (row._sender_id) seenSender.add(row._sender_id);
+    if (row._country) seenCountry.add(row._country);
+    const { _country, _sender_id, ...clean } = row;
+    dedup.push(clean);
+  }
+
   // Cap so total unread doesn't exceed 5
   const room = Math.max(0, 10 - unreadCount);
-  if (room > 0 && inboxRows.length > 0) {
-    const toInsert = inboxRows.slice(0, room);
+  if (room > 0 && dedup.length > 0) {
+    const toInsert = dedup.slice(0, room);
     await supabase.from("inbox_messages").insert(toInsert);
     for (const row of toInsert) await mirrorInboxToChat(supabase, row);
   }
