@@ -5,7 +5,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Shield, Ban, CheckCircle2, Trash2, Eye, ChevronDown, ChevronRight, Loader2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Shield, Ban, CheckCircle2, Trash2, Eye, ChevronDown, ChevronRight, Loader2, KeyRound, Plus, Copy, Clock } from "lucide-react";
 import { toast } from "sonner";
 
 type AdminUser = {
@@ -18,18 +20,31 @@ type AdminUser = {
   campaign_count: number;
 };
 
+type AccessCode = {
+  code: string;
+  created_at: string;
+  used_at: string | null;
+  used_by_email: string | null;
+};
+
 export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
   const navigate = useNavigate();
   const [users, setUsers] = useState<AdminUser[]>([]);
+  const [codes, setCodes] = useState<AccessCode[]>([]);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [campaigns, setCampaigns] = useState<Record<string, any[]>>({});
+  const [grantInput, setGrantInput] = useState<Record<string, string>>({});
 
   const load = async () => {
     setLoading(true);
-    const { data, error } = await supabase.rpc("admin_list_users");
-    if (error) toast.error(error.message);
-    setUsers((data as AdminUser[]) || []);
+    const [{ data: u, error: uErr }, { data: cd }] = await Promise.all([
+      supabase.rpc("admin_list_users"),
+      supabase.rpc("admin_list_access_codes"),
+    ]);
+    if (uErr) toast.error(uErr.message);
+    setUsers((u as AdminUser[]) || []);
+    setCodes((cd as AccessCode[]) || []);
     setLoading(false);
   };
   useEffect(() => { load(); }, []);
@@ -60,6 +75,29 @@ export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
 
   const inspect = (cid: string) => navigate(`/oval/${cid}?admin=1`);
 
+  const grantWeeks = async (uid: string) => {
+    const raw = grantInput[uid] ?? "5";
+    const amt = parseInt(raw, 10);
+    if (!amt || isNaN(amt)) return toast.error("Enter a number");
+    const { error } = await supabase.rpc("admin_grant_weeks", { _user_id: uid, _amount: amt });
+    if (error) return toast.error(error.message);
+    toast.success(`Granted ${amt} bonus weeks.`);
+    setGrantInput(g => ({ ...g, [uid]: "" }));
+  };
+
+  const generateCode = async () => {
+    const { data, error } = await supabase.rpc("admin_create_access_code");
+    if (error) return toast.error(error.message);
+    toast.success(`Code created: ${data}`);
+    navigator.clipboard?.writeText(String(data)).catch(() => {});
+    load();
+  };
+
+  const copyCode = (c: string) => {
+    navigator.clipboard?.writeText(c);
+    toast.success("Copied");
+  };
+
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
@@ -69,60 +107,121 @@ export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
           </DialogTitle>
         </DialogHeader>
 
-        <p className="text-xs text-muted-foreground mb-3">
-          Silent moderation — banned users and deleted games receive no notification.
-        </p>
+        <Tabs defaultValue="users">
+          <TabsList className="grid grid-cols-2 w-full">
+            <TabsTrigger value="users">Accounts</TabsTrigger>
+            <TabsTrigger value="codes"><KeyRound className="w-3.5 h-3.5 mr-1" />Access Codes</TabsTrigger>
+          </TabsList>
 
-        {loading ? <div className="py-12 text-center text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin inline mr-2" />Loading accounts…</div> : (
-          <div className="space-y-2">
-            {users.map(u => (
-              <Card key={u.user_id} className="paper p-3">
-                <div className="flex items-center justify-between gap-3 flex-wrap">
-                  <button onClick={() => expand(u.user_id)} className="flex items-center gap-2 text-left flex-1 min-w-0">
-                    {expanded === u.user_id ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />}
-                    <div className="min-w-0">
-                      <div className="font-semibold text-sm truncate">{u.email}</div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {u.campaign_count} game{u.campaign_count === 1 ? "" : "s"} · joined {new Date(u.created_at).toLocaleDateString()}
-                        {u.last_sign_in_at && ` · last seen ${new Date(u.last_sign_in_at).toLocaleDateString()}`}
-                      </div>
-                    </div>
-                  </button>
-                  <div className="flex items-center gap-2">
-                    {u.is_admin && <Badge className="bg-accent text-accent-foreground text-[10px]"><Shield className="w-3 h-3 mr-1" />Admin</Badge>}
-                    {u.is_banned && <Badge className="bg-destructive text-destructive-foreground text-[10px]">Banned</Badge>}
-                    {!u.is_admin && (
-                      <Button size="sm" variant={u.is_banned ? "outline" : "destructive"} onClick={() => toggleBan(u)}>
-                        {u.is_banned ? <><CheckCircle2 className="w-3 h-3 mr-1" />Unban</> : <><Ban className="w-3 h-3 mr-1" />Ban</>}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-
-                {expanded === u.user_id && (
-                  <div className="mt-3 pl-6 border-l-2 border-border space-y-1.5">
-                    {(campaigns[u.user_id] || []).length === 0 && <p className="text-xs text-muted-foreground italic">No games.</p>}
-                    {(campaigns[u.user_id] || []).map(c => (
-                      <div key={c.id} className="flex items-center justify-between gap-2 text-sm py-1">
+          <TabsContent value="users" className="mt-3">
+            <p className="text-xs text-muted-foreground mb-3">
+              Silent moderation — banned users and deleted games receive no notification.
+            </p>
+            {loading ? <div className="py-12 text-center text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin inline mr-2" />Loading…</div> : (
+              <div className="space-y-2">
+                {users.map(u => (
+                  <Card key={u.user_id} className="paper p-3">
+                    <div className="flex items-center justify-between gap-3 flex-wrap">
+                      <button onClick={() => expand(u.user_id)} className="flex items-center gap-2 text-left flex-1 min-w-0">
+                        {expanded === u.user_id ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />}
                         <div className="min-w-0">
-                          <div className="font-semibold truncate">{c.president_name}</div>
+                          <div className="font-semibold text-sm truncate">{u.email}</div>
                           <div className="text-[11px] text-muted-foreground">
-                            {c.party} · {c.home_state} · W{c.current_week} · {Math.round(c.approval)}% · {c.game_status}
+                            {u.campaign_count} game{u.campaign_count === 1 ? "" : "s"} · joined {new Date(u.created_at).toLocaleDateString()}
+                            {u.last_sign_in_at && ` · last seen ${new Date(u.last_sign_in_at).toLocaleDateString()}`}
                           </div>
                         </div>
-                        <div className="flex gap-1 shrink-0">
-                          <Button size="sm" variant="outline" onClick={() => inspect(c.id)}><Eye className="w-3 h-3 mr-1" />Inspect</Button>
-                          <Button size="sm" variant="destructive" onClick={() => deleteCampaign(c.id, u.user_id)}><Trash2 className="w-3 h-3" /></Button>
+                      </button>
+                      <div className="flex items-center gap-2">
+                        {u.is_admin && <Badge className="bg-accent text-accent-foreground text-[10px]"><Shield className="w-3 h-3 mr-1" />Admin</Badge>}
+                        {u.is_banned && <Badge className="bg-destructive text-destructive-foreground text-[10px]">Banned</Badge>}
+                        {!u.is_admin && (
+                          <Button size="sm" variant={u.is_banned ? "outline" : "destructive"} onClick={() => toggleBan(u)}>
+                            {u.is_banned ? <><CheckCircle2 className="w-3 h-3 mr-1" />Unban</> : <><Ban className="w-3 h-3 mr-1" />Revoke</>}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+
+                    {expanded === u.user_id && (
+                      <div className="mt-3 pl-6 border-l-2 border-border space-y-3">
+                        {!u.is_admin && (
+                          <div className="flex items-center gap-2 text-xs">
+                            <Clock className="w-3.5 h-3.5 text-accent" />
+                            <span className="text-muted-foreground">Grant bonus week advances:</span>
+                            <Input
+                              type="number"
+                              className="h-7 w-20 text-xs"
+                              placeholder="5"
+                              value={grantInput[u.user_id] ?? ""}
+                              onChange={e => setGrantInput(g => ({ ...g, [u.user_id]: e.target.value }))}
+                            />
+                            <Button size="sm" variant="outline" onClick={() => grantWeeks(u.user_id)}>
+                              <Plus className="w-3 h-3 mr-1" />Grant
+                            </Button>
+                          </div>
+                        )}
+                        <div className="space-y-1.5">
+                          {(campaigns[u.user_id] || []).length === 0 && <p className="text-xs text-muted-foreground italic">No games.</p>}
+                          {(campaigns[u.user_id] || []).map(c => (
+                            <div key={c.id} className="flex items-center justify-between gap-2 text-sm py-1">
+                              <div className="min-w-0">
+                                <div className="font-semibold truncate">{c.president_name}</div>
+                                <div className="text-[11px] text-muted-foreground">
+                                  {c.party} · {c.home_state} · W{c.current_week} · {Math.round(c.approval)}% · {c.game_status}
+                                </div>
+                              </div>
+                              <div className="flex gap-1 shrink-0">
+                                <Button size="sm" variant="outline" onClick={() => inspect(c.id)}><Eye className="w-3 h-3 mr-1" />Inspect</Button>
+                                <Button size="sm" variant="destructive" onClick={() => deleteCampaign(c.id, u.user_id)}><Trash2 className="w-3 h-3" /></Button>
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       </div>
-                    ))}
+                    )}
+                  </Card>
+                ))}
+                {users.length === 0 && <p className="text-sm text-muted-foreground text-center py-8">No accounts found.</p>}
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="codes" className="mt-3 space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-muted-foreground">One-time signup codes. Copy and share manually.</p>
+              <Button size="sm" onClick={generateCode} className="bg-gradient-presidential text-primary-foreground">
+                <Plus className="w-3.5 h-3.5 mr-1" />Generate code
+              </Button>
+            </div>
+            <div className="space-y-1.5">
+              {codes.length === 0 && <p className="text-sm text-muted-foreground italic text-center py-6">No codes yet.</p>}
+              {codes.map(c => (
+                <Card key={c.code} className="paper p-2.5 flex items-center justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <code className="font-mono font-bold tracking-widest text-sm">{c.code}</code>
+                      {c.used_at ? (
+                        <Badge variant="outline" className="text-[10px]">Used</Badge>
+                      ) : (
+                        <Badge className="bg-success text-success-foreground text-[10px]">Unused</Badge>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      created {new Date(c.created_at).toLocaleString()}
+                      {c.used_at && ` · used by ${c.used_by_email} on ${new Date(c.used_at).toLocaleDateString()}`}
+                    </div>
                   </div>
-                )}
-              </Card>
-            ))}
-            {users.length === 0 && <p className="text-sm text-muted-foreground text-center py-8">No accounts found.</p>}
-          </div>
-        )}
+                  {!c.used_at && (
+                    <Button size="sm" variant="outline" onClick={() => copyCode(c.code)}>
+                      <Copy className="w-3 h-3" />
+                    </Button>
+                  )}
+                </Card>
+              ))}
+            </div>
+          </TabsContent>
+        </Tabs>
       </DialogContent>
     </Dialog>
   );

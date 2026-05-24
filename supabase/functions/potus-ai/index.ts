@@ -357,10 +357,11 @@ Deno.serve(async (req) => {
     if (action === "election_minigame_execute") return json(await electionMinigameExecute(supabase, payload));
 
     return json({ error: "Unknown action" }, 400);
-  } catch (e) {
+  } catch (e: any) {
     console.error("potus-ai error:", e);
-    return json({ error: e instanceof Error ? e.message : "Unknown error" }, 500);
+    return json({ error: e instanceof Error ? e.message : "Unknown error" }, e?.status || 500);
   }
+
 });
 
 function json(data: any, status = 200) {
@@ -839,9 +840,18 @@ ${includePlayer && r.player_vote ? `\nPlayer (United States) voted: ${r.player_v
 
 // ============ ADVANCE WEEK ============
 async function advanceWeek(supabase: any, campaignId: string) {
+  // Quota check (admin bypass handled inside SQL function)
+  const { data: gate, error: gateErr } = await supabase.rpc("try_consume_week_advance", { _campaign_id: campaignId });
+  if (gateErr) throw new Error(gateErr.message);
+  if (!gate?.ok) {
+    throw new Error("Weekly advance limit reached (5 per 24h). Ask an admin for bonus weeks.");
+  }
+
+
   const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaignId).single();
   if (!c) throw new Error("Campaign not found");
   if (c.game_status !== "active") throw new Error("Game over. Start a new campaign.");
+
 
   const week = c.current_week;
   const termWeek = ((week - 1) % TERM_WEEKS) + 1;
