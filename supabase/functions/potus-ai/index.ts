@@ -357,10 +357,11 @@ Deno.serve(async (req) => {
     if (action === "election_minigame_execute") return json(await electionMinigameExecute(supabase, payload));
 
     return json({ error: "Unknown action" }, 400);
-  } catch (e) {
+  } catch (e: any) {
     console.error("potus-ai error:", e);
-    return json({ error: e instanceof Error ? e.message : "Unknown error" }, 500);
+    return json({ error: e instanceof Error ? e.message : "Unknown error" }, e?.status || 500);
   }
+
 });
 
 function json(data: any, status = 200) {
