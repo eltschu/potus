@@ -2545,7 +2545,21 @@ WAR IS THE ABSOLUTE LAST RESORT. Real heads of state do NOT declare war over har
 
   const reply = typeof result === "string" ? result : (result.reply || "");
   const relDelta = clamp(Number(result.relation_delta ?? 0), -40, 25);
-  const actionKind = result.action_kind || "none";
+  let actionKind = result.action_kind || "none";
+
+  // SERVER GATE: making it genuinely hard to provoke a war through chat.
+  // Require an extremely hostile pre-existing relation AND explicit war-trigger language
+  // in this exact user message. Otherwise downgrade the action to a non-war response.
+  if (actionKind === "declare_war_on_us" || actionKind === "join_war_against_us") {
+    const msgL = String(message || "").toLowerCase();
+    const hasWarTrigger =
+      /\b(invade|invasion|airstrike|air strike|nuke|nuclear strike|bomb you|bombing|first strike|assassinat|kill you|wipe (you|your country) (off|out)|regime change|24 hours|ultimatum|declare war|attack you|march on)\b/.test(msgL);
+    const relOk = (actor.relation || 50) <= 20;
+    if (!(hasWarTrigger && relOk)) {
+      actionKind = (actor.relation || 50) <= 35 ? "downgrade_to_hostile" : "none";
+    }
+  }
+
   const sideEffects: any = { action_kind: actionKind };
 
   await supabase.from("chat_messages").insert({
