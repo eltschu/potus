@@ -15,6 +15,7 @@ export default function Auth() {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [accessCode, setAccessCode] = useState("");
   const [busy, setBusy] = useState(false);
 
   if (loading) return null;
@@ -25,11 +26,26 @@ export default function Auth() {
     setBusy(true);
     try {
       if (mode === "signup") {
+        const code = accessCode.trim().toUpperCase();
+        if (!code) throw new Error("Access code required.");
+        // Pre-validate
+        const { data: valid, error: vErr } = await supabase.rpc("validate_access_code", { _code: code });
+        if (vErr) throw vErr;
+        if (!valid) throw new Error("Invalid or already-used access code.");
+
         const { error } = await supabase.auth.signUp({
           email, password,
           options: { emailRedirectTo: `${window.location.origin}/` },
         });
         if (error) throw error;
+
+        // Redeem (requires session; works if email confirmation disabled)
+        const { data: redeemed, error: rErr } = await supabase.rpc("redeem_access_code", { _code: code });
+        if (rErr || !redeemed) {
+          // Sign out and warn — code couldn't be tied to this account (likely email confirmation pending)
+          await supabase.auth.signOut();
+          throw new Error("Account created but code could not be redeemed. Confirm your email then sign in, or ask the admin for a new code.");
+        }
         toast.success("Account created. You're in.");
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -85,6 +101,20 @@ export default function Auth() {
               <Label htmlFor="password">Password</Label>
               <Input id="password" type="password" required minLength={6} value={password} onChange={e => setPassword(e.target.value)} />
             </div>
+            {mode === "signup" && (
+              <div>
+                <Label htmlFor="accessCode">Access Code</Label>
+                <Input
+                  id="accessCode"
+                  required
+                  value={accessCode}
+                  onChange={e => setAccessCode(e.target.value.toUpperCase())}
+                  placeholder="One-time code from admin"
+                  className="font-mono tracking-widest"
+                />
+                <p className="text-[11px] text-muted-foreground mt-1">Required. Issued by an administrator.</p>
+              </div>
+            )}
             <Button type="submit" disabled={busy} className="w-full bg-gradient-presidential text-primary-foreground shadow-presidential">
               {busy ? "Working..." : mode === "signup" ? "Create account" : "Sign in"}
             </Button>
