@@ -3321,7 +3321,7 @@ async function seedSecretaryMode(supabase: any, payload: any) {
         category: meta?.category ?? "other", appointable: meta?.appointable ?? true, appointed: true, approval: 50,
       };
     });
-    if (rows.length > 0) await supabase.from("cabinet_members").insert(rows);
+    if (rows.length > 0) await supabase.from("cabinet_members").upsert(rows, { onConflict: "campaign_id,role", ignoreDuplicates: true });
   }
 
   // 3) Generate department staff under the player
