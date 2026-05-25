@@ -219,6 +219,9 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
   let lastStatus = 0;
 
   // Try each key. On 429/quota/auth → rotate. On 5xx → small backoff + retry SAME key once.
+  let rateLikeFailures = 0;
+  // Try each key. On 429/quota/auth → rotate. On 5xx → small backoff + retry SAME key once.
+  // Bail to Lovable fallback after 2 rate-like failures so we don't burn 10s+ rotating through dead keys.
   outer: for (let k = 0; k < keys.length; k++) {
     const apiKey = keys[k];
     for (let attempt = 0; attempt < 2; attempt++) {
