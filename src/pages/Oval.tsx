@@ -62,6 +62,7 @@ export default function Oval() {
         body: { action: "advance_week", campaign_id: id },
       });
       if (error) throw error;
+      if (data?.rate_limited) { setRateLimited(true); return; }
       if (data?.error) throw new Error(data.error);
       setLatestResult(data.result);
       setLatestElection(data.election || null);
