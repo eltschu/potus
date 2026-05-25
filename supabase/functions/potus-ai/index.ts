@@ -1228,15 +1228,12 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
           summary: { type: "string" },
           narrative_recap: { type: "string" },
           headlines: { type: "array", items: { type: "string" } },
-          state_approval: { type: "object", description: "Approval 0-100 for each of: " + STATES.join(","), additionalProperties: { type: "integer" } },
-          key_leader_reactions: { type: "array", description: "AT LEAST 12 reactions; always include P5 and any country named in events or decisions. Use bigger relation_delta swings (-15 to +15).", items: { type: "object", properties: {
+          state_approval: { type: "object", description: "Only states whose approval changed >=3pts this week. Omit unchanged states.", additionalProperties: { type: "integer" } },
+          key_leader_reactions: { type: "array", description: "4-6 reactions. Always include any country named in events or active conflicts. Use relation_delta -15..+15.", items: { type: "object", properties: {
             actor: { type: "string" }, country_or_org: { type: "string" },
             stance: { type: "string", enum: ["supportive","critical","neutral","alarmed","hostile"] },
             quote: { type: "string" }, relation_delta: { type: "integer" },
           }, required: ["actor","country_or_org","stance","quote","relation_delta"] } },
-          voter_comments: { type: "array", description: "8 short voter comments (one per voter type provided).", items: { type: "object", properties: {
-            voter_type: { type: "string" }, sentiment: { type: "string", enum: ["love","approve","mixed","disapprove","outraged"] }, comment: { type: "string" },
-          }, required: ["voter_type","sentiment","comment"] } },
 
           staff_actions: { type: "array", description: "AT LEAST 60% of staff. Each item one action + one tweet. ~30-50% should include stat_impact reflecting an autonomous initiative the secretary executed this week (SecDef shifts military stockpiles/readiness/morale, Treasury moves gdp/inflation/debt/market_index, AG/DHS approval/consumer_confidence, Energy/Commerce gdp_growth/inflation, etc.). A secretary may only touch their own portfolio. STAFF ARE NOT PERFECT — when a staff member's approval is below ~55, or they're inexperienced/amateurish per their persona, they SHOULD occasionally make a mistake this week (set the optional `mistake` object). Higher approval/competence = mostly competent. Aim for 1-3 mistakes per week across all staff, more if many are low-approval.", items: { type: "object", properties: {
             member_id: { type: "string" }, action: { type: "string" },
