@@ -3055,11 +3055,11 @@ async function militaryAction(supabase: any, payload: any) {
     return { ok: true, war_started: false, note: "Target could not be resolved to a country; action logged but no war started." };
   }
 
-  // Existing active conflict against this country?
-  const { data: existingConf } = await supabase.from("conflicts")
-    .select("id, escalation, public_support, summary")
-    .eq("campaign_id", campaign_id).eq("enemy", actor.country)
-    .in("status", ["active", "escalated"]).maybeSingle();
+  // Existing active conflict against this country (fuzzy match across all open wars)?
+  const { data: openWars } = await supabase.from("conflicts")
+    .select("id, enemy, theater, escalation, public_support, summary, status")
+    .eq("campaign_id", campaign_id).in("status", ["active", "escalated"]);
+  const existingConf = findExistingWar(openWars || [], actor.country, target);
 
   if (existingConf) {
     // Just escalate the existing war + log a strike event (one-war-per-country cap)
