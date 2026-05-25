@@ -155,7 +155,7 @@ export default function Campaigns() {
     load();
   };
 
-  const reset = () => { setStep("list"); setMode("potus"); setDeptKey(null); setName(""); setArchetype("mixed"); setValues(Object.fromEntries(ISSUES.map(i => [i.key, "neutral" as Stance]))); };
+  const reset = () => { setStep("list"); setMode("potus"); setDeptKey(null); setName(""); setArchetype("mixed"); setScenarioKey("peacetime"); setValues(Object.fromEntries(ISSUES.map(i => [i.key, "neutral" as Stance]))); };
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
