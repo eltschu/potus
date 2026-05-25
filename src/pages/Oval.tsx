@@ -23,6 +23,7 @@ import { GameOverDialog } from "@/components/oval/GameOverDialog";
 import { UNDialog } from "@/components/oval/UNDialog";
 import { InboxDialog } from "@/components/oval/InboxDialog";
 import { EventResponseDialog } from "@/components/oval/EventResponseDialog";
+import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 export default function Oval() {
   const { id } = useParams<{ id: string }>();
@@ -40,6 +41,7 @@ export default function Oval() {
   const [autoOpenSender, setAutoOpenSender] = useState<any | null>(null);
   const [respondEvent, setRespondEvent] = useState<any | null>(null);
   const [unreadInbox, setUnreadInbox] = useState(0);
+  const [rateLimited, setRateLimited] = useState(false);
 
   const load = async () => {
     if (!id) return;
@@ -61,6 +63,7 @@ export default function Oval() {
         body: { action: "advance_week", campaign_id: id },
       });
       if (error) throw error;
+      if (data?.rate_limited) { setRateLimited(true); return; }
       if (data?.error) throw new Error(data.error);
       setLatestResult(data.result);
       setLatestElection(data.election || null);
@@ -197,6 +200,20 @@ export default function Oval() {
       {respondEvent && <EventResponseDialog campaign={campaign} event={respondEvent} onClose={() => { setRespondEvent(null); load(); }} />}
 
       {gameOver && !showResult && <GameOverDialog status={campaign.game_status} election={latestElection} />}
+
+      <AlertDialog open={rateLimited} onOpenChange={setRateLimited}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Weekly limit reached</AlertDialogTitle>
+            <AlertDialogDescription>
+              You've used all 5 week advances in the last 24 hours. The limit resets on a rolling 24-hour window, or an admin can grant you bonus weeks.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => setRateLimited(false)}>Got it</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </main>
   );
 }
