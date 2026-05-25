@@ -305,9 +305,9 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
 
     if (!res || !res.ok) {
       if (isRateLike) {
-        const backoffRounds = [4000, 9000, 18000];
+        const backoffRounds = [1500, 3500, 7000];
         for (let round = 0; round < backoffRounds.length; round++) {
-          const jitter = Math.floor(Math.random() * 1500);
+          const jitter = Math.floor(Math.random() * 600);
           const wait = backoffRounds[round] + jitter;
           console.log(`All ${keys.length} Groq keys rate-limited; backoff round ${round + 1}/${backoffRounds.length} waiting ${wait}ms`);
           await new Promise(r => setTimeout(r, wait));
