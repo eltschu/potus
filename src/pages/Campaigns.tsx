@@ -18,7 +18,7 @@ const CAMPAIGN_CAP = 3;
 const PARTIES = ["Democratic", "Republican", "Independent"];
 const STATES = ["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","Florida","Georgia","Hawaii","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada","New Hampshire","New Jersey","New Mexico","New York","North Carolina","North Dakota","Ohio","Oklahoma","Oregon","Pennsylvania","Rhode Island","South Carolina","South Dakota","Tennessee","Texas","Utah","Vermont","Virginia","Washington","West Virginia","Wisconsin","Wyoming"];
 
-type Step = "list" | "mode" | "dept" | "form" | "values" | "cabinet";
+type Step = "list" | "mode" | "dept" | "form" | "values" | "cabinet" | "scenario";
 type Mode = "potus" | "secretary";
 type Stance = "agree" | "neutral" | "disagree";
 
@@ -43,6 +43,80 @@ const CABINET_ARCHETYPES: { key: string; label: string; desc: string; emoji: str
   { key: "loyalists", label: "Loyalists First", desc: "Devoted to you. Some skilled, many not — blinded by loyalty.", emoji: "🤝" },
 ];
 
+type Scenario = {
+  key: string; label: string; emoji: string; desc: string;
+  statOverrides?: Record<string, number>;
+  relationOverrides?: Record<string, number>;
+  approval?: number;
+  events: { title: string; description: string; severity: string }[];
+};
+
+const SCENARIOS: Scenario[] = [
+  {
+    key: "peacetime", label: "Peace & Prosperity", emoji: "🌅",
+    desc: "Stable economy, friendly allies, no crises. A clean slate to build your legacy.",
+    events: [],
+  },
+  {
+    key: "recession", label: "Economic Downfall", emoji: "📉",
+    desc: "Markets crashed weeks before inauguration. Unemployment surging, debt out of control.",
+    statOverrides: { gdp_growth: -2.4, unemployment: 8.7, inflation: 6.5, consumer_confidence: 32, market_index: -18, national_debt_trillion: 38.2 },
+    approval: 44,
+    events: [
+      { title: "Banking Sector in Freefall", description: "Three regional banks collapsed last week. Treasury demands an emergency response.", severity: "critical" },
+      { title: "Mass Layoffs Sweep the Rust Belt", description: "Major auto and steel employers announce 80,000+ job cuts.", severity: "high" },
+    ],
+  },
+  {
+    key: "epidemic", label: "Global Pandemic", emoji: "🦠",
+    desc: "A novel pathogen is spreading fast. Hospitals overwhelmed, schools shuttered, public terrified.",
+    statOverrides: { gdp_growth: -1.2, unemployment: 6.5, consumer_confidence: 38 },
+    relationOverrides: { China: 25 },
+    approval: 48,
+    events: [
+      { title: "Outbreak Declared National Emergency", description: "CDC reports exponential case growth in 14 states. ICU capacity at 90%.", severity: "critical" },
+      { title: "Vaccine Race Underway", description: "Pharma giants compete for federal contracts. Public demands answers.", severity: "high" },
+      { title: "Border Closure Pressure", description: "Governors demand travel restrictions. Allies furious.", severity: "moderate" },
+    ],
+  },
+  {
+    key: "worldwar", label: "Brink of World War", emoji: "⚔️",
+    desc: "Great powers mobilizing. Treaty obligations dragging the US toward open conflict.",
+    statOverrides: { market_index: -8, consumer_confidence: 42 },
+    relationOverrides: { Russia: 12, China: 22, "United Kingdom": 88, France: 84, Germany: 80, Japan: 86 },
+    approval: 55,
+    events: [
+      { title: "Russian Forces Cross NATO Border", description: "Article 5 invoked. Allies demand US troop commitments within 72 hours.", severity: "critical" },
+      { title: "Chinese Naval Buildup in Taiwan Strait", description: "Pacific Command requests rules of engagement.", severity: "critical" },
+      { title: "Draft Reinstatement Bill Filed", description: "Hawkish senators push for mandatory service. Streets erupt.", severity: "high" },
+    ],
+  },
+  {
+    key: "terror", label: "Terror Wave", emoji: "💣",
+    desc: "Coordinated attacks on US soil. Intelligence agencies scrambling, civil liberties on the line.",
+    statOverrides: { consumer_confidence: 40, market_index: -6 },
+    relationOverrides: { "Saudi Arabia": 45, Israel: 78 },
+    approval: 58,
+    events: [
+      { title: "Coordinated Attacks Hit Three Cities", description: "Death toll rising. FBI requests sweeping surveillance powers.", severity: "critical" },
+      { title: "Sleeper Cells Identified in Suburbs", description: "DHS demands warrantless detention authority.", severity: "high" },
+      { title: "Public Demands Retaliation", description: "Polls show 71% support military strikes — target unclear.", severity: "high" },
+    ],
+  },
+  {
+    key: "civil_unrest", label: "Civil Unrest", emoji: "🔥",
+    desc: "Cities on fire. Polarization at historic highs. Half the country thinks you stole the election.",
+    statOverrides: { consumer_confidence: 35 },
+    approval: 41,
+    events: [
+      { title: "National Guard Deployed in 6 States", description: "Governors split on federal intervention. Protests turning violent.", severity: "critical" },
+      { title: "Domestic Extremism Surges", description: "FBI warns of armed militias organizing openly.", severity: "high" },
+      { title: "Supreme Court Legitimacy Crisis", description: "Both parties refuse to accept upcoming rulings.", severity: "moderate" },
+    ],
+  },
+];
+
+
 export default function Campaigns() {
   const { signOut, user } = useAuth();
   const navigate = useNavigate();
@@ -60,6 +134,7 @@ export default function Campaigns() {
   const [confirmDelete, setConfirmDelete] = useState<any>(null);
   const [values, setValues] = useState<Record<string, Stance>>(() => Object.fromEntries(ISSUES.map(i => [i.key, "neutral" as Stance])));
   const [archetype, setArchetype] = useState<string>("mixed");
+  const [scenarioKey, setScenarioKey] = useState<string>("peacetime");
 
   const atCap = !isAdmin && campaigns.length >= CAMPAIGN_CAP;
 
@@ -80,7 +155,7 @@ export default function Campaigns() {
     load();
   };
 
-  const reset = () => { setStep("list"); setMode("potus"); setDeptKey(null); setName(""); setArchetype("mixed"); setValues(Object.fromEntries(ISSUES.map(i => [i.key, "neutral" as Stance]))); };
+  const reset = () => { setStep("list"); setMode("potus"); setDeptKey(null); setName(""); setArchetype("mixed"); setScenarioKey("peacetime"); setValues(Object.fromEntries(ISSUES.map(i => [i.key, "neutral" as Stance]))); };
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -88,20 +163,24 @@ export default function Campaigns() {
     if (mode === "secretary" && !deptKey) { toast.error("Pick a department first."); return; }
     setBusy(true);
     try {
+      const scenario = SCENARIOS.find(s => s.key === scenarioKey) || SCENARIOS[0];
+      const baseStats = {
+        gdp_growth: 2.1, unemployment: 4.0, inflation: 3.0,
+        national_debt_trillion: 34.5, consumer_confidence: 65,
+        market_index: 0, house_support: 215, senate_support: 50,
+      };
+      const baseRelations = { China: 45, Russia: 30, "United Kingdom": 80, France: 75, Germany: 78, Japan: 82, Israel: 70, "Saudi Arabia": 60, Mexico: 65, Canada: 88 };
       const baseInsert: any = {
         user_id: user!.id,
         party,
         home_state: state,
-        approval: 52,
-        stats: {
-          gdp_growth: 2.1, unemployment: 4.0, inflation: 3.0,
-          national_debt_trillion: 34.5, consumer_confidence: 65,
-          market_index: 0, house_support: 215, senate_support: 50,
-        },
-        foreign_relations: { China: 45, Russia: 30, "United Kingdom": 80, France: 75, Germany: 78, Japan: 82, Israel: 70, "Saudi Arabia": 60, Mexico: 65, Canada: 88 },
+        approval: mode === "potus" ? (scenario.approval ?? 52) : 52,
+        stats: { ...baseStats, ...(mode === "potus" ? (scenario.statOverrides || {}) : {}) },
+        foreign_relations: { ...baseRelations, ...(mode === "potus" ? (scenario.relationOverrides || {}) : {}) },
         congress: { house_dem: 213, house_rep: 222, senate_dem: 49, senate_rep: 51 },
         polling: {},
         state_approval: {},
+        active_events: mode === "potus" ? scenario.events : [],
         mode,
         values_positions: mode === "potus" ? values : {},
         cabinet_archetype: mode === "potus" ? archetype : "mixed",
@@ -118,7 +197,7 @@ export default function Campaigns() {
       if (error) throw error;
       if (mode === "potus") {
         supabase.functions.invoke("potus-ai", { body: { action: "seed_cabinet", campaign_id: data.id, archetype, values_positions: values } });
-        supabase.functions.invoke("potus-ai", { body: { action: "seed_world", campaign_id: data.id } });
+        supabase.functions.invoke("potus-ai", { body: { action: "seed_world", campaign_id: data.id, scenario: scenario.key, scenario_label: scenario.label } });
         toast.success(`${name} sworn in as President`);
       } else {
         // Seed cabinet (incl. president persona generation) + dept staff
@@ -320,10 +399,45 @@ export default function Campaigns() {
             ))}
           </div>
           <div className="mt-6 flex gap-2">
+            <Button onClick={() => setStep("scenario")} className="bg-gradient-presidential text-primary-foreground">
+              Next: Choose your era →
+            </Button>
+            <Button variant="ghost" onClick={() => setStep("values")}>← Back</Button>
+            <Button variant="ghost" onClick={reset}>Cancel</Button>
+          </div>
+        </Card>
+      )}
+
+      {step === "scenario" && (
+        <Card className="paper p-8 mb-8 seal-border">
+          <h2 className="serif text-2xl font-bold mb-1">The State of the Union</h2>
+          <p className="text-sm text-muted-foreground mb-6">Choose the world you inherit on day one. Each starting scenario changes opening stats, foreign relations, and the crises already on your desk.</p>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {SCENARIOS.map(s => (
+              <button
+                key={s.key}
+                type="button"
+                onClick={() => setScenarioKey(s.key)}
+                className={`paper p-5 rounded-md text-left transition-all border-2 ${
+                  scenarioKey === s.key ? "border-accent shadow-presidential" : "border-transparent hover:border-accent/50"
+                }`}
+              >
+                <div className="text-3xl mb-2">{s.emoji}</div>
+                <div className="serif font-bold">{s.label}</div>
+                <div className="text-xs text-muted-foreground mt-1">{s.desc}</div>
+                {s.events.length > 0 && (
+                  <div className="mt-2 text-[10px] uppercase tracking-wider text-accent font-semibold">
+                    Starts with {s.events.length} active crisis{s.events.length > 1 ? "es" : ""}
+                  </div>
+                )}
+              </button>
+            ))}
+          </div>
+          <div className="mt-6 flex gap-2">
             <Button disabled={busy} onClick={(e) => create(e as any)} className="bg-gradient-presidential text-primary-foreground">
               {busy ? "Confirming…" : "I do solemnly swear"}
             </Button>
-            <Button variant="ghost" onClick={() => setStep("values")}>← Back</Button>
+            <Button variant="ghost" onClick={() => setStep("cabinet")}>← Back</Button>
             <Button variant="ghost" onClick={reset}>Cancel</Button>
           </div>
         </Card>
