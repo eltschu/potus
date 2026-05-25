@@ -1744,9 +1744,17 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
   }
 
   // 1c. AI-initiated UN resolutions (player can vote/veto in UN dialog)
-  for (const ar of (result.ai_resolutions || []).slice(0, 2)) {
-    if (!ar?.sponsor || !ar?.title) continue;
-    if ((ar.sponsor || "").toLowerCase().includes("united states")) continue;
+  // Limit: at most ONE resolution per sponsor country per week.
+  const seenSponsors = new Set<string>();
+  const uniqueAiRes = (result.ai_resolutions || []).filter((ar: any) => {
+    if (!ar?.sponsor || !ar?.title) return false;
+    const key = String(ar.sponsor).trim().toLowerCase();
+    if (!key || key.includes("united states")) return false;
+    if (seenSponsors.has(key)) return false;
+    seenSponsors.add(key);
+    return true;
+  }).slice(0, 2);
+  for (const ar of uniqueAiRes) {
     const { data: newRes } = await supabase.from("un_resolutions").insert({
       campaign_id: campaignId, week, body: ar.body === "security" ? "security" : "general",
       sponsor: ar.sponsor, sponsor_is_player: false,
@@ -1755,7 +1763,6 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     }).select().single();
     if (newRes) {
       try { await tallyResolution(supabase, campaignId, newRes.id); } catch (e) { console.error("ai resolution tally:", e); }
-      // No inbox spam — UN dialog shows pending votes. Player checks Turtle Bay themselves.
     }
   }
 
