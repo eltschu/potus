@@ -1766,7 +1766,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     seenSponsors.add(key);
     return true;
   }).slice(0, 2);
-  for (const ar of uniqueAiRes) {
+  await Promise.all(uniqueAiRes.map(async (ar: any) => {
     const { data: newRes } = await supabase.from("un_resolutions").insert({
       campaign_id: campaignId, week, body: ar.body === "security" ? "security" : "general",
       sponsor: ar.sponsor, sponsor_is_player: false,
@@ -1776,7 +1776,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     if (newRes) {
       try { await tallyResolution(supabase, campaignId, newRes.id); } catch (e) { console.error("ai resolution tally:", e); }
     }
-  }
+  }));
 
 
 
