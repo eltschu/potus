@@ -117,12 +117,24 @@ export const ForeignDialog = ({ campaign, onClose, autoOpenSender }: any) => {
                 <Loader2 className="w-4 h-4 animate-spin" /> Briefing diplomats…
               </div>
             )}
-            <Tabs defaultValue="key" className="flex-1 overflow-hidden flex flex-col">
-              <TabsList className="mx-4 mt-3 grid grid-cols-3 w-auto">
+            <Tabs defaultValue="map" className="flex-1 overflow-hidden flex flex-col">
+              <TabsList className="mx-4 mt-3 grid grid-cols-4 w-auto">
+                <TabsTrigger value="map">Map</TabsTrigger>
                 <TabsTrigger value="key">Key Powers</TabsTrigger>
                 <TabsTrigger value="all">All Countries</TabsTrigger>
                 <TabsTrigger value="orgs">Organizations</TabsTrigger>
               </TabsList>
+              <TabsContent value="map" className="flex-1 overflow-y-auto p-4">
+                <WorldCountryMap
+                  actors={actors.filter(a => a.kind === "country").map(a => ({ country: a.country, relation: a.relation, stance: a.stance }))}
+                  conflicts={conflicts}
+                  onSelect={(_c, a) => {
+                    if (!a) return;
+                    const full = actors.find(x => (x.country || "").toLowerCase() === (a.country || "").toLowerCase());
+                    if (full) open(full);
+                  }}
+                />
+              </TabsContent>
               <TabsContent value="key" className="flex-1 overflow-y-auto p-4">
                 {renderList(a => a.kind === "country" && a.is_key)}
               </TabsContent>
