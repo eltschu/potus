@@ -472,6 +472,35 @@ function isValidWarCountry(name: string | null | undefined): boolean {
   return true;
 }
 
+// Normalize an enemy name so "Cuba", "the Republic of Cuba", "Cuban government" all match.
+function normalizeEnemyKey(name: string | null | undefined): string {
+  if (!name) return "";
+  let n = String(name).toLowerCase().trim();
+  n = n.replace(/^(the\s+)?(islamic\s+|people'?s\s+|democratic\s+|federal\s+|united\s+)?(republic|kingdom|state|states|emirate|emirates|federation|union)\s+of\s+/i, "");
+  n = n.replace(/\b(government|regime|junta|forces|military|army|administration|authority|authorities|leadership)\b/g, "");
+  n = n.replace(/[^a-z\s]/g, "").replace(/\s+/g, " ").trim();
+  const ADJ: Record<string, string> = { cuban: "cuba", russian: "russia", chinese: "china", iranian: "iran", "north korean": "north korea", "south korean": "south korea", venezuelan: "venezuela", syrian: "syria", iraqi: "iraq", afghan: "afghanistan", ukrainian: "ukraine", israeli: "israel", palestinian: "palestine", taiwanese: "taiwan", mexican: "mexico", indian: "india", pakistani: "pakistan", turkish: "turkey", french: "france", german: "germany", british: "united kingdom", english: "united kingdom" };
+  if (ADJ[n]) n = ADJ[n];
+  return n;
+}
+
+// Find an existing active war matching this enemy (fuzzy name OR theater overlap).
+function findExistingWar(conflicts: any[] | null | undefined, enemy: string | null | undefined, theater?: string): any | null {
+  if (!enemy) return null;
+  const key = normalizeEnemyKey(enemy);
+  const tKey = theater ? normalizeEnemyKey(theater) : "";
+  for (const cf of (conflicts || [])) {
+    if (cf.status && !["active", "escalated"].includes(cf.status)) continue;
+    const cfEnemy = normalizeEnemyKey(cf.enemy);
+    const cfTheater = normalizeEnemyKey(cf.theater);
+    if (!cfEnemy) continue;
+    if (cfEnemy === key) return cf;
+    if (key && (cfEnemy.includes(key) || key.includes(cfEnemy))) return cf;
+    if (tKey && (cfTheater === tKey || cfEnemy === tKey || cfTheater === key)) return cf;
+  }
+  return null;
+}
+
 
 // ============ SEEDING ============
 const ARCHETYPE_GUIDE: Record<string, { hint: string; approvalRange: [number, number] }> = {
