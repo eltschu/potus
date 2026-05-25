@@ -12,6 +12,7 @@ import { WorldCountryMap } from "./WorldCountryMap";
 export const ForeignDialog = ({ campaign, onClose, autoOpenSender }: any) => {
   const [actors, setActors] = useState<any[]>([]);
   const [seeding, setSeeding] = useState(false);
+  const [conflicts, setConflicts] = useState<any[]>([]);
   const [active, setActive] = useState<any | null>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [input, setInput] = useState("");
