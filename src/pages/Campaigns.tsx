@@ -134,6 +134,7 @@ export default function Campaigns() {
   const [confirmDelete, setConfirmDelete] = useState<any>(null);
   const [values, setValues] = useState<Record<string, Stance>>(() => Object.fromEntries(ISSUES.map(i => [i.key, "neutral" as Stance])));
   const [archetype, setArchetype] = useState<string>("mixed");
+  const [scenarioKey, setScenarioKey] = useState<string>("peacetime");
 
   const atCap = !isAdmin && campaigns.length >= CAMPAIGN_CAP;
 
