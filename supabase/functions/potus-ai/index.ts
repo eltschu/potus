@@ -1936,16 +1936,31 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       }
     }
 
+    // Persistence guard: wars don't fizzle. Only honor an "ended" status if force
+    // collapse, sustained max escalation, or an explicit negotiated outcome appears in the summary.
+    const proposedStatus = cu.status || cf.status;
+    const endingStatuses = ["resolved", "ceasefire", "us_victory", "us_defeat"];
+    const newEsc = clamp(cf.escalation + (cu.escalation_delta || 0), 0, 100);
+    const usTroopsLeft = forceNumber(newUsDeployed?.troops, 0);
+    const enemyTroopsLeft = forceNumber(newEnemyForces?.troops, 0);
+    const negotiated = /(ceasefire signed|surrender|armistice|peace (?:deal|treaty|accord)|negotiated settlement|capitulat)/i.test(cu.summary || "");
+    const collapse = usTroopsLeft < 1500 || enemyTroopsLeft < 2000;
+    const maxEsc = newEsc >= 90;
+    const weeksRunning = Math.max(0, week - (cf.started_week || week));
+    let finalStatus = proposedStatus;
+    if (endingStatuses.includes(proposedStatus) && !(collapse || negotiated || (maxEsc && weeksRunning >= 2))) {
+      finalStatus = newEsc >= 60 ? "escalated" : "active";
+    }
     await supabase.from("conflicts").update({
       us_casualties: cf.us_casualties + (cu.us_casualties || 0),
       enemy_casualties: cf.enemy_casualties + (cu.enemy_casualties || 0),
       civilian_casualties: cf.civilian_casualties + (cu.civilian_casualties || 0),
-      escalation: clamp(cf.escalation + (cu.escalation_delta || 0), 0, 100),
+      escalation: newEsc,
       public_support: clamp(cf.public_support + (cu.public_support_delta || 0), 0, 100),
       us_deployed: newUsDeployed, enemy_forces: newEnemyForces,
       allies: newAllies, enemy_allies: newEnemyAllies,
-      status: cu.status || cf.status,
-      ended_week: ["resolved","ceasefire","us_victory","us_defeat"].includes(cu.status) ? week : cf.ended_week,
+      status: finalStatus,
+      ended_week: endingStatuses.includes(finalStatus) ? week : cf.ended_week,
       summary: cu.summary || cf.summary,
       updated_at: new Date().toISOString(),
     }).eq("id", cf.id);
