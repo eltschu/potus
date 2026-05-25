@@ -264,31 +264,67 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
     }
   }
 
-  // All keys exhausted — exponential backoff with jitter, rotating through keys again each round.
+  // All Groq keys exhausted — try Lovable AI Gateway as fallback before backing off.
   if (!res || !res.ok) {
-    if (lastStatus === 429 || lastStatus === 402 || /rate.?limit|quota|tokens? per|tpm|rpm/i.test(lastErrText)) {
-      const backoffRounds = [4000, 9000, 18000]; // ~31s total worst case
-      for (let round = 0; round < backoffRounds.length; round++) {
-        const jitter = Math.floor(Math.random() * 1500);
-        const wait = backoffRounds[round] + jitter;
-        console.log(`All ${keys.length} Groq keys rate-limited; backoff round ${round + 1}/${backoffRounds.length} waiting ${wait}ms`);
-        await new Promise(r => setTimeout(r, wait));
-        // Try every key again this round
-        for (let k = 0; k < keys.length; k++) {
-          res = await fetch(GROQ_URL, {
+    const isRateLike = lastStatus === 429 || lastStatus === 402 || /rate.?limit|quota|tokens? per|tpm|rpm|tpd/i.test(lastErrText);
+    if (isRateLike) {
+      const lovableKey = Deno.env.get("LOVABLE_API_KEY");
+      if (lovableKey) {
+        try {
+          console.log("All Groq keys exhausted, falling back to Lovable AI Gateway");
+          const lovModel = opts.fast ? "google/gemini-2.5-flash-lite" : "google/gemini-2.5-flash";
+          const lovBody: any = { model: lovModel, messages: chatMessages, temperature };
+          if (opts.max_tokens) lovBody.max_tokens = opts.max_tokens;
+          if (opts.tool) {
+            lovBody.tools = body.tools;
+            lovBody.tool_choice = body.tool_choice;
+          } else if (opts.json) {
+            lovBody.response_format = { type: "json_object" };
+          }
+          const lovRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
             method: "POST",
-            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${keys[k]}` },
-            body: bodyStr,
+            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${lovableKey}` },
+            body: JSON.stringify(lovBody),
           });
-          if (res.ok) { lastStatus = 200; break; }
-          lastStatus = res.status;
-          lastErrText = await res.text();
+          if (lovRes.ok) {
+            res = lovRes;
+            lastStatus = 200;
+          } else {
+            const t = await lovRes.text();
+            console.log(`Lovable AI fallback failed: ${lovRes.status} ${t.slice(0, 200)}`);
+            lastErrText = t;
+            lastStatus = lovRes.status;
+          }
+        } catch (e) {
+          console.log(`Lovable AI fallback threw: ${e}`);
         }
-        if (res && res.ok) break;
       }
     }
+
     if (!res || !res.ok) {
-      throw new Error(`Rate limited across all ${keys.length} key(s) after extended backoff. Try again in a minute. ${lastErrText.slice(0, 200)}`);
+      if (isRateLike) {
+        const backoffRounds = [4000, 9000, 18000];
+        for (let round = 0; round < backoffRounds.length; round++) {
+          const jitter = Math.floor(Math.random() * 1500);
+          const wait = backoffRounds[round] + jitter;
+          console.log(`All ${keys.length} Groq keys rate-limited; backoff round ${round + 1}/${backoffRounds.length} waiting ${wait}ms`);
+          await new Promise(r => setTimeout(r, wait));
+          for (let k = 0; k < keys.length; k++) {
+            res = await fetch(GROQ_URL, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "Authorization": `Bearer ${keys[k]}` },
+              body: bodyStr,
+            });
+            if (res.ok) { lastStatus = 200; break; }
+            lastStatus = res.status;
+            lastErrText = await res.text();
+          }
+          if (res && res.ok) break;
+        }
+      }
+      if (!res || !res.ok) {
+        throw new Error(`Rate limited across all ${keys.length} key(s) after extended backoff. Try again in a minute. ${lastErrText.slice(0, 200)}`);
+      }
     }
   }
 
