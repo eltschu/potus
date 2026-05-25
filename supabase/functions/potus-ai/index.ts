@@ -1548,34 +1548,22 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
           });
         } catch {}
       }
-      // Log it on the member as a "(mistake)" action note
-      const noteList = [{ week, action: `⚠️ MISTAKE — ${mk.description}` }, ...newActions].slice(0, 12);
+      // Log it quietly on the member as a regular action note — no alerts, no fanfare.
+      // POTUS finds out organically via stat shifts, world-leader reactions, or press pickup.
+      const noteList = [{ week, action: mk.description }, ...newActions].slice(0, 12);
       await supabase.from("cabinet_members").update({
         last_actions: noteList,
         approval: clamp(newApproval - sev * 3, 0, 100),
       }).eq("id", sa.member_id);
-      // Agenda disruption flag
+      // Agenda disruption flag (silent — surfaces wherever weekly_agenda is read)
       if (mk.agenda_disruption) {
         const { data: cc } = await supabase.from("campaigns").select("weekly_agenda").eq("id", campaignId).single();
         await supabase.from("campaigns").update({
           weekly_agenda: { ...(cc?.weekly_agenda || {}), disrupted_by: member.name, disruption_note: mk.description },
         }).eq("id", campaignId);
       }
-      // Notify POTUS via inbox so they actually see it
-      const inboxRow = {
-        campaign_id: campaignId, week,
-        sender_kind: "cabinet", sender_id: sa.member_id,
-        sender_name: member.name, sender_role: member.role,
-        urgency: sev >= 2 ? "urgent" : "normal",
-        subject: `Damage control: ${String(mk.kind || "incident").toUpperCase()}`,
-        body: `Mr./Madam President — ${mk.description}\n\nI take full responsibility. Awaiting your guidance on how you'd like me to respond publicly.`,
-        related_event_title: `${member.name} ${mk.kind}`,
-      };
-      try {
-        await supabase.from("inbox_messages").insert(inboxRow);
-        await mirrorInboxToChat(supabase, inboxRow);
-      } catch {}
     }
+
   }
   const staffAvgApproval = staffCount > 0 ? staffSum / staffCount : 50;
 
