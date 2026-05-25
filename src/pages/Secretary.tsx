@@ -212,6 +212,20 @@ export default function Secretary({ campaign: campaignProp }: { campaign?: any }
           onClose={() => setShowResult(false)}
         />
       )}
+
+      <AlertDialog open={rateLimited} onOpenChange={setRateLimited}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Weekly limit reached</AlertDialogTitle>
+            <AlertDialogDescription>
+              You've used all 5 week advances in the last 24 hours. The limit resets on a rolling 24-hour window, or an admin can grant you bonus weeks.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => setRateLimited(false)}>Got it</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </main>
   );
 }
