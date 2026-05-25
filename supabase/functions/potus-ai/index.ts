@@ -2424,7 +2424,7 @@ NEVER repeat phrases, framings or arguments you've already used in this chat. Ea
     { role: "system", content: sys },
     ...(history || []).map((h: any) => ({ role: h.role === "user" ? "user" : "assistant", content: h.content })),
     { role: "user", content: message },
-  ]);
+  ], { fast: true, max_tokens: 400 });
 
   await supabase.from("chat_messages").insert({
     campaign_id, cabinet_member_id: member_id, role: "assistant", content: reply,
