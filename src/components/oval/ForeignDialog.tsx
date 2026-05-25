@@ -7,10 +7,12 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ArrowLeft, Send, Loader2, Star } from "lucide-react";
 import { toast } from "sonner";
+import { WorldCountryMap } from "./WorldCountryMap";
 
 export const ForeignDialog = ({ campaign, onClose, autoOpenSender }: any) => {
   const [actors, setActors] = useState<any[]>([]);
   const [seeding, setSeeding] = useState(false);
+  const [conflicts, setConflicts] = useState<any[]>([]);
   const [active, setActive] = useState<any | null>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [input, setInput] = useState("");
@@ -18,8 +20,12 @@ export const ForeignDialog = ({ campaign, onClose, autoOpenSender }: any) => {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const load = async () => {
-    const { data } = await supabase.from("world_actors").select("*").eq("campaign_id", campaign.id).order("relation", { ascending: false });
+    const [{ data }, { data: cf }] = await Promise.all([
+      supabase.from("world_actors").select("*").eq("campaign_id", campaign.id).order("relation", { ascending: false }),
+      supabase.from("conflicts").select("enemy,status").eq("campaign_id", campaign.id),
+    ]);
     setActors(data || []);
+    setConflicts(cf || []);
   };
   useEffect(() => { load(); }, [campaign.id]);
   useEffect(() => {
@@ -111,12 +117,24 @@ export const ForeignDialog = ({ campaign, onClose, autoOpenSender }: any) => {
                 <Loader2 className="w-4 h-4 animate-spin" /> Briefing diplomats…
               </div>
             )}
-            <Tabs defaultValue="key" className="flex-1 overflow-hidden flex flex-col">
-              <TabsList className="mx-4 mt-3 grid grid-cols-3 w-auto">
+            <Tabs defaultValue="map" className="flex-1 overflow-hidden flex flex-col">
+              <TabsList className="mx-4 mt-3 grid grid-cols-4 w-auto">
+                <TabsTrigger value="map">Map</TabsTrigger>
                 <TabsTrigger value="key">Key Powers</TabsTrigger>
                 <TabsTrigger value="all">All Countries</TabsTrigger>
                 <TabsTrigger value="orgs">Organizations</TabsTrigger>
               </TabsList>
+              <TabsContent value="map" className="flex-1 overflow-y-auto p-4">
+                <WorldCountryMap
+                  actors={actors.filter(a => a.kind === "country").map(a => ({ country: a.country, relation: a.relation, stance: a.stance }))}
+                  conflicts={conflicts}
+                  onSelect={(_c, a) => {
+                    if (!a) return;
+                    const full = actors.find(x => (x.country || "").toLowerCase() === (a.country || "").toLowerCase());
+                    if (full) open(full);
+                  }}
+                />
+              </TabsContent>
               <TabsContent value="key" className="flex-1 overflow-y-auto p-4">
                 {renderList(a => a.kind === "country" && a.is_key)}
               </TabsContent>
