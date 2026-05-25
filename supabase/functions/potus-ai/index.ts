@@ -1740,11 +1740,11 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     forcedEnemySummaries.push(`${op.title} in ${cf.theater || cf.enemy}: ${success ? "enemy success" : "repelled"}, US KIA ${usKia}, enemy KIA ${enKia}.`);
   };
 
-  // 1. New conflict from a military action — ONLY if no existing war vs that enemy (one-war-per-nation cap)
+  // 1. New conflict from a military action — ONLY if no existing war vs that enemy/theater (one-war cap)
   if (result.new_conflict?.enemy && (military || []).length > 0) {
     const nc = result.new_conflict;
-    const dupe = (conflicts || []).some((cf: any) => (cf.enemy || "").toLowerCase() === (nc.enemy || "").toLowerCase());
-    if (!dupe && isValidWarCountry(nc.enemy)) {
+    const existing = findExistingWar(conflicts, nc.enemy, nc.theater);
+    if (!existing && isValidWarCountry(nc.enemy)) {
       const { data: createdC } = await supabase.from("conflicts").insert({
         campaign_id: campaignId, enemy: nc.enemy, theater: nc.theater || nc.enemy,
         started_week: week, status: "active", escalation: nc.escalation ?? 40,
@@ -1760,6 +1760,13 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
         });
         addStock(nc.us_deployed, -1); // commit those forces from stockpile
       }
+    } else if (existing) {
+      // Fold escalation into the existing war instead of creating a duplicate.
+      await supabase.from("conflicts").update({
+        escalation: clamp((existing.escalation || 0) + 6, 0, 100),
+        summary: (nc.opening_event ? `${nc.opening_event} ` : "") + (existing.summary || ""),
+        updated_at: new Date().toISOString(),
+      }).eq("id", existing.id);
     }
   }
 
