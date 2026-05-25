@@ -2780,10 +2780,10 @@ WAR IS THE ABSOLUTE LAST RESORT. Real heads of state do NOT declare war over har
   // War-starting actions: actually create a conflict so wars trigger when provoked.
   if ((actionKind === "declare_war_on_us" || actionKind === "join_war_against_us") && actor.country) {
     const enemy = actor.country;
-    const { data: existingConf } = await supabase.from("conflicts")
-      .select("id, escalation, summary, enemy_allies")
-      .eq("campaign_id", campaign_id).eq("enemy", enemy)
-      .in("status", ["active", "escalated"]).maybeSingle();
+    const { data: openWars2 } = await supabase.from("conflicts")
+      .select("id, enemy, theater, escalation, summary, enemy_allies, status")
+      .eq("campaign_id", campaign_id).in("status", ["active", "escalated"]);
+    const existingConf = findExistingWar(openWars2 || [], enemy);
 
     if (existingConf) {
       // Already at war with this country — just escalate.
