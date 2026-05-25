@@ -40,6 +40,7 @@ export default function Oval() {
   const [autoOpenSender, setAutoOpenSender] = useState<any | null>(null);
   const [respondEvent, setRespondEvent] = useState<any | null>(null);
   const [unreadInbox, setUnreadInbox] = useState(0);
+  const [rateLimited, setRateLimited] = useState(false);
 
   const load = async () => {
     if (!id) return;
