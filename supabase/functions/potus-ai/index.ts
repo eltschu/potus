@@ -545,20 +545,28 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
   );
 
   const [aMin, aMax] = archeMeta.approvalRange;
+  const seenRoles = new Set<string>();
   const rows = (result.officials || []).map((o: any) => {
-    const meta = STAFF_DEFS.find(r => r.role.toLowerCase() === o.role.toLowerCase());
+    const meta = STAFF_DEFS.find(r => r.role.toLowerCase() === (o.role || "").toLowerCase());
+    if (!meta) return null;
     return {
-      campaign_id: campaignId, role: o.role, name: o.name,
+      campaign_id: campaignId, role: meta.role, name: o.name,
       persona: o.persona, backstory: o.backstory,
-      category: meta?.category ?? "other",
-      appointable: meta?.appointable ?? true,
+      category: meta.category ?? "other",
+      appointable: meta.appointable ?? true,
       appointed: true,
       approval: Math.round(aMin + Math.random() * (aMax - aMin)),
       vacant: false,
     };
-  }).filter((r: any) => missing.find(m => m.role.toLowerCase() === r.role.toLowerCase()));
+  }).filter((r: any) => {
+    if (!r) return false;
+    if (haveRoles.has(r.role.toLowerCase())) return false;
+    if (seenRoles.has(r.role.toLowerCase())) return false;
+    seenRoles.add(r.role.toLowerCase());
+    return true;
+  });
 
-  if (rows.length) await supabase.from("cabinet_members").insert(rows);
+  if (rows.length) await supabase.from("cabinet_members").upsert(rows, { onConflict: "campaign_id,role", ignoreDuplicates: true });
 
   // Seed initial state_approval bias from chosen values (only if empty).
   if (!c.state_approval || Object.keys(c.state_approval).length === 0) {
@@ -3313,7 +3321,7 @@ async function seedSecretaryMode(supabase: any, payload: any) {
         category: meta?.category ?? "other", appointable: meta?.appointable ?? true, appointed: true, approval: 50,
       };
     });
-    if (rows.length > 0) await supabase.from("cabinet_members").insert(rows);
+    if (rows.length > 0) await supabase.from("cabinet_members").upsert(rows, { onConflict: "campaign_id,role", ignoreDuplicates: true });
   }
 
   // 3) Generate department staff under the player
@@ -3344,7 +3352,7 @@ async function seedSecretaryMode(supabase: any, payload: any) {
     campaign_id, role: o.role, name: o.name, persona: o.persona, backstory: o.backstory,
     category: "department", department, appointable: true, appointed: true, approval: 50,
   }));
-  if (deptRows.length > 0) await supabase.from("cabinet_members").insert(deptRows);
+  if (deptRows.length > 0) await supabase.from("cabinet_members").upsert(deptRows, { onConflict: "campaign_id,role", ignoreDuplicates: true });
 
   // 4) Seed world (so foreign chats work for SecState, intel briefs reference real leaders)
   await seedWorld(supabase, campaign_id);
