@@ -7,8 +7,10 @@ const corsHeaders = {
 };
 
 // Groq (OpenAI-compatible) — used for ALL AI calls
-// llama-3.3-70b has 30K TPM (vs 8K for gpt-oss-120b) — needed for big prompts like advance_week
+// llama-3.3-70b for complex/structured tasks (advance_week, seeding, tool calls)
+// llama-3.1-8b-instant for lightweight conversational replies — ~5x faster, far cheaper
 const GROQ_MODEL = "llama-3.3-70b-versatile";
+const GROQ_FAST_MODEL = "llama-3.1-8b-instant";
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 
 // ===== Game timing constants (4-yr term) =====
