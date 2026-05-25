@@ -1133,8 +1133,8 @@ async function advanceWeek(supabase: any, campaignId: string) {
     .from("chat_messages").select("content, role, sender_name, sender_role")
     .eq("campaign_id", campaignId).not("cabinet_member_id", "is", null)
     .order("created_at", { ascending: false }).limit(20);
-  const cabinetChatDigest = (recentCabChats || []).slice(0, 14).reverse()
-    .map((m: any) => `${m.role === "user" ? "POTUS" : (m.sender_name || "Cabinet")}: ${String(m.content || "").slice(0, 120)}`)
+  const cabinetChatDigest = (recentCabChats || []).slice(0, 6).reverse()
+    .map((m: any) => `${m.role === "user" ? "POTUS" : (m.sender_name || "Cabinet")}: ${String(m.content || "").slice(0, 100)}`)
     .join(" | ");
 
   // Recent SOTU + ai/player resolutions (so AI knows what's been said + voted)
