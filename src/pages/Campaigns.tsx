@@ -399,10 +399,45 @@ export default function Campaigns() {
             ))}
           </div>
           <div className="mt-6 flex gap-2">
+            <Button onClick={() => setStep("scenario")} className="bg-gradient-presidential text-primary-foreground">
+              Next: Choose your era →
+            </Button>
+            <Button variant="ghost" onClick={() => setStep("values")}>← Back</Button>
+            <Button variant="ghost" onClick={reset}>Cancel</Button>
+          </div>
+        </Card>
+      )}
+
+      {step === "scenario" && (
+        <Card className="paper p-8 mb-8 seal-border">
+          <h2 className="serif text-2xl font-bold mb-1">The State of the Union</h2>
+          <p className="text-sm text-muted-foreground mb-6">Choose the world you inherit on day one. Each starting scenario changes opening stats, foreign relations, and the crises already on your desk.</p>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {SCENARIOS.map(s => (
+              <button
+                key={s.key}
+                type="button"
+                onClick={() => setScenarioKey(s.key)}
+                className={`paper p-5 rounded-md text-left transition-all border-2 ${
+                  scenarioKey === s.key ? "border-accent shadow-presidential" : "border-transparent hover:border-accent/50"
+                }`}
+              >
+                <div className="text-3xl mb-2">{s.emoji}</div>
+                <div className="serif font-bold">{s.label}</div>
+                <div className="text-xs text-muted-foreground mt-1">{s.desc}</div>
+                {s.events.length > 0 && (
+                  <div className="mt-2 text-[10px] uppercase tracking-wider text-accent font-semibold">
+                    Starts with {s.events.length} active crisis{s.events.length > 1 ? "es" : ""}
+                  </div>
+                )}
+              </button>
+            ))}
+          </div>
+          <div className="mt-6 flex gap-2">
             <Button disabled={busy} onClick={(e) => create(e as any)} className="bg-gradient-presidential text-primary-foreground">
               {busy ? "Confirming…" : "I do solemnly swear"}
             </Button>
-            <Button variant="ghost" onClick={() => setStep("values")}>← Back</Button>
+            <Button variant="ghost" onClick={() => setStep("cabinet")}>← Back</Button>
             <Button variant="ghost" onClick={reset}>Cancel</Button>
           </div>
         </Card>
