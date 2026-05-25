@@ -2846,15 +2846,22 @@ async function militaryAction(supabase: any, payload: any) {
   if (!c) throw new Error("Campaign not found");
   const week = c.current_week;
 
-  // Fuzzy-match target → world_actor
+  // Fuzzy-match target → world_actor (country/name token-based)
   const { data: actors } = await supabase.from("world_actors")
     .select("id, country, name, persona, relation, is_key")
     .eq("campaign_id", campaign_id).eq("kind", "country");
   const norm = (s: string) => (s || "").toLowerCase();
   const targetN = norm(target);
-  const actor = (actors || []).find((a: any) =>
+  const targetTokens = targetN.split(/[^a-z]+/).filter(t => t.length >= 3);
+  let actor = (actors || []).find((a: any) =>
     targetN.includes(norm(a.country)) || norm(a.country).includes(targetN) || targetN.includes(norm(a.name))
   );
+  if (!actor) {
+    actor = (actors || []).find((a: any) => {
+      const ac = norm(a.country); const an = norm(a.name);
+      return targetTokens.some(t => ac.includes(t) || an.includes(t));
+    });
+  }
 
   // ---- FRIENDLY / COOPERATIVE ACTION ----
   const FRIENDLY_KIND = /(aid|humanitarian|equipment transfer|joint.*exercise|intelligence sharing|diplomatic visit|peacekeeping|basing|deployment.*basing)/i;
@@ -2884,11 +2891,30 @@ async function militaryAction(supabase: any, payload: any) {
     campaign_id, week, action_type, target, objective, status: "ordered",
   });
 
-  const HOSTILE = /(airstrike|drone|strike|raid|special ops|bomb|invade|invasion|attack|sabotage|assassinat|blockade|cyber|covert|show of force)/i;
+  const HOSTILE = /(airstrike|drone|strike|raid|special ops|bomb|invade|invasion|attack|sabotage|assassinat|blockade|cyber|covert|show of force|naval|missile|tomahawk)/i;
   const isHostile = intent === "hostile" || HOSTILE.test(action_type || "") || HOSTILE.test(objective || "");
   if (!isHostile) return { ok: true, war_started: false };
 
-  if (!actor) return { ok: true, war_started: false };
+  // If we still don't have an actor, ask AI (tiny/fast) to resolve target → country.
+  if (!actor) {
+    try {
+      const resolved = await callAI(
+        [
+          { role: "system", content: "Resolve the offensive target to a single sovereign country. Reject regions ('Middle East', 'Europe'). If target is a city, base, group, or person, infer their country." },
+          { role: "user", content: `Target text: "${target}". Objective: "${objective}". Return JSON { "country": string|null }.` },
+        ],
+        { tool: { type: "function", function: { name: "resolve_country", parameters: { type: "object", properties: { country: { type: "string" } }, required: ["country"] } } }, fast: true, max_tokens: 60 },
+      );
+      const cn = (resolved?.country || "").trim();
+      if (cn && isValidWarCountry(cn)) {
+        actor = (actors || []).find((a: any) => norm(a.country) === norm(cn)) || { country: cn, persona: "", relation: 40, id: null };
+      }
+    } catch (e) { console.error("country resolve failed", e); }
+  }
+
+  if (!actor || !isValidWarCountry(actor.country)) {
+    return { ok: true, war_started: false, note: "Target could not be resolved to a country; action logged but no war started." };
+  }
 
   // Existing active conflict against this country?
   const { data: existingConf } = await supabase.from("conflicts")
@@ -2897,7 +2923,7 @@ async function militaryAction(supabase: any, payload: any) {
     .in("status", ["active", "escalated"]).maybeSingle();
 
   if (existingConf) {
-    // Just escalate the existing war + log a strike event
+    // Just escalate the existing war + log a strike event (one-war-per-country cap)
     await supabase.from("conflict_events").insert({
       campaign_id, conflict_id: existingConf.id, week,
       kind: "player_action", title: `${action_type} on ${target}`,
@@ -2910,6 +2936,7 @@ async function militaryAction(supabase: any, payload: any) {
     }).eq("id", existingConf.id);
     return { ok: true, war_started: false, escalated: true, conflict_id: existingConf.id };
   }
+
 
   // Ask AI to spec the new war (forces on both sides, theater, opening summary)
   const mil = c.military_stats || defaultMilStats();
