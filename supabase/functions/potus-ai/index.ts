@@ -3352,7 +3352,7 @@ async function seedSecretaryMode(supabase: any, payload: any) {
     campaign_id, role: o.role, name: o.name, persona: o.persona, backstory: o.backstory,
     category: "department", department, appointable: true, appointed: true, approval: 50,
   }));
-  if (deptRows.length > 0) await supabase.from("cabinet_members").insert(deptRows);
+  if (deptRows.length > 0) await supabase.from("cabinet_members").upsert(deptRows, { onConflict: "campaign_id,role", ignoreDuplicates: true });
 
   // 4) Seed world (so foreign chats work for SecState, intel briefs reference real leaders)
   await seedWorld(supabase, campaign_id);
