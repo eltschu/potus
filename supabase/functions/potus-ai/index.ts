@@ -9,7 +9,9 @@ const corsHeaders = {
 // Groq (OpenAI-compatible) — used for ALL AI calls
 // llama-3.3-70b for complex/structured tasks (advance_week, seeding, tool calls)
 // llama-3.1-8b-instant for lightweight conversational replies — ~5x faster, far cheaper
-const GROQ_MODEL = "llama-3.3-70b-versatile";
+// gpt-oss-120b on Groq has ~5x higher TPD limits than llama-3.3-70b with comparable quality,
+// drastically reducing rate-limit stalls without degrading output.
+const GROQ_MODEL = "openai/gpt-oss-120b";
 const GROQ_FAST_MODEL = "llama-3.1-8b-instant";
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 
