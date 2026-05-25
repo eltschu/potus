@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ArrowLeft, Send, Loader2, Star } from "lucide-react";
 import { toast } from "sonner";
+import { WorldCountryMap } from "./WorldCountryMap";
 
 export const ForeignDialog = ({ campaign, onClose, autoOpenSender }: any) => {
   const [actors, setActors] = useState<any[]>([]);
