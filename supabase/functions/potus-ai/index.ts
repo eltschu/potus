@@ -1123,9 +1123,9 @@ async function advanceWeek(supabase: any, campaignId: string) {
   const { data: recentForeignChats } = await supabase
     .from("chat_messages").select("content, role, created_at, world_actor_id, sender_name")
     .eq("campaign_id", campaignId).not("world_actor_id", "is", null)
-    .order("created_at", { ascending: false }).limit(30);
-  const foreignChatDigest = (recentForeignChats || []).slice(0, 18).reverse()
-    .map((m: any) => `${m.role === "user" ? "POTUS" : (m.sender_name || "Leader")}: ${String(m.content || "").slice(0, 140)}`)
+    .order("created_at", { ascending: false }).limit(12);
+  const foreignChatDigest = (recentForeignChats || []).slice(0, 8).reverse()
+    .map((m: any) => `${m.role === "user" ? "POTUS" : (m.sender_name || "Leader")}: ${String(m.content || "").slice(0, 110)}`)
     .join(" | ");
 
   // Cabinet chat memory (recent persuasion / orders / arguments)
