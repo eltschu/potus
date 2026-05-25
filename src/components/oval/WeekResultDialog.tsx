@@ -20,7 +20,7 @@ const STAT_LABELS: Record<string, string> = {
   senate_support: "Senate support",
 };
 
-// Real newspaper / network logos (Wikimedia Commons – stable public URLs)
+// Self-made newspaper / network mastheads (no external images)
 const PAPERS = [
   {
     key: "nyt",
@@ -28,7 +28,9 @@ const PAPERS = [
     render: (headline: string, week: number) => (
       <article className="bg-white text-black border border-black/20 shadow-md p-5 font-serif">
         <div className="text-center border-b-4 border-double border-black pb-3 mb-3">
-          <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/4/40/The_New_York_Times_Logo.svg/1200px-The_New_York_Times_Logo.svg.png" alt="The New York Times" className="h-16 sm:h-20 mx-auto object-contain" />
+          <div className="text-4xl sm:text-5xl font-black tracking-tight" style={{ fontFamily: "'Old English Text MT', 'UnifrakturMaguntia', Georgia, serif" }}>
+            The New York Times
+          </div>
           <div className="flex justify-between text-[10px] uppercase tracking-widest mt-3 text-black/70">
             <span>"All the News That's Fit to Print"</span>
             <span>Week {week} · Late Edition</span>
@@ -46,8 +48,8 @@ const PAPERS = [
     render: (headline: string, week: number) => (
       <article className="bg-white text-black border border-black/10 shadow-md overflow-hidden">
         <div className="bg-[#cc0000] text-white px-4 py-3 flex items-center justify-between gap-3">
-          <div className="bg-white rounded px-3 py-1.5 shadow-sm">
-            <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/CNN.svg/1200px-CNN.svg.png" alt="CNN" className="h-10 sm:h-12 object-contain" />
+          <div className="bg-white text-[#cc0000] font-black italic text-3xl sm:text-4xl px-4 py-1 rounded-sm shadow-inner tracking-tighter" style={{ fontFamily: "'Helvetica Neue', Arial, sans-serif" }}>
+            CNN
           </div>
           <div className="text-xs uppercase tracking-widest font-bold animate-pulse">● BREAKING NEWS</div>
         </div>
@@ -67,7 +69,9 @@ const PAPERS = [
     render: (headline: string, week: number) => (
       <article className="bg-[#fafafa] text-black border border-black/20 shadow-md p-5 font-serif">
         <div className="text-center border-b-2 border-black pb-3 mb-3">
-          <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/0/05/The_Logo_of_The_Washington_Post_Newspaper.svg/1200px-The_Logo_of_The_Washington_Post_Newspaper.svg.png" alt="The Washington Post" className="h-14 sm:h-16 mx-auto object-contain" />
+          <div className="text-3xl sm:text-4xl font-black tracking-tight" style={{ fontFamily: "'Bodoni 72', 'Didot', Georgia, serif" }}>
+            The Washington Post
+          </div>
           <div className="text-[10px] italic tracking-wider mt-2 text-black/70">"Democracy Dies in Darkness"</div>
           <div className="flex justify-between text-[10px] uppercase tracking-widest mt-1 text-black/60">
             <span>Week {week}</span><span>Capitol Edition</span><span>$2.50</span>
@@ -84,8 +88,9 @@ const PAPERS = [
     render: (headline: string, week: number) => (
       <article className="bg-white text-black border border-black/10 shadow-md overflow-hidden">
         <div className="bg-[#003366] text-white px-4 py-3 flex items-center justify-between gap-3">
-          <div className="bg-white rounded px-3 py-1.5 shadow-sm">
-            <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/Fox_News_Channel_logo.svg/1200px-Fox_News_Channel_logo.svg.png" alt="Fox News" className="h-10 sm:h-12 object-contain" />
+          <div className="flex items-baseline gap-2">
+            <span className="text-3xl sm:text-4xl font-black italic tracking-tighter text-white" style={{ fontFamily: "'Impact', 'Helvetica Neue', sans-serif" }}>FOX</span>
+            <span className="text-xl sm:text-2xl font-bold italic text-white/90 tracking-wide">News</span>
           </div>
           <div className="text-xs uppercase tracking-widest font-bold">ALERT · WEEK {week}</div>
         </div>
@@ -104,9 +109,14 @@ const PAPERS = [
     name: "BBC News",
     render: (headline: string, week: number) => (
       <article className="bg-white text-black border border-black/10 shadow-md overflow-hidden">
-        <div className="bg-black px-4 py-3 flex items-center gap-3">
-          <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/6/62/BBC_News_2019.svg/1200px-BBC_News_2019.svg.png" alt="BBC News" className="h-10 sm:h-12 object-contain" />
-          <span className="ml-auto text-white text-xs uppercase tracking-widest font-semibold">News · US & Canada</span>
+        <div className="bg-black px-4 py-3 flex items-center gap-2">
+          {["B", "B", "C"].map((l, i) => (
+            <span key={i} className="bg-white text-black font-black text-xl sm:text-2xl px-2.5 py-0.5 tracking-tight" style={{ fontFamily: "'Helvetica Neue', Arial, sans-serif" }}>
+              {l}
+            </span>
+          ))}
+          <span className="text-white font-bold text-lg sm:text-xl ml-2 tracking-tight">NEWS</span>
+          <span className="ml-auto text-white text-xs uppercase tracking-widest font-semibold">US & Canada</span>
         </div>
         <div className="bg-[#bb1919] text-white px-4 py-1 text-[10px] uppercase tracking-widest font-bold">
           Week {week} · Updated moments ago
