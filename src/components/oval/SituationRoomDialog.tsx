@@ -516,6 +516,7 @@ function OrdersPanel({ campaign, actors, conflicts, actions, secretaryAdvisory, 
           body: {
             action: "military_action", campaign_id: campaign.id,
             action_type: actionType, target: target.trim(), objective,
+            intent: "hostile",
           },
         });
         if (error) throw error;
