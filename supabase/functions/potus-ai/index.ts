@@ -1386,6 +1386,32 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
   result.headlines = ensuredHeadlines;
   result.state_approval = ensuredStateApproval;
 
+  // BACKSTOP: guarantee meaningful stat movement every week so players see change.
+  result.stat_deltas = result.stat_deltas || {};
+  const sd = result.stat_deltas;
+  const jitter = (min: number, max: number) => Number((Math.random() * (max - min) + min).toFixed(2));
+  const ensureDelta = (k: string, min: number, max: number) => {
+    if (sd[k] === undefined || sd[k] === null || Number(sd[k]) === 0) sd[k] = jitter(min, max);
+  };
+  ensureDelta("approval", -2, 2);
+  ensureDelta("gdp_growth", -0.4, 0.5);
+  ensureDelta("unemployment", -0.3, 0.3);
+  ensureDelta("inflation", -0.3, 0.3);
+  ensureDelta("consumer_confidence", -3, 3);
+  ensureDelta("market_index", -2, 3);
+
+  // BACKSTOP: guarantee at least one new event when active situations are thin.
+  const activeCountBackstop = ((c.active_events || []) as any[]).length;
+  if ((!Array.isArray(result.events) || result.events.length === 0) && activeCountBackstop < 2) {
+    const fallbackEvents = [
+      { title: `Diplomatic cable rattles allies (W${week})`, description: "Allied capitals quietly press the White House on policy coordination.", category: "global", severity: "minor" },
+      { title: `Surprise economic data shakes markets (W${week})`, description: "Treasury figures jolt markets and prompt cable-news debate.", category: "economic", severity: "moderate" },
+      { title: `Protest movement gathers steam (W${week})`, description: "Demonstrations spread across multiple cities, demanding presidential response.", category: "national", severity: "moderate" },
+      { title: `Intelligence brief flags new threat (W${week})`, description: "An overnight cable highlights a developing situation requiring attention.", category: "security", severity: "moderate" },
+    ];
+    result.events = [fallbackEvents[Math.floor(Math.random() * fallbackEvents.length)]];
+  }
+
   // Persist week_results
   await supabase.from("week_results").insert({
     campaign_id: campaignId, week, score: result.score, summary: result.summary,
