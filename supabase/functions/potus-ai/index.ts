@@ -472,6 +472,35 @@ function isValidWarCountry(name: string | null | undefined): boolean {
   return true;
 }
 
+// Normalize an enemy name so "Cuba", "the Republic of Cuba", "Cuban government" all match.
+function normalizeEnemyKey(name: string | null | undefined): string {
+  if (!name) return "";
+  let n = String(name).toLowerCase().trim();
+  n = n.replace(/^(the\s+)?(islamic\s+|people'?s\s+|democratic\s+|federal\s+|united\s+)?(republic|kingdom|state|states|emirate|emirates|federation|union)\s+of\s+/i, "");
+  n = n.replace(/\b(government|regime|junta|forces|military|army|administration|authority|authorities|leadership)\b/g, "");
+  n = n.replace(/[^a-z\s]/g, "").replace(/\s+/g, " ").trim();
+  const ADJ: Record<string, string> = { cuban: "cuba", russian: "russia", chinese: "china", iranian: "iran", "north korean": "north korea", "south korean": "south korea", venezuelan: "venezuela", syrian: "syria", iraqi: "iraq", afghan: "afghanistan", ukrainian: "ukraine", israeli: "israel", palestinian: "palestine", taiwanese: "taiwan", mexican: "mexico", indian: "india", pakistani: "pakistan", turkish: "turkey", french: "france", german: "germany", british: "united kingdom", english: "united kingdom" };
+  if (ADJ[n]) n = ADJ[n];
+  return n;
+}
+
+// Find an existing active war matching this enemy (fuzzy name OR theater overlap).
+function findExistingWar(conflicts: any[] | null | undefined, enemy: string | null | undefined, theater?: string): any | null {
+  if (!enemy) return null;
+  const key = normalizeEnemyKey(enemy);
+  const tKey = theater ? normalizeEnemyKey(theater) : "";
+  for (const cf of (conflicts || [])) {
+    if (cf.status && !["active", "escalated"].includes(cf.status)) continue;
+    const cfEnemy = normalizeEnemyKey(cf.enemy);
+    const cfTheater = normalizeEnemyKey(cf.theater);
+    if (!cfEnemy) continue;
+    if (cfEnemy === key) return cf;
+    if (key && (cfEnemy.includes(key) || key.includes(cfEnemy))) return cf;
+    if (tKey && (cfTheater === tKey || cfEnemy === tKey || cfTheater === key)) return cf;
+  }
+  return null;
+}
+
 
 // ============ SEEDING ============
 const ARCHETYPE_GUIDE: Record<string, { hint: string; approvalRange: [number, number] }> = {
@@ -1081,7 +1110,7 @@ async function advanceWeek(supabase: any, campaignId: string) {
     supabase.from("campaign_actions").select("*").eq("campaign_id", campaignId).eq("week", week),
     supabase.from("event_responses").select("*").eq("campaign_id", campaignId).eq("week", week).is("outcome", null),
     supabase.from("inbox_messages").select("id").eq("campaign_id", campaignId).eq("read", false),
-    supabase.from("conflicts").select("*").eq("campaign_id", campaignId).eq("status", "active"),
+    supabase.from("conflicts").select("*").eq("campaign_id", campaignId).in("status", ["active", "escalated"]),
     supabase.from("conflict_events").select("*").eq("campaign_id", campaignId).eq("status", "ordered"),
     supabase.from("week_results").select("events, headlines").eq("campaign_id", campaignId).order("week", { ascending: false }).limit(6),
   ]);
@@ -1711,11 +1740,11 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     forcedEnemySummaries.push(`${op.title} in ${cf.theater || cf.enemy}: ${success ? "enemy success" : "repelled"}, US KIA ${usKia}, enemy KIA ${enKia}.`);
   };
 
-  // 1. New conflict from a military action — ONLY if no existing war vs that enemy (one-war-per-nation cap)
+  // 1. New conflict from a military action — ONLY if no existing war vs that enemy/theater (one-war cap)
   if (result.new_conflict?.enemy && (military || []).length > 0) {
     const nc = result.new_conflict;
-    const dupe = (conflicts || []).some((cf: any) => (cf.enemy || "").toLowerCase() === (nc.enemy || "").toLowerCase());
-    if (!dupe && isValidWarCountry(nc.enemy)) {
+    const existing = findExistingWar(conflicts, nc.enemy, nc.theater);
+    if (!existing && isValidWarCountry(nc.enemy)) {
       const { data: createdC } = await supabase.from("conflicts").insert({
         campaign_id: campaignId, enemy: nc.enemy, theater: nc.theater || nc.enemy,
         started_week: week, status: "active", escalation: nc.escalation ?? 40,
@@ -1731,6 +1760,13 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
         });
         addStock(nc.us_deployed, -1); // commit those forces from stockpile
       }
+    } else if (existing) {
+      // Fold escalation into the existing war instead of creating a duplicate.
+      await supabase.from("conflicts").update({
+        escalation: clamp((existing.escalation || 0) + 6, 0, 100),
+        summary: (nc.opening_event ? `${nc.opening_event} ` : "") + (existing.summary || ""),
+        updated_at: new Date().toISOString(),
+      }).eq("id", existing.id);
     }
   }
 
@@ -1900,16 +1936,31 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       }
     }
 
+    // Persistence guard: wars don't fizzle. Only honor an "ended" status if force
+    // collapse, sustained max escalation, or an explicit negotiated outcome appears in the summary.
+    const proposedStatus = cu.status || cf.status;
+    const endingStatuses = ["resolved", "ceasefire", "us_victory", "us_defeat"];
+    const newEsc = clamp(cf.escalation + (cu.escalation_delta || 0), 0, 100);
+    const usTroopsLeft = forceNumber(newUsDeployed?.troops, 0);
+    const enemyTroopsLeft = forceNumber(newEnemyForces?.troops, 0);
+    const negotiated = /(ceasefire signed|surrender|armistice|peace (?:deal|treaty|accord)|negotiated settlement|capitulat)/i.test(cu.summary || "");
+    const collapse = usTroopsLeft < 1500 || enemyTroopsLeft < 2000;
+    const maxEsc = newEsc >= 90;
+    const weeksRunning = Math.max(0, week - (cf.started_week || week));
+    let finalStatus = proposedStatus;
+    if (endingStatuses.includes(proposedStatus) && !(collapse || negotiated || (maxEsc && weeksRunning >= 2))) {
+      finalStatus = newEsc >= 60 ? "escalated" : "active";
+    }
     await supabase.from("conflicts").update({
       us_casualties: cf.us_casualties + (cu.us_casualties || 0),
       enemy_casualties: cf.enemy_casualties + (cu.enemy_casualties || 0),
       civilian_casualties: cf.civilian_casualties + (cu.civilian_casualties || 0),
-      escalation: clamp(cf.escalation + (cu.escalation_delta || 0), 0, 100),
+      escalation: newEsc,
       public_support: clamp(cf.public_support + (cu.public_support_delta || 0), 0, 100),
       us_deployed: newUsDeployed, enemy_forces: newEnemyForces,
       allies: newAllies, enemy_allies: newEnemyAllies,
-      status: cu.status || cf.status,
-      ended_week: ["resolved","ceasefire","us_victory","us_defeat"].includes(cu.status) ? week : cf.ended_week,
+      status: finalStatus,
+      ended_week: endingStatuses.includes(finalStatus) ? week : cf.ended_week,
       summary: cu.summary || cf.summary,
       updated_at: new Date().toISOString(),
     }).eq("id", cf.id);
@@ -1966,7 +2017,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     const { data: liveConflicts } = await supabase.from("conflicts")
       .select("*")
       .eq("campaign_id", campaignId)
-      .eq("status", "active");
+      .in("status", ["active", "escalated"]);
     for (const cf of (liveConflicts || [])) {
       await conductEnemyOperation(cf);
     }
@@ -2729,10 +2780,10 @@ WAR IS THE ABSOLUTE LAST RESORT. Real heads of state do NOT declare war over har
   // War-starting actions: actually create a conflict so wars trigger when provoked.
   if ((actionKind === "declare_war_on_us" || actionKind === "join_war_against_us") && actor.country) {
     const enemy = actor.country;
-    const { data: existingConf } = await supabase.from("conflicts")
-      .select("id, escalation, summary, enemy_allies")
-      .eq("campaign_id", campaign_id).eq("enemy", enemy)
-      .in("status", ["active", "escalated"]).maybeSingle();
+    const { data: openWars2 } = await supabase.from("conflicts")
+      .select("id, enemy, theater, escalation, summary, enemy_allies, status")
+      .eq("campaign_id", campaign_id).in("status", ["active", "escalated"]);
+    const existingConf = findExistingWar(openWars2 || [], enemy);
 
     if (existingConf) {
       // Already at war with this country — just escalate.
@@ -3004,11 +3055,11 @@ async function militaryAction(supabase: any, payload: any) {
     return { ok: true, war_started: false, note: "Target could not be resolved to a country; action logged but no war started." };
   }
 
-  // Existing active conflict against this country?
-  const { data: existingConf } = await supabase.from("conflicts")
-    .select("id, escalation, public_support, summary")
-    .eq("campaign_id", campaign_id).eq("enemy", actor.country)
-    .in("status", ["active", "escalated"]).maybeSingle();
+  // Existing active conflict against this country (fuzzy match across all open wars)?
+  const { data: openWars } = await supabase.from("conflicts")
+    .select("id, enemy, theater, escalation, public_support, summary, status")
+    .eq("campaign_id", campaign_id).in("status", ["active", "escalated"]);
+  const existingConf = findExistingWar(openWars || [], actor.country, target);
 
   if (existingConf) {
     // Just escalate the existing war + log a strike event (one-war-per-country cap)
@@ -3150,9 +3201,10 @@ Active conflicts: ${JSON.stringify(((c.active_events || []) as any[]).slice(0, 4
   let newConflictId: string | null = null;
   if (r.new_conflict?.enemy && isValidWarCountry(r.new_conflict.enemy)) {
     const nc = r.new_conflict;
-    const { data: dupConf } = await supabase.from("conflicts")
-      .select("id").eq("campaign_id", campaign_id).ilike("enemy", nc.enemy)
-      .in("status", ["active","escalated"]).maybeSingle();
+    const { data: openWars3 } = await supabase.from("conflicts")
+      .select("id, enemy, theater, status").eq("campaign_id", campaign_id)
+      .in("status", ["active","escalated"]);
+    const dupConf = findExistingWar(openWars3 || [], nc.enemy, nc.theater);
     if (dupConf) { newConflictId = dupConf.id; }
     else {
       const { data: created } = await supabase.from("conflicts").insert({
