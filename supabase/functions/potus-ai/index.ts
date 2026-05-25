@@ -219,6 +219,9 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
   let lastStatus = 0;
 
   // Try each key. On 429/quota/auth → rotate. On 5xx → small backoff + retry SAME key once.
+  let rateLikeFailures = 0;
+  // Try each key. On 429/quota/auth → rotate. On 5xx → small backoff + retry SAME key once.
+  // Bail to Lovable fallback after 2 rate-like failures so we don't burn 10s+ rotating through dead keys.
   outer: for (let k = 0; k < keys.length; k++) {
     const apiKey = keys[k];
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -236,6 +239,8 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
       const isAuth = res.status === 401 || res.status === 403;
       if (isRateOrQuota || isAuth) {
         console.log(`Groq key #${k + 1}/${keys.length} hit ${res.status} (${isAuth ? "auth" : "rate/quota"}), rotating`);
+        if (isRateOrQuota) rateLikeFailures++;
+        if (rateLikeFailures >= 2) { console.log("2+ rate-like Groq failures; bailing to Lovable fallback early"); break outer; }
         continue outer;
       }
       if (res.status === 503 || res.status === 500) {
@@ -1123,9 +1128,9 @@ async function advanceWeek(supabase: any, campaignId: string) {
   const { data: recentForeignChats } = await supabase
     .from("chat_messages").select("content, role, created_at, world_actor_id, sender_name")
     .eq("campaign_id", campaignId).not("world_actor_id", "is", null)
-    .order("created_at", { ascending: false }).limit(30);
-  const foreignChatDigest = (recentForeignChats || []).slice(0, 18).reverse()
-    .map((m: any) => `${m.role === "user" ? "POTUS" : (m.sender_name || "Leader")}: ${String(m.content || "").slice(0, 140)}`)
+    .order("created_at", { ascending: false }).limit(12);
+  const foreignChatDigest = (recentForeignChats || []).slice(0, 8).reverse()
+    .map((m: any) => `${m.role === "user" ? "POTUS" : (m.sender_name || "Leader")}: ${String(m.content || "").slice(0, 110)}`)
     .join(" | ");
 
   // Cabinet chat memory (recent persuasion / orders / arguments)
@@ -1133,8 +1138,8 @@ async function advanceWeek(supabase: any, campaignId: string) {
     .from("chat_messages").select("content, role, sender_name, sender_role")
     .eq("campaign_id", campaignId).not("cabinet_member_id", "is", null)
     .order("created_at", { ascending: false }).limit(20);
-  const cabinetChatDigest = (recentCabChats || []).slice(0, 14).reverse()
-    .map((m: any) => `${m.role === "user" ? "POTUS" : (m.sender_name || "Cabinet")}: ${String(m.content || "").slice(0, 120)}`)
+  const cabinetChatDigest = (recentCabChats || []).slice(0, 6).reverse()
+    .map((m: any) => `${m.role === "user" ? "POTUS" : (m.sender_name || "Cabinet")}: ${String(m.content || "").slice(0, 100)}`)
     .join(" | ");
 
   // Recent SOTU + ai/player resolutions (so AI knows what's been said + voted)
@@ -1152,7 +1157,8 @@ async function advanceWeek(supabase: any, campaignId: string) {
   const sys = `You are the simulation engine for a US presidential strategy game. Be specific, dramatic, plausible. Always return via the tool. Keep prose tight.
 Produce a NARRATIVE_RECAP of 1-2 short paragraphs naming foreign leaders who reacted.
 EVERY staff id listed MUST appear in staff_actions with a real action AND a tweet (their tweet appears on their profile).
-Generate 8-10 KEY_LEADER_REACTIONS — always include any country named in events, decisions or active conflicts. Use relation_delta -15..+15.
+Generate 4-6 KEY_LEADER_REACTIONS — always include any country named in events, decisions or active conflicts. Use relation_delta -15..+15. (These power foreign-relation shifts only; they are NOT shown to the player.)
+STATE_APPROVAL: return ONLY the states whose approval moved meaningfully this week (>=3pt swing). Omit unchanged states — the server carries those forward. Aim for 4-15 entries on a typical week, more if a national crisis broke.
 Generate INBOX_MESSAGES (2-5 total): MUST include at least 1 from a CABINET/STAFF member (sender_kind 'cabinet') AND at least 1 from a foreign leader (sender_kind 'world_actor'). Total unread is currently ${unreadCount}; keep total <= 10. Inbox messages MUST reference the specific events/wars/decisions of the LAST 2-3 weeks (use the recent context provided).
 DO NOT REPEAT recent events or headlines (lists provided in user message). Every event title + headline MUST be NEW wording and a NEW situation. If you must continue a prior story, give it a fresh angle/title.
 STAT_DELTAS MUST BE STRONGLY REACTIVE. Approval should swing meaningfully (±3..12) based on actions/events. A controversial executive order, war escalation, scandal, or strike — even from a popular leader — must move approval. NEVER let approval stay pinned at 100 just because the leader is "popular"; sustained absolute power generates resistance, scandal, or fatigue. Random apathy/scandal noise of ±0.5..2 every quiet week. Bold weeks: gdp_growth ±0.3..1.5, unemployment ±0.2..0.8, inflation ±0.2..0.7, market_index ±2..8%, consumer_confidence ±3..10.
@@ -1227,15 +1233,12 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
           summary: { type: "string" },
           narrative_recap: { type: "string" },
           headlines: { type: "array", items: { type: "string" } },
-          state_approval: { type: "object", description: "Approval 0-100 for each of: " + STATES.join(","), additionalProperties: { type: "integer" } },
-          key_leader_reactions: { type: "array", description: "AT LEAST 12 reactions; always include P5 and any country named in events or decisions. Use bigger relation_delta swings (-15 to +15).", items: { type: "object", properties: {
+          state_approval: { type: "object", description: "Only states whose approval changed >=3pts this week. Omit unchanged states.", additionalProperties: { type: "integer" } },
+          key_leader_reactions: { type: "array", description: "4-6 reactions. Always include any country named in events or active conflicts. Use relation_delta -15..+15.", items: { type: "object", properties: {
             actor: { type: "string" }, country_or_org: { type: "string" },
             stance: { type: "string", enum: ["supportive","critical","neutral","alarmed","hostile"] },
             quote: { type: "string" }, relation_delta: { type: "integer" },
           }, required: ["actor","country_or_org","stance","quote","relation_delta"] } },
-          voter_comments: { type: "array", description: "8 short voter comments (one per voter type provided).", items: { type: "object", properties: {
-            voter_type: { type: "string" }, sentiment: { type: "string", enum: ["love","approve","mixed","disapprove","outraged"] }, comment: { type: "string" },
-          }, required: ["voter_type","sentiment","comment"] } },
 
           staff_actions: { type: "array", description: "AT LEAST 60% of staff. Each item one action + one tweet. ~30-50% should include stat_impact reflecting an autonomous initiative the secretary executed this week (SecDef shifts military stockpiles/readiness/morale, Treasury moves gdp/inflation/debt/market_index, AG/DHS approval/consumer_confidence, Energy/Commerce gdp_growth/inflation, etc.). A secretary may only touch their own portfolio. STAFF ARE NOT PERFECT — when a staff member's approval is below ~55, or they're inexperienced/amateurish per their persona, they SHOULD occasionally make a mistake this week (set the optional `mistake` object). Higher approval/competence = mostly competent. Aim for 1-3 mistakes per week across all staff, more if many are low-approval.", items: { type: "object", properties: {
             member_id: { type: "string" }, action: { type: "string" },
@@ -1381,31 +1384,34 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
             description: { type: "string", description: "2-3 sentences of resolution text" },
           }, required: ["sponsor","body","title","description"] } },
         },
-        required: ["score","summary","narrative_recap","headlines","state_approval","key_leader_reactions","voter_comments","staff_actions","stat_deltas","situation_report","global_rankings","events"],
+        required: ["score","summary","narrative_recap","headlines","staff_actions","stat_deltas","events"],
       },
     },
   };
 
   const result = await callAI([{ role: "system", content: sys }, { role: "user", content: userMsg }], { tool });
 
-  // Backstop: every week must have headlines + state_approval, even if the AI omits them.
+  // Backstop: every week must have headlines + state_approval. State approval is sparse from the AI now
+  // (only changed states); merge into previous values + tiny jitter for the rest.
   const STATE_LIST = STATES;
-  const fallbackStateApproval = () => {
-    const base = (c.state_approval && Object.keys(c.state_approval).length) ? c.state_approval : {};
-    const out: Record<string, number> = {};
-    for (const s of STATE_LIST) {
-      const prev = typeof base[s] === "number" ? base[s] : Math.round(c.approval || 50);
-      out[s] = clamp(prev + Math.round((Math.random() - 0.5) * 4), 0, 100);
+  const prevStateBase: Record<string, number> = (c.state_approval && Object.keys(c.state_approval).length)
+    ? { ...(c.state_approval as Record<string, number>) }
+    : {};
+  const changedStates = (result.state_approval && typeof result.state_approval === "object") ? result.state_approval : {};
+  const mergedStateApproval: Record<string, number> = {};
+  for (const s of STATE_LIST) {
+    if (typeof changedStates[s] === "number") {
+      mergedStateApproval[s] = clamp(Math.round(changedStates[s]), 0, 100);
+    } else {
+      const prev = typeof prevStateBase[s] === "number" ? prevStateBase[s] : Math.round(c.approval || 50);
+      mergedStateApproval[s] = clamp(prev + Math.round((Math.random() - 0.5) * 2), 0, 100);
     }
-    return out;
-  };
+  }
   const ensuredHeadlines = (Array.isArray(result.headlines) && result.headlines.length > 0)
     ? result.headlines
     : [`Week ${week}: ${String(result.summary || "President weighs major decisions").slice(0, 120)}`,
        `White House briefing: stats shift as nation reacts to week ${week}`];
-  const ensuredStateApproval = (result.state_approval && Object.keys(result.state_approval).length > 0)
-    ? result.state_approval
-    : fallbackStateApproval();
+  const ensuredStateApproval = mergedStateApproval;
   result.headlines = ensuredHeadlines;
   result.state_approval = ensuredStateApproval;
 
@@ -1442,7 +1448,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     headlines: ensuredHeadlines,
     state_approval: ensuredStateApproval,
     global_reactions: result.key_leader_reactions || [],
-    voter_comments: result.voter_comments || [],
+    voter_comments: [],
     stat_deltas: result.stat_deltas || {},
     events: result.events || [],
     military_outcomes: result.military_outcomes || [],
@@ -1765,7 +1771,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     seenSponsors.add(key);
     return true;
   }).slice(0, 2);
-  for (const ar of uniqueAiRes) {
+  await Promise.all(uniqueAiRes.map(async (ar: any) => {
     const { data: newRes } = await supabase.from("un_resolutions").insert({
       campaign_id: campaignId, week, body: ar.body === "security" ? "security" : "general",
       sponsor: ar.sponsor, sponsor_is_player: false,
@@ -1775,7 +1781,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     if (newRes) {
       try { await tallyResolution(supabase, campaignId, newRes.id); } catch (e) { console.error("ai resolution tally:", e); }
     }
-  }
+  }));
 
 
 
