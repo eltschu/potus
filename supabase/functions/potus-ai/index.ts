@@ -3201,9 +3201,10 @@ Active conflicts: ${JSON.stringify(((c.active_events || []) as any[]).slice(0, 4
   let newConflictId: string | null = null;
   if (r.new_conflict?.enemy && isValidWarCountry(r.new_conflict.enemy)) {
     const nc = r.new_conflict;
-    const { data: dupConf } = await supabase.from("conflicts")
-      .select("id").eq("campaign_id", campaign_id).ilike("enemy", nc.enemy)
-      .in("status", ["active","escalated"]).maybeSingle();
+    const { data: openWars3 } = await supabase.from("conflicts")
+      .select("id, enemy, theater, status").eq("campaign_id", campaign_id)
+      .in("status", ["active","escalated"]);
+    const dupConf = findExistingWar(openWars3 || [], nc.enemy, nc.theater);
     if (dupConf) { newConflictId = dupConf.id; }
     else {
       const { data: created } = await supabase.from("conflicts").insert({
