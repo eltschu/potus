@@ -1443,7 +1443,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     headlines: ensuredHeadlines,
     state_approval: ensuredStateApproval,
     global_reactions: result.key_leader_reactions || [],
-    voter_comments: result.voter_comments || [],
+    voter_comments: [],
     stat_deltas: result.stat_deltas || {},
     events: result.events || [],
     military_outcomes: result.military_outcomes || [],
