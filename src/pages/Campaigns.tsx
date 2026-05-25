@@ -43,6 +43,80 @@ const CABINET_ARCHETYPES: { key: string; label: string; desc: string; emoji: str
   { key: "loyalists", label: "Loyalists First", desc: "Devoted to you. Some skilled, many not — blinded by loyalty.", emoji: "🤝" },
 ];
 
+type Scenario = {
+  key: string; label: string; emoji: string; desc: string;
+  statOverrides?: Record<string, number>;
+  relationOverrides?: Record<string, number>;
+  approval?: number;
+  events: { title: string; description: string; severity: string }[];
+};
+
+const SCENARIOS: Scenario[] = [
+  {
+    key: "peacetime", label: "Peace & Prosperity", emoji: "🌅",
+    desc: "Stable economy, friendly allies, no crises. A clean slate to build your legacy.",
+    events: [],
+  },
+  {
+    key: "recession", label: "Economic Downfall", emoji: "📉",
+    desc: "Markets crashed weeks before inauguration. Unemployment surging, debt out of control.",
+    statOverrides: { gdp_growth: -2.4, unemployment: 8.7, inflation: 6.5, consumer_confidence: 32, market_index: -18, national_debt_trillion: 38.2 },
+    approval: 44,
+    events: [
+      { title: "Banking Sector in Freefall", description: "Three regional banks collapsed last week. Treasury demands an emergency response.", severity: "critical" },
+      { title: "Mass Layoffs Sweep the Rust Belt", description: "Major auto and steel employers announce 80,000+ job cuts.", severity: "high" },
+    ],
+  },
+  {
+    key: "epidemic", label: "Global Pandemic", emoji: "🦠",
+    desc: "A novel pathogen is spreading fast. Hospitals overwhelmed, schools shuttered, public terrified.",
+    statOverrides: { gdp_growth: -1.2, unemployment: 6.5, consumer_confidence: 38 },
+    relationOverrides: { China: 25 },
+    approval: 48,
+    events: [
+      { title: "Outbreak Declared National Emergency", description: "CDC reports exponential case growth in 14 states. ICU capacity at 90%.", severity: "critical" },
+      { title: "Vaccine Race Underway", description: "Pharma giants compete for federal contracts. Public demands answers.", severity: "high" },
+      { title: "Border Closure Pressure", description: "Governors demand travel restrictions. Allies furious.", severity: "moderate" },
+    ],
+  },
+  {
+    key: "worldwar", label: "Brink of World War", emoji: "⚔️",
+    desc: "Great powers mobilizing. Treaty obligations dragging the US toward open conflict.",
+    statOverrides: { market_index: -8, consumer_confidence: 42 },
+    relationOverrides: { Russia: 12, China: 22, "United Kingdom": 88, France: 84, Germany: 80, Japan: 86 },
+    approval: 55,
+    events: [
+      { title: "Russian Forces Cross NATO Border", description: "Article 5 invoked. Allies demand US troop commitments within 72 hours.", severity: "critical" },
+      { title: "Chinese Naval Buildup in Taiwan Strait", description: "Pacific Command requests rules of engagement.", severity: "critical" },
+      { title: "Draft Reinstatement Bill Filed", description: "Hawkish senators push for mandatory service. Streets erupt.", severity: "high" },
+    ],
+  },
+  {
+    key: "terror", label: "Terror Wave", emoji: "💣",
+    desc: "Coordinated attacks on US soil. Intelligence agencies scrambling, civil liberties on the line.",
+    statOverrides: { consumer_confidence: 40, market_index: -6 },
+    relationOverrides: { "Saudi Arabia": 45, Israel: 78 },
+    approval: 58,
+    events: [
+      { title: "Coordinated Attacks Hit Three Cities", description: "Death toll rising. FBI requests sweeping surveillance powers.", severity: "critical" },
+      { title: "Sleeper Cells Identified in Suburbs", description: "DHS demands warrantless detention authority.", severity: "high" },
+      { title: "Public Demands Retaliation", description: "Polls show 71% support military strikes — target unclear.", severity: "high" },
+    ],
+  },
+  {
+    key: "civil_unrest", label: "Civil Unrest", emoji: "🔥",
+    desc: "Cities on fire. Polarization at historic highs. Half the country thinks you stole the election.",
+    statOverrides: { consumer_confidence: 35 },
+    approval: 41,
+    events: [
+      { title: "National Guard Deployed in 6 States", description: "Governors split on federal intervention. Protests turning violent.", severity: "critical" },
+      { title: "Domestic Extremism Surges", description: "FBI warns of armed militias organizing openly.", severity: "high" },
+      { title: "Supreme Court Legitimacy Crisis", description: "Both parties refuse to accept upcoming rulings.", severity: "moderate" },
+    ],
+  },
+];
+
+
 export default function Campaigns() {
   const { signOut, user } = useAuth();
   const navigate = useNavigate();
