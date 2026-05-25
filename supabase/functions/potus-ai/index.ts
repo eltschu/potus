@@ -2954,7 +2954,7 @@ async function militaryAction(supabase: any, payload: any) {
         enemy_forces: { type: "object", description: "Plausible enemy military for the country: {troops, tanks, aircraft, ships, submarines}" },
         opening_summary: { type: "string" },
         objective: { type: "string" },
-      }, required: ["theater","escalation","us_deployed","enemy_forces","opening_summary","objective"] } } } },
+      }, required: ["theater","escalation","us_deployed","enemy_forces","opening_summary","objective"] } } }, fast: true, max_tokens: 400 },
     );
   } catch (e) {
     warSpec = {
