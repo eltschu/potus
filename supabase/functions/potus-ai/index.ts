@@ -1386,24 +1386,27 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
 
   const result = await callAI([{ role: "system", content: sys }, { role: "user", content: userMsg }], { tool });
 
-  // Backstop: every week must have headlines + state_approval, even if the AI omits them.
+  // Backstop: every week must have headlines + state_approval. State approval is sparse from the AI now
+  // (only changed states); merge into previous values + tiny jitter for the rest.
   const STATE_LIST = STATES;
-  const fallbackStateApproval = () => {
-    const base = (c.state_approval && Object.keys(c.state_approval).length) ? c.state_approval : {};
-    const out: Record<string, number> = {};
-    for (const s of STATE_LIST) {
-      const prev = typeof base[s] === "number" ? base[s] : Math.round(c.approval || 50);
-      out[s] = clamp(prev + Math.round((Math.random() - 0.5) * 4), 0, 100);
+  const prevStateBase: Record<string, number> = (c.state_approval && Object.keys(c.state_approval).length)
+    ? { ...(c.state_approval as Record<string, number>) }
+    : {};
+  const changedStates = (result.state_approval && typeof result.state_approval === "object") ? result.state_approval : {};
+  const mergedStateApproval: Record<string, number> = {};
+  for (const s of STATE_LIST) {
+    if (typeof changedStates[s] === "number") {
+      mergedStateApproval[s] = clamp(Math.round(changedStates[s]), 0, 100);
+    } else {
+      const prev = typeof prevStateBase[s] === "number" ? prevStateBase[s] : Math.round(c.approval || 50);
+      mergedStateApproval[s] = clamp(prev + Math.round((Math.random() - 0.5) * 2), 0, 100);
     }
-    return out;
-  };
+  }
   const ensuredHeadlines = (Array.isArray(result.headlines) && result.headlines.length > 0)
     ? result.headlines
     : [`Week ${week}: ${String(result.summary || "President weighs major decisions").slice(0, 120)}`,
        `White House briefing: stats shift as nation reacts to week ${week}`];
-  const ensuredStateApproval = (result.state_approval && Object.keys(result.state_approval).length > 0)
-    ? result.state_approval
-    : fallbackStateApproval();
+  const ensuredStateApproval = mergedStateApproval;
   result.headlines = ensuredHeadlines;
   result.state_approval = ensuredStateApproval;
 
