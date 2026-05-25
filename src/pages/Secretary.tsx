@@ -18,6 +18,7 @@ import { SecWeekResultDialog } from "@/components/secretary/SecWeekResultDialog"
 import { SecDeptBoard } from "@/components/secretary/SecDeptBoard";
 import { StatsRibbon } from "@/components/oval/StatsRibbon";
 import { SituationRoomDialog } from "@/components/oval/SituationRoomDialog";
+import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 export default function Secretary({ campaign: campaignProp }: { campaign?: any }) {
   const { id } = useParams<{ id: string }>();
