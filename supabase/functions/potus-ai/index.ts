@@ -3411,7 +3411,7 @@ You're talking to your ${def?.short || c.secretary_role}, ${c.player_name}. Stay
   // The latest user message is already inserted by client; ensure it's there
   if (msgs[msgs.length - 1]?.role !== "user") msgs.push({ role: "user", content: message });
 
-  const reply = await callAI(msgs);
+  const reply = await callAI(msgs, { fast: true, max_tokens: 400 });
   await supabase.from("chat_messages").insert({
     campaign_id, scope: "potus_to_sec", role: "assistant",
     content: typeof reply === "string" ? reply : JSON.stringify(reply),
