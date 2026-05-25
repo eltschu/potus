@@ -23,6 +23,7 @@ import { GameOverDialog } from "@/components/oval/GameOverDialog";
 import { UNDialog } from "@/components/oval/UNDialog";
 import { InboxDialog } from "@/components/oval/InboxDialog";
 import { EventResponseDialog } from "@/components/oval/EventResponseDialog";
+import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 export default function Oval() {
   const { id } = useParams<{ id: string }>();
