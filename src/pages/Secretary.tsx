@@ -29,6 +29,7 @@ export default function Secretary({ campaign: campaignProp }: { campaign?: any }
   const [showResult, setShowResult] = useState(false);
   const [openDialog, setOpenDialog] = useState<null | "twitter" | "cabinet" | "foreign" | "inbox" | "history" | "potus" | "stats" | "sitroom">(null);
   const [unreadInbox, setUnreadInbox] = useState(0);
+  const [rateLimited, setRateLimited] = useState(false);
 
   const load = async () => {
     if (!id) return;
