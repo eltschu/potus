@@ -7,8 +7,10 @@ const corsHeaders = {
 };
 
 // Groq (OpenAI-compatible) — used for ALL AI calls
-// llama-3.3-70b has 30K TPM (vs 8K for gpt-oss-120b) — needed for big prompts like advance_week
+// llama-3.3-70b for complex/structured tasks (advance_week, seeding, tool calls)
+// llama-3.1-8b-instant for lightweight conversational replies — ~5x faster, far cheaper
 const GROQ_MODEL = "llama-3.3-70b-versatile";
+const GROQ_FAST_MODEL = "llama-3.1-8b-instant";
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 
 // ===== Game timing constants (4-yr term) =====
@@ -177,7 +179,7 @@ function getGroqKeys(): string[] {
   return out;
 }
 
-async function callAI(messages: any[], opts: { json?: boolean; tool?: any } = {}) {
+async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?: boolean; max_tokens?: number } = {}) {
   const keys = getGroqKeys();
   if (keys.length === 0) throw new Error("No Groq API key configured (set NEW_API_KEY or GROQ_API_KEY[_2..6])");
 
@@ -186,7 +188,11 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any } = {}
     content: typeof m.content === "string" ? m.content : JSON.stringify(m.content),
   }));
 
-  const body: any = { model: GROQ_MODEL, messages: chatMessages, temperature: 0.8 };
+  // Tool calls want deterministic structure; plain chat wants warmth.
+  const temperature = opts.tool ? 0.4 : 0.8;
+  const model = opts.fast && !opts.tool ? GROQ_FAST_MODEL : GROQ_MODEL;
+  const body: any = { model, messages: chatMessages, temperature };
+  if (opts.max_tokens) body.max_tokens = opts.max_tokens;
 
   if (opts.tool) {
     body.tools = [{
@@ -2418,7 +2424,7 @@ NEVER repeat phrases, framings or arguments you've already used in this chat. Ea
     { role: "system", content: sys },
     ...(history || []).map((h: any) => ({ role: h.role === "user" ? "user" : "assistant", content: h.content })),
     { role: "user", content: message },
-  ]);
+  ], { fast: true, max_tokens: 400 });
 
   await supabase.from("chat_messages").insert({
     campaign_id, cabinet_member_id: member_id, role: "assistant", content: reply,
@@ -3405,7 +3411,7 @@ You're talking to your ${def?.short || c.secretary_role}, ${c.player_name}. Stay
   // The latest user message is already inserted by client; ensure it's there
   if (msgs[msgs.length - 1]?.role !== "user") msgs.push({ role: "user", content: message });
 
-  const reply = await callAI(msgs);
+  const reply = await callAI(msgs, { fast: true, max_tokens: 400 });
   await supabase.from("chat_messages").insert({
     campaign_id, scope: "potus_to_sec", role: "assistant",
     content: typeof reply === "string" ? reply : JSON.stringify(reply),
