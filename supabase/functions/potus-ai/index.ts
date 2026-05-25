@@ -990,7 +990,7 @@ async function advanceWeek(supabase: any, campaignId: string) {
   const { data: gate, error: gateErr } = await supabase.rpc("try_consume_week_advance", { _campaign_id: campaignId });
   if (gateErr) throw new Error(gateErr.message);
   if (!gate?.ok) {
-    throw new Error("Weekly advance limit reached (5 per 24h). Ask an admin for bonus weeks.");
+    return { rate_limited: true, reason: gate?.reason || "quota_exceeded", message: "Weekly advance limit reached (5 per 24h)." };
   }
 
 
