@@ -2017,7 +2017,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     const { data: liveConflicts } = await supabase.from("conflicts")
       .select("*")
       .eq("campaign_id", campaignId)
-      .eq("status", "active");
+      .in("status", ["active", "escalated"]);
     for (const cf of (liveConflicts || [])) {
       await conductEnemyOperation(cf);
     }
