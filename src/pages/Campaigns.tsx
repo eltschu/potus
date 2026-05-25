@@ -163,20 +163,24 @@ export default function Campaigns() {
     if (mode === "secretary" && !deptKey) { toast.error("Pick a department first."); return; }
     setBusy(true);
     try {
+      const scenario = SCENARIOS.find(s => s.key === scenarioKey) || SCENARIOS[0];
+      const baseStats = {
+        gdp_growth: 2.1, unemployment: 4.0, inflation: 3.0,
+        national_debt_trillion: 34.5, consumer_confidence: 65,
+        market_index: 0, house_support: 215, senate_support: 50,
+      };
+      const baseRelations = { China: 45, Russia: 30, "United Kingdom": 80, France: 75, Germany: 78, Japan: 82, Israel: 70, "Saudi Arabia": 60, Mexico: 65, Canada: 88 };
       const baseInsert: any = {
         user_id: user!.id,
         party,
         home_state: state,
-        approval: 52,
-        stats: {
-          gdp_growth: 2.1, unemployment: 4.0, inflation: 3.0,
-          national_debt_trillion: 34.5, consumer_confidence: 65,
-          market_index: 0, house_support: 215, senate_support: 50,
-        },
-        foreign_relations: { China: 45, Russia: 30, "United Kingdom": 80, France: 75, Germany: 78, Japan: 82, Israel: 70, "Saudi Arabia": 60, Mexico: 65, Canada: 88 },
+        approval: mode === "potus" ? (scenario.approval ?? 52) : 52,
+        stats: { ...baseStats, ...(mode === "potus" ? (scenario.statOverrides || {}) : {}) },
+        foreign_relations: { ...baseRelations, ...(mode === "potus" ? (scenario.relationOverrides || {}) : {}) },
         congress: { house_dem: 213, house_rep: 222, senate_dem: 49, senate_rep: 51 },
         polling: {},
         state_approval: {},
+        active_events: mode === "potus" ? scenario.events : [],
         mode,
         values_positions: mode === "potus" ? values : {},
         cabinet_archetype: mode === "potus" ? archetype : "mixed",
@@ -193,7 +197,7 @@ export default function Campaigns() {
       if (error) throw error;
       if (mode === "potus") {
         supabase.functions.invoke("potus-ai", { body: { action: "seed_cabinet", campaign_id: data.id, archetype, values_positions: values } });
-        supabase.functions.invoke("potus-ai", { body: { action: "seed_world", campaign_id: data.id } });
+        supabase.functions.invoke("potus-ai", { body: { action: "seed_world", campaign_id: data.id, scenario: scenario.key, scenario_label: scenario.label } });
         toast.success(`${name} sworn in as President`);
       } else {
         // Seed cabinet (incl. president persona generation) + dept staff
