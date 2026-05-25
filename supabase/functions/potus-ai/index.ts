@@ -691,11 +691,16 @@ async function ensurePool(supabase: any, payload: any) {
 async function enrichBackstory(supabase: any, campaign_id: string, role: string, name: string, persona: string, party?: string) {
   try {
     const r = await callAI([
-      { role: "system", content: "You write a tight 2-3 sentence backstory for a US government official just appointed by the President — same length and density as a default cabinet bio. Mention hometown or background, 1-2 prior roles, and ideology/quirk. Specific, no clichés. Do NOT use a real living politician or celebrity as the person." },
+      { role: "system", content: "Write a 2-sentence backstory (max 280 characters total) for a newly appointed US official. Mention hometown/background and 1 prior role plus an ideology quirk. Be specific, no clichés. Do NOT name real living politicians or celebrities. Hard cap: 2 sentences." },
       { role: "user", content: `Role: ${role}. Name: ${name}. Party context: ${party || "—"}. Persona shorthand: ${persona}.` },
-    ]);
-    const text = typeof r === "string" ? r : (r?.backstory || "");
-    if (text && text.length > 60) {
+    ], { max_tokens: 140 });
+    let text = typeof r === "string" ? r : (r?.backstory || "");
+    if (text && text.length > 320) {
+      // Trim to first 2 sentences if model overshoots
+      const m = text.match(/^.*?[.!?](?:\s+.*?[.!?])?/);
+      if (m) text = m[0];
+    }
+    if (text && text.length > 40) {
       if (role === "UN Ambassador") {
         const { data: c } = await supabase.from("campaigns").select("un_ambassador").eq("id", campaign_id).single();
         const cur = c?.un_ambassador || {};
