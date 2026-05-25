@@ -945,8 +945,8 @@ async function tallyResolution(supabase: any, campaignId: string, resolutionId: 
           votes: { type: "array", items: { type: "object", properties: {
             country: { type: "string" },
             vote: { type: "string", enum: ["yes","no","abstain","veto"] },
-            comment: { type: "string", description: "1 sentence rationale in the leader's voice" },
-          }, required: ["country","vote","comment"] } },
+            comment: { type: "string", description: "ONLY for P5 (China, Russia, UK, France) — 1 sentence rationale. Leave empty/omit for everyone else." },
+          }, required: ["country","vote"] } },
           result_summary: { type: "string", description: "2-3 sentence dramatic recap of the vote outcome" },
         },
         required: ["votes","result_summary"],
@@ -954,9 +954,10 @@ async function tallyResolution(supabase: any, campaignId: string, resolutionId: 
     },
   };
 
-  const sys = `You simulate UN votes. Each voter votes in character based on their persona, relation to the US, and the resolution's content.
-Only ${P5_COUNTRIES.join(", ")} (the P5 minus the United States) may use 'veto' — and only on Security Council resolutions. Others use yes/no/abstain.
-Be plausible: hostile actors usually no/veto US-sponsored resolutions; allies usually yes; non-aligned often abstain.`;
+  const sys = `You simulate UN votes. Each voter votes in character based on persona, relation to the US, and the resolution.
+Only ${P5_COUNTRIES.join(", ")} (P5 minus US) may use 'veto' — and only on Security Council resolutions. Others use yes/no/abstain.
+Be plausible: hostile actors usually no/veto US-sponsored resolutions; allies usually yes; non-aligned often abstain.
+COMMENTS: Provide a 1-sentence rationale ONLY for P5 voters (China, Russia, United Kingdom, France). For ALL other countries, omit the comment field entirely — their vote alone is sufficient.`;
   const userMsg = `Resolution body: ${r.body === "security" ? "UN Security Council (P5 vetoes apply)" : "UN General Assembly (no vetoes)"}
 Sponsor: ${r.sponsor} (${r.sponsor_is_player ? "United States — the player" : "AI"})
 Title: ${r.title}
@@ -971,16 +972,17 @@ ${includePlayer && r.player_vote ? `\nPlayer (United States) voted: ${r.player_v
   await supabase.from("un_votes").delete().eq("resolution_id", resolutionId);
   const voteRows: any[] = (result.votes || []).map((v: any) => {
     const actor = voters.find((a: any) => a.country?.toLowerCase() === v.country?.toLowerCase());
+    const isP5 = P5_COUNTRIES.includes(v.country);
     return {
       resolution_id: resolutionId,
       voter_name: actor?.name || v.country,
       voter_country: v.country,
       vote: v.vote,
-      is_p5: P5_COUNTRIES.includes(v.country),
-      comment: v.comment,
+      is_p5: isP5,
+      comment: isP5 ? (v.comment || null) : null,
     };
   });
-  // Add player US vote
+  // Add US vote: player's choice if cast, else the UN Ambassador votes on their behalf.
   if (r.player_vote) {
     voteRows.push({
       resolution_id: resolutionId,
@@ -998,6 +1000,27 @@ ${includePlayer && r.player_vote ? `\nPlayer (United States) voted: ${r.player_v
       vote: "yes",
       is_p5: true,
       comment: "Sponsor's vote.",
+    });
+  } else {
+    // Ambassador auto-votes in the President's absence.
+    const { data: camp } = await supabase.from("campaigns").select("un_ambassador").eq("id", campaignId).maybeSingle();
+    const amb = camp?.un_ambassador || {};
+    const ambName = amb?.name || "US Ambassador to the UN";
+    // Simple heuristic: friendly-to-US resolutions get yes, hostile get no, otherwise abstain.
+    const otherUsVote = voteRows.find((v: any) => v.voter_country?.toLowerCase() === r.sponsor?.toLowerCase());
+    const sponsorActor = (actors || []).find((a: any) => a.country?.toLowerCase() === r.sponsor?.toLowerCase());
+    let ambVote: string = "abstain";
+    if (sponsorActor) {
+      if (sponsorActor.relation >= 65) ambVote = "yes";
+      else if (sponsorActor.relation <= 35) ambVote = (r.body === "security" && P5_COUNTRIES.includes("United States") ? "no" : "no");
+    }
+    voteRows.push({
+      resolution_id: resolutionId,
+      voter_name: ambName,
+      voter_country: "United States",
+      vote: ambVote,
+      is_p5: true,
+      comment: `Cast by ${ambName} on behalf of the President.`,
     });
   }
   if (voteRows.length) await supabase.from("un_votes").insert(voteRows);
@@ -1744,9 +1767,17 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
   }
 
   // 1c. AI-initiated UN resolutions (player can vote/veto in UN dialog)
-  for (const ar of (result.ai_resolutions || []).slice(0, 2)) {
-    if (!ar?.sponsor || !ar?.title) continue;
-    if ((ar.sponsor || "").toLowerCase().includes("united states")) continue;
+  // Limit: at most ONE resolution per sponsor country per week.
+  const seenSponsors = new Set<string>();
+  const uniqueAiRes = (result.ai_resolutions || []).filter((ar: any) => {
+    if (!ar?.sponsor || !ar?.title) return false;
+    const key = String(ar.sponsor).trim().toLowerCase();
+    if (!key || key.includes("united states")) return false;
+    if (seenSponsors.has(key)) return false;
+    seenSponsors.add(key);
+    return true;
+  }).slice(0, 2);
+  for (const ar of uniqueAiRes) {
     const { data: newRes } = await supabase.from("un_resolutions").insert({
       campaign_id: campaignId, week, body: ar.body === "security" ? "security" : "general",
       sponsor: ar.sponsor, sponsor_is_player: false,
@@ -1755,7 +1786,6 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     }).select().single();
     if (newRes) {
       try { await tallyResolution(supabase, campaignId, newRes.id); } catch (e) { console.error("ai resolution tally:", e); }
-      // No inbox spam — UN dialog shows pending votes. Player checks Turtle Bay themselves.
     }
   }
 
