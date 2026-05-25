@@ -118,6 +118,7 @@ export default function Campaigns() {
       if (error) throw error;
       if (mode === "potus") {
         supabase.functions.invoke("potus-ai", { body: { action: "seed_cabinet", campaign_id: data.id, archetype, values_positions: values } });
+        supabase.functions.invoke("potus-ai", { body: { action: "seed_world", campaign_id: data.id } });
         toast.success(`${name} sworn in as President`);
       } else {
         // Seed cabinet (incl. president persona generation) + dept staff
