@@ -239,6 +239,8 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
       const isAuth = res.status === 401 || res.status === 403;
       if (isRateOrQuota || isAuth) {
         console.log(`Groq key #${k + 1}/${keys.length} hit ${res.status} (${isAuth ? "auth" : "rate/quota"}), rotating`);
+        if (isRateOrQuota) rateLikeFailures++;
+        if (rateLikeFailures >= 2) { console.log("2+ rate-like Groq failures; bailing to Lovable fallback early"); break outer; }
         continue outer;
       }
       if (res.status === 503 || res.status === 500) {
