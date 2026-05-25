@@ -20,8 +20,12 @@ export const ForeignDialog = ({ campaign, onClose, autoOpenSender }: any) => {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const load = async () => {
-    const { data } = await supabase.from("world_actors").select("*").eq("campaign_id", campaign.id).order("relation", { ascending: false });
+    const [{ data }, { data: cf }] = await Promise.all([
+      supabase.from("world_actors").select("*").eq("campaign_id", campaign.id).order("relation", { ascending: false }),
+      supabase.from("conflicts").select("enemy,status").eq("campaign_id", campaign.id),
+    ]);
     setActors(data || []);
+    setConflicts(cf || []);
   };
   useEffect(() => { load(); }, [campaign.id]);
   useEffect(() => {
