@@ -179,7 +179,7 @@ function getGroqKeys(): string[] {
   return out;
 }
 
-async function callAI(messages: any[], opts: { json?: boolean; tool?: any } = {}) {
+async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?: boolean; max_tokens?: number } = {}) {
   const keys = getGroqKeys();
   if (keys.length === 0) throw new Error("No Groq API key configured (set NEW_API_KEY or GROQ_API_KEY[_2..6])");
 
@@ -188,7 +188,11 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any } = {}
     content: typeof m.content === "string" ? m.content : JSON.stringify(m.content),
   }));
 
-  const body: any = { model: GROQ_MODEL, messages: chatMessages, temperature: 0.8 };
+  // Tool calls want deterministic structure; plain chat wants warmth.
+  const temperature = opts.tool ? 0.4 : 0.8;
+  const model = opts.fast && !opts.tool ? GROQ_FAST_MODEL : GROQ_MODEL;
+  const body: any = { model, messages: chatMessages, temperature };
+  if (opts.max_tokens) body.max_tokens = opts.max_tokens;
 
   if (opts.tool) {
     body.tools = [{
