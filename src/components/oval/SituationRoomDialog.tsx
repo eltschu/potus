@@ -973,13 +973,21 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
 
       {isLive && (
         <div className="bg-zinc-900 border border-emerald-700/40 rounded p-3 space-y-2">
-          <div className="text-[10px] uppercase tracking-widest text-emerald-400 font-bold">☮ negotiate ceasefire / peace</div>
-          <Textarea value={terms} onChange={e=>setTerms(e.target.value)} rows={2} placeholder="Proposed terms (territorial concessions, prisoner exchange, withdrawal timeline…)"
+          <div className="text-[10px] uppercase tracking-widest text-emerald-400 font-bold">
+            {isCeasefire ? "☮ deepen ceasefire into lasting peace" : "☮ negotiate ceasefire / peace"}
+          </div>
+          {isCeasefire && (
+            <p className="text-[11px] text-emerald-300/80 leading-relaxed">
+              Push the truce toward a full settlement — territorial agreements, normalization, sanctions relief, withdrawal. Success closes the war for good.
+            </p>
+          )}
+          <Textarea value={terms} onChange={e=>setTerms(e.target.value)} rows={2}
+            placeholder={isCeasefire ? "Peace terms (recognition, withdrawal, reparations, normalization…)" : "Proposed terms (territorial concessions, prisoner exchange, withdrawal timeline…)"}
             className="bg-zinc-950 border-zinc-700 text-zinc-100 font-sans text-sm" />
           <Button onClick={negotiate} disabled={busy || !terms.trim()}
             className="w-full bg-emerald-700 hover:bg-emerald-600 text-white font-bold">
             {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Handshake className="w-4 h-4 mr-2" />}
-            OPEN NEGOTIATIONS
+            {isCeasefire ? "PURSUE FINAL PEACE" : "OPEN NEGOTIATIONS"}
           </Button>
         </div>
       )}
