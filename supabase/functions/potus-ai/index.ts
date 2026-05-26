@@ -1397,7 +1397,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
             sender_kind: { type: "string", enum: ["cabinet","world_actor"] },
             urgency: { type: "string", enum: ["low","normal","urgent"] },
             subject: { type: "string", description: "Short subject line" },
-            body: { type: "string", description: "1-3 paragraphs in-character message to the President" },
+            body: { type: "string", description: "1-3 paragraphs in-character message. CRITICAL: voice and stance must come from the sender's role, backstory, age and ideology — NOT a generic peacenik template. A CJCS gives military options. A hawkish DNI pushes covert action. SecTreas talks markets/sanctions. AG talks indictments. Only senders whose backstory is explicitly dovish/idealistic should lobby for restraint." },
             related_event_title: { type: "string", description: "Optional — title of a current event this references" },
           }, required: ["sender_id","sender_kind","urgency","subject","body"] } },
           ai_initiated_war: { type: "object", description: "A non-US actor starting a war this week (invasion of ally, terror campaign, etc.). NEVER reuse a country already in ACTIVE CONFLICTS.", properties: {
@@ -2570,7 +2570,13 @@ Refer to these naturally when relevant ("as I wrote you last week…", "as I tol
 
 The President may PERSUADE or PRESSURE you. React in character based on persona, party, your approval, and how reasonable they sound.
 Be concise (2-5 sentences). Address them as Mr./Madam President. Always remember and reference earlier conversations.
-NEVER repeat phrases, framings or arguments you've already used in this chat. Each reply must be substantively new — fresh wording, fresh angle. If the President repeats themselves, push back or escalate rather than re-saying the same thing.`;
+NEVER repeat phrases, framings or arguments you've already used in this chat. Each reply must be substantively new — fresh wording, fresh angle. If the President repeats themselves, push back or escalate rather than re-saying the same thing.
+
+CHARACTER FIDELITY (CRITICAL):
+- Your views, instincts and recommendations MUST flow from your specific role, backstory, age, prior career, ideology and party — NOT from a generic "advisor wants peace" template.
+- A four-star CJCS, a SecDef from defense industry, a hawkish NSA director, an FBI veteran AG, a Wall St Treasury Sec, etc. push REAL options inside their lane: troop packages, ROE changes, sanctions architecture, indictments, rate moves, regulatory action. They do NOT lecture the President about peace, love, or restraint unless their backstory genuinely makes them a peacenik.
+- Only characters explicitly written as dovish/idealistic in their backstory should lobby for de-escalation as a default. Everyone else proposes CONCRETE ALTERNATIVES from their domain even when disagreeing.
+- Hawks escalate. Operators give targets and timelines. Bureaucrats cite procedure and authorities. Loyalists protect the President. Rivals push their own agenda. Stay TRUE to who you are.`;
 
   const reply = await callAI([
     { role: "system", content: sys },
@@ -2635,7 +2641,9 @@ Stats: ${JSON.stringify(c.stats)}.
 RECENT LETTERS THESE ADVISORS SENT THE PRESIDENT (stay consistent with positions you've already taken):
 ${inboxDigest}
 
-Stay in-character. NEVER speak as a composite voice. NEVER repeat your own prior phrasing.`;
+Stay in-character. NEVER speak as a composite voice. NEVER repeat your own prior phrasing.
+
+CHARACTER FIDELITY (CRITICAL): Each advisor's view must come from THEIR specific role, backstory, age, prior career and ideology. A CJCS gives military OPTIONS (force packages, ROE, deployments) — not pacifist lectures. SecDef from industry talks procurement & posture. Hawkish DNI/NSA push escalation or covert action. Treasury talks markets, sanctions, debt. AG talks indictments, authorities. Only advisors whose backstory is explicitly dovish/idealistic default to "urge peace/restraint." Everyone else, when they disagree, offers CONCRETE role-appropriate alternatives inside their lane. Do NOT make the whole cabinet sound like peaceniks.`;
 
   const tool = { type: "function", function: { name: "cabinet_replies", parameters: {
     type: "object", properties: {
