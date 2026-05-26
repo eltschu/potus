@@ -1392,7 +1392,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
             us_casualties: { type: "integer", minimum: 0 }, enemy_casualties: { type: "integer", minimum: 0 },
             us_equipment_lost: { type: "object" }, enemy_equipment_lost: { type: "object" },
           }, required: ["order_id","success","outcome"] } },
-          inbox_messages: { type: "array", description: "2-5 AI-initiated contacts. Bias toward foreign leaders. Each must reference an existing staff member id OR world actor id.", items: { type: "object", properties: {
+          inbox_messages: { type: "array", description: "1-3 AI-initiated contacts MAX. Bias toward foreign leaders. NEVER more than ONE message per sender per week — pick the single most important voice from each person. Each must reference an existing staff member id OR world actor id.", items: { type: "object", properties: {
             sender_id: { type: "string", description: "MUST be a real id from STAFF or WORLD ACTORS list" },
             sender_kind: { type: "string", enum: ["cabinet","world_actor"] },
             urgency: { type: "string", enum: ["low","normal","urgent"] },
