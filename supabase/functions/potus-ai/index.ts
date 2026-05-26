@@ -3331,7 +3331,10 @@ async function conflictNegotiate(supabase: any, payload: any) {
       },
     },
   };
-  const sys = `You arbitrate a wartime negotiation. The enemy has its own incentives — they may refuse if winning, demand more if US is weak, or accept if exhausted.`;
+  const ceasefireCtx = cf.status === "ceasefire"
+    ? `\nCURRENT STATUS: CEASEFIRE in effect. Player is pursuing a deeper settlement to convert the truce into a lasting peace ("resolved"). Accept readily if terms are reasonable; only revert to "active" if terms are insulting or one-sided enough to provoke the enemy back to war.`
+    : `\nCURRENT STATUS: ${cf.status}. A successful negotiation typically yields "ceasefire"; a full peace ("resolved") requires generous or decisive terms.`;
+  const sys = `You arbitrate a wartime negotiation. The enemy has its own incentives — they may refuse if winning, demand more if US is weak, or accept if exhausted.${ceasefireCtx}`;
   const userMsg = `War: US vs ${cf.enemy} in ${cf.theater}. Week ${c.current_week}.
 US casualties: ${cf.us_casualties}. Enemy casualties: ${cf.enemy_casualties}. Escalation: ${cf.escalation}. Public support: ${cf.public_support}.
 US deployed: ${JSON.stringify(cf.us_deployed)}. Enemy forces: ${JSON.stringify(cf.enemy_forces)}.
