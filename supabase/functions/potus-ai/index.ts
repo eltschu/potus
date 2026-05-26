@@ -2489,11 +2489,15 @@ async function seedCampaignStaff(supabase: any, campaignId: string) {
     },
   );
 
-  const rows = (result.staff || []).map((s: any) => ({
-    campaign_id: campaignId, role: s.role, name: s.name,
-    persona: s.persona, backstory: s.backstory, effectiveness: s.effectiveness,
-    cost: CAMPAIGN_STAFF_DEFS.find(x => x.role === s.role)?.cost ?? 3,
-  }));
+  const rows = (result.staff || []).map((s: any) => {
+    const fixed = fixPersonaBackstory(s);
+    return {
+      campaign_id: campaignId, role: s.role, name: s.name,
+      persona: fixed.persona, backstory: fixed.backstory, effectiveness: s.effectiveness,
+      cost: CAMPAIGN_STAFF_DEFS.find(x => x.role === s.role)?.cost ?? 3,
+    };
+  });
+
   if (rows.length) await supabase.from("campaign_staff").insert(rows);
   await supabase.from("campaigns").update({ campaign_funds: 100 }).eq("id", campaignId);
   return { ok: true };
