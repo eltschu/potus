@@ -438,7 +438,7 @@ function WorldMapPanel({ campaign, actors, conflicts, actions, secretaryAdvisory
 
   const conflictByCountry = useMemo(() => {
     const m: Record<string, any> = {};
-    for (const c of conflicts) if (c.status === "active" || c.status === "escalated") m[(c.enemy || "").toLowerCase()] = c;
+    for (const c of conflicts) if (c.status === "active" || c.status === "escalated" || c.status === "ceasefire") m[(c.enemy || "").toLowerCase()] = c;
     return m;
   }, [conflicts]);
 
@@ -503,7 +503,7 @@ function OrdersPanel({ campaign, actors, conflicts, actions, secretaryAdvisory, 
 
   const conflictByCountry = useMemo(() => {
     const m: Record<string, any> = {};
-    for (const c of conflicts) if (c.status === "active" || c.status === "escalated") m[(c.enemy || "").toLowerCase()] = c;
+    for (const c of conflicts) if (c.status === "active" || c.status === "escalated" || c.status === "ceasefire") m[(c.enemy || "").toLowerCase()] = c;
     return m;
   }, [conflicts]);
 
