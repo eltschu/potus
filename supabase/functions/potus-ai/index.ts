@@ -1392,7 +1392,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
             us_casualties: { type: "integer", minimum: 0 }, enemy_casualties: { type: "integer", minimum: 0 },
             us_equipment_lost: { type: "object" }, enemy_equipment_lost: { type: "object" },
           }, required: ["order_id","success","outcome"] } },
-          inbox_messages: { type: "array", description: "2-5 AI-initiated contacts. Bias toward foreign leaders. Each must reference an existing staff member id OR world actor id.", items: { type: "object", properties: {
+          inbox_messages: { type: "array", description: "1-3 AI-initiated contacts MAX. Bias toward foreign leaders. NEVER more than ONE message per sender per week — pick the single most important voice from each person. Each must reference an existing staff member id OR world actor id.", items: { type: "object", properties: {
             sender_id: { type: "string", description: "MUST be a real id from STAFF or WORLD ACTORS list" },
             sender_kind: { type: "string", enum: ["cabinet","world_actor"] },
             urgency: { type: "string", enum: ["low","normal","urgent"] },
@@ -2063,7 +2063,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
   // Inbox messages from AI
   const validStaffIds = new Set((members || []).map((m: any) => m.id));
   const validActorIds = new Set((world || []).map((w: any) => w.id));
-  const inboxRows = (result.inbox_messages || []).slice(0, 5).map((im: any) => {
+  const inboxRows = (result.inbox_messages || []).slice(0, 3).map((im: any) => {
     const ok = im.sender_kind === "cabinet" ? validStaffIds.has(im.sender_id) : validActorIds.has(im.sender_id);
     if (!ok) return null;
     let senderName = "", senderRole = "", senderCountry = "";
@@ -2087,8 +2087,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     };
   }).filter(Boolean);
 
-  // De-spam: at most ONE inbox message per foreign country and per sender per week.
-  // Fixes the "Head of State of Russia + Putin personally" double-message bug.
+  // De-spam: at most ONE inbox message per sender AND per country per week.
   const seenCountry = new Set<string>();
   const seenSender = new Set<string>();
   const dedup: any[] = [];
@@ -2098,13 +2097,25 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     if (row._sender_id) seenSender.add(row._sender_id);
     if (row._country) seenCountry.add(row._country);
     const { _country, _sender_id, ...clean } = row;
-    dedup.push(clean);
+    dedup.push({ ...clean, _sender_id: row._sender_id });
   }
 
-  // Cap so total unread doesn't exceed 5
+  // Also exclude any sender who already sent something to the player THIS upcoming week.
+  if (dedup.length > 0) {
+    const senderIds = dedup.map((r: any) => r._sender_id).filter(Boolean);
+    const { data: already } = await supabase.from("inbox_messages")
+      .select("sender_id").eq("campaign_id", campaignId).eq("week", week + 1)
+      .in("sender_id", senderIds);
+    const taken = new Set((already || []).map((x: any) => x.sender_id));
+    for (let i = dedup.length - 1; i >= 0; i--) {
+      if (taken.has(dedup[i]._sender_id)) dedup.splice(i, 1);
+    }
+  }
+
+  // Cap so total unread doesn't exceed 10
   const room = Math.max(0, 10 - unreadCount);
   if (room > 0 && dedup.length > 0) {
-    const toInsert = dedup.slice(0, room);
+    const toInsert = dedup.slice(0, room).map(({ _sender_id, ...x }: any) => x);
     await supabase.from("inbox_messages").insert(toInsert);
     for (const row of toInsert) await mirrorInboxToChat(supabase, row);
   }
@@ -3345,9 +3356,9 @@ US deployed: ${JSON.stringify(cf.us_deployed)}. Enemy forces: ${JSON.stringify(c
 PRESIDENT'S PROPOSED TERMS: ${terms}`;
   const r = await callAI([{ role: "system", content: sys }, { role: "user", content: userMsg }], { tool });
 
-  // Safety net: if accepting from an existing ceasefire, force "resolved" — never stall at ceasefire.
+  // Safety net: if accepting from an existing ceasefire, ALWAYS upgrade to "resolved" — never stall.
   let finalStatus = r.new_status;
-  if (cf.status === "ceasefire" && r.accepted && finalStatus === "ceasefire") {
+  if (cf.status === "ceasefire" && r.accepted) {
     finalStatus = "resolved";
   }
 
