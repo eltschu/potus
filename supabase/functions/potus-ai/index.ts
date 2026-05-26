@@ -3345,9 +3345,9 @@ US deployed: ${JSON.stringify(cf.us_deployed)}. Enemy forces: ${JSON.stringify(c
 PRESIDENT'S PROPOSED TERMS: ${terms}`;
   const r = await callAI([{ role: "system", content: sys }, { role: "user", content: userMsg }], { tool });
 
-  // Safety net: if accepting from an existing ceasefire, force "resolved" — never stall at ceasefire.
+  // Safety net: if accepting from an existing ceasefire, ALWAYS upgrade to "resolved" — never stall.
   let finalStatus = r.new_status;
-  if (cf.status === "ceasefire" && r.accepted && finalStatus === "ceasefire") {
+  if (cf.status === "ceasefire" && r.accepted) {
     finalStatus = "resolved";
   }
 
