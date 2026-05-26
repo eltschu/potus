@@ -769,8 +769,29 @@ async function ensurePool(supabase: any, payload: any) {
   return { ok: true, candidates: all };
 }
 
+// Ensure persona is a short 2-3 word tagline and backstory is the longer text.
+// Models often invert these — if so, swap. Then force-cap persona length.
+function fixPersonaBackstory(x: { persona?: string; backstory?: string }) {
+  let persona = (x.persona || "").trim().replace(/^["']|["']$/g, "").trim();
+  let backstory = (x.backstory || "").trim().replace(/^["']|["']$/g, "").trim();
+  const looksLikeSentence = (s: string) => s.length > 40 || /[.!?]/.test(s) || s.split(/\s+/).length > 5;
+  // Swap if persona looks like a sentence and backstory is shorter / tagline-like
+  if (persona && backstory && looksLikeSentence(persona) && !looksLikeSentence(backstory)) {
+    [persona, backstory] = [backstory, persona];
+  }
+  // Hard cap persona at 4 words / 40 chars, strip trailing punctuation
+  if (persona) {
+    persona = persona.replace(/[.!?,;:]+$/g, "");
+    const words = persona.split(/\s+/);
+    if (words.length > 4) persona = words.slice(0, 4).join(" ");
+    if (persona.length > 40) persona = persona.slice(0, 40).trim();
+  }
+  return { persona, backstory };
+}
+
 // Generate a richer, multi-paragraph backstory after appointment.
 async function enrichBackstory(supabase: any, campaign_id: string, role: string, name: string, persona: string, party?: string) {
+
   try {
     const r = await callAI([
       { role: "system", content: "Write EXACTLY 3 sentences (450-650 characters total) of backstory for a newly appointed US official. Sentence 1: hometown, upbringing, education. Sentence 2: 1-2 specific prior roles or career milestones with concrete details (years, places, fights won/lost). Sentence 3: an ideology quirk, signature instinct, or personal grudge that will shape how they behave in this job. Be specific and vivid, no clichés, no hedging. Do NOT name real living politicians or celebrities. Plain prose only — no bullets, no labels, no quotes around the output." },
