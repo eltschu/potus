@@ -732,7 +732,7 @@ async function ensurePool(supabase: any, payload: any) {
 
   const result = await callAI(
     [
-      { role: "system", content: "Generate 4 distinct candidate options to fill a US government role. Each must be plausible, with a clear ideology, named career history, and unique flaws. Mix loyalists, technocrats, and risky picks. Use FICTIONAL names — do NOT deliberately reuse real living politicians, real officials, or celebrities." },
+      { role: "system", content: "Generate 4 distinct candidate options to fill a US government role. Each must be plausible, with a clear ideology, named career history, and unique flaws. Mix loyalists, technocrats, and risky picks. Use FICTIONAL names — do NOT deliberately reuse real living politicians, real officials, or celebrities.\n\nFIELD RULES (strict):\n- `persona`: a 2-3 WORD tagline only (e.g. 'pragmatic war hawk', 'idealistic populist', 'Wall St technocrat'). NEVER a sentence.\n- `backstory`: a single 1-sentence preview shown in the selection list. A fuller backstory is generated after appointment, so keep this tight." },
       { role: "user", content: `President: ${c.president_name} (${c.party}). Term: ${c.term_number}. Open role: ${role}. Generate 4 candidates.` },
     ],
     {
@@ -744,7 +744,9 @@ async function ensurePool(supabase: any, payload: any) {
             type: "object",
             properties: {
               candidates: { type: "array", items: { type: "object", properties: {
-                name: { type: "string" }, persona: { type: "string" }, backstory: { type: "string" },
+                name: { type: "string" },
+                persona: { type: "string", description: "2-3 word tagline only, e.g. 'pragmatic war hawk'. Never a sentence." },
+                backstory: { type: "string", description: "Single 1-sentence preview for the selection list." },
                 ideology: { type: "string" },
                 expected_approval: { type: "integer", minimum: 20, maximum: 80 },
               }, required: ["name","persona","backstory","ideology","expected_approval"] } },
@@ -771,16 +773,16 @@ async function ensurePool(supabase: any, payload: any) {
 async function enrichBackstory(supabase: any, campaign_id: string, role: string, name: string, persona: string, party?: string) {
   try {
     const r = await callAI([
-      { role: "system", content: "Write a 2-3 sentence backstory (roughly 320-520 characters) for a newly appointed US official. Cover: hometown/upbringing, 1-2 specific prior roles or career milestones, and an ideology quirk or signature instinct that shapes how they'll behave in this job. Be specific and vivid, no clichés. Do NOT name real living politicians or celebrities. Hard cap: 3 sentences." },
+      { role: "system", content: "Write EXACTLY 3 sentences (450-650 characters total) of backstory for a newly appointed US official. Sentence 1: hometown, upbringing, education. Sentence 2: 1-2 specific prior roles or career milestones with concrete details (years, places, fights won/lost). Sentence 3: an ideology quirk, signature instinct, or personal grudge that will shape how they behave in this job. Be specific and vivid, no clichés, no hedging. Do NOT name real living politicians or celebrities. Plain prose only — no bullets, no labels, no quotes around the output." },
       { role: "user", content: `Role: ${role}. Name: ${name}. Party context: ${party || "—"}. Persona shorthand: ${persona}.` },
-    ], { max_tokens: 260 });
+    ], { max_tokens: 400 });
     let text = typeof r === "string" ? r : (r?.backstory || "");
-    if (text && text.length > 620) {
-      // Trim to first 3 sentences if model overshoots
-      const m = text.match(/^.*?[.!?](?:\s+.*?[.!?]){0,2}/);
-      if (m) text = m[0];
-    }
-    if (text && text.length > 40) {
+    text = text.trim().replace(/^["']|["']$/g, "").trim();
+    // Trim to first 3 sentences if model overshoots
+    const m = text.match(/^.*?[.!?](?:\s+.*?[.!?]){0,2}/);
+    if (m) text = m[0];
+    if (text && text.length > 20) {
+      console.log(`enrichBackstory: role=${role} len=${text.length}`);
       if (role === "UN Ambassador") {
         const { data: c } = await supabase.from("campaigns").select("un_ambassador").eq("id", campaign_id).single();
         const cur = c?.un_ambassador || {};
@@ -792,6 +794,8 @@ async function enrichBackstory(supabase: any, campaign_id: string, role: string,
         await supabase.from("cabinet_members").update({ backstory: text })
           .eq("campaign_id", campaign_id).eq("role", role);
       }
+    } else {
+      console.log(`enrichBackstory: text too short (${text.length}) for role=${role}, skipping`);
     }
   } catch (e) {
     console.error("enrichBackstory failed:", e);
@@ -869,7 +873,7 @@ async function ensureUNPool(supabase: any, payload: any) {
 
   const result = await callAI(
     [
-      { role: "system", content: "Generate 4 distinct candidate options for US Ambassador to the United Nations. Mix career diplomats, retired generals, former senators, and outside-the-box picks (a CEO, an academic). Each gets a unique ideology, named career history, and clear flaws/strengths. Match the President's party leanings for political picks. Use FICTIONAL names — do NOT reuse real living diplomats, politicians, or celebrities." },
+      { role: "system", content: "Generate 4 distinct candidate options for US Ambassador to the United Nations. Mix career diplomats, retired generals, former senators, and outside-the-box picks (a CEO, an academic). Each gets a unique ideology, named career history, and clear flaws/strengths. Match the President's party leanings for political picks. Use FICTIONAL names — do NOT reuse real living diplomats, politicians, or celebrities.\n\nFIELD RULES (strict):\n- `persona`: a 2-3 WORD tagline only (e.g. 'hawkish career diplomat'). NEVER a sentence.\n- `backstory`: a single 1-sentence preview shown in the selection list. A fuller backstory is generated after appointment." },
       { role: "user", content: `President: ${c.president_name} (${c.party}). Term: ${c.term_number}. Open role: ${role}. Generate 4 candidates.` },
     ],
     {
@@ -881,7 +885,9 @@ async function ensureUNPool(supabase: any, payload: any) {
             type: "object",
             properties: {
               candidates: { type: "array", items: { type: "object", properties: {
-                name: { type: "string" }, persona: { type: "string" }, backstory: { type: "string" },
+                name: { type: "string" },
+                persona: { type: "string", description: "2-3 word tagline only. Never a sentence." },
+                backstory: { type: "string", description: "Single 1-sentence preview for the selection list." },
                 ideology: { type: "string" },
                 expected_approval: { type: "integer", minimum: 20, maximum: 80 },
               }, required: ["name","persona","backstory","ideology","expected_approval"] } },
@@ -2439,14 +2445,16 @@ async function seedCampaignStaff(supabase: any, campaignId: string) {
 
   const result = await callAI(
     [
-      { role: "system", content: "Generate 3 distinct candidate options for EACH campaign staff role. Use FICTIONAL names — do NOT reuse real living political operatives, strategists, or celebrities." },
+      { role: "system", content: "Generate 3 distinct candidate options for EACH campaign staff role. Use FICTIONAL names — do NOT reuse real living political operatives, strategists, or celebrities.\n\nFIELD RULES (strict):\n- `persona`: a 2-3 WORD tagline only (e.g. 'ruthless ad maker', 'data nerd'). NEVER a sentence.\n- `backstory`: a single 1-sentence preview shown in the selection list. A fuller 3-sentence backstory is generated automatically after the candidate is hired." },
       { role: "user", content: `For ${c.president_name}'s (${c.party}) re-election. Roles: ${CAMPAIGN_STAFF_DEFS.map(s => s.role).join(", ")}` },
     ],
     {
       tool: { type: "function", function: { name: "set_staff", parameters: {
         type: "object", properties: { staff: { type: "array", items: { type: "object", properties: {
-          role: { type: "string" }, name: { type: "string" }, persona: { type: "string" },
-          backstory: { type: "string" }, effectiveness: { type: "integer", minimum: 30, maximum: 95 },
+          role: { type: "string" }, name: { type: "string" },
+          persona: { type: "string", description: "2-3 word tagline only. Never a sentence." },
+          backstory: { type: "string", description: "Single 1-sentence preview." },
+          effectiveness: { type: "integer", minimum: 30, maximum: 95 },
         }, required: ["role","name","persona","backstory","effectiveness"] } } }, required: ["staff"],
       } } },
     },
