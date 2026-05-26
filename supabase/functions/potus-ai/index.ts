@@ -3332,7 +3332,11 @@ async function conflictNegotiate(supabase: any, payload: any) {
     },
   };
   const ceasefireCtx = cf.status === "ceasefire"
-    ? `\nCURRENT STATUS: CEASEFIRE in effect. Player is pursuing a deeper settlement to convert the truce into a lasting peace ("resolved"). Accept readily if terms are reasonable; only revert to "active" if terms are insulting or one-sided enough to provoke the enemy back to war.`
+    ? `\nCURRENT STATUS: CEASEFIRE in effect. The guns are already silent. The player is now pursuing a FULL FINAL SETTLEMENT to convert the truce into lasting peace.
+RULES FOR THIS NEGOTIATION:
+- If accepted=true, new_status MUST be "resolved" (lasting peace signed). Do NOT keep it as "ceasefire" — the ceasefire already exists, accepting means upgrading to a real peace deal.
+- Only return "active" or "escalated" if the terms are insulting enough to make the enemy walk away and resume fighting.
+- Reasonable, generous, or even neutral terms during an existing ceasefire SHOULD be accepted and resolved.`
     : `\nCURRENT STATUS: ${cf.status}. A successful negotiation typically yields "ceasefire"; a full peace ("resolved") requires generous or decisive terms.`;
   const sys = `You arbitrate a wartime negotiation. The enemy has its own incentives — they may refuse if winning, demand more if US is weak, or accept if exhausted.${ceasefireCtx}`;
   const userMsg = `War: US vs ${cf.enemy} in ${cf.theater}. Week ${c.current_week}.
@@ -3341,12 +3345,18 @@ US deployed: ${JSON.stringify(cf.us_deployed)}. Enemy forces: ${JSON.stringify(c
 PRESIDENT'S PROPOSED TERMS: ${terms}`;
   const r = await callAI([{ role: "system", content: sys }, { role: "user", content: userMsg }], { tool });
 
+  // Safety net: if accepting from an existing ceasefire, force "resolved" — never stall at ceasefire.
+  let finalStatus = r.new_status;
+  if (cf.status === "ceasefire" && r.accepted && finalStatus === "ceasefire") {
+    finalStatus = "resolved";
+  }
+
   await supabase.from("conflicts").update({
-    status: r.new_status,
+    status: finalStatus,
     escalation: clamp(cf.escalation + (r.escalation_delta || 0), 0, 100),
     public_support: clamp(cf.public_support + (r.public_support_delta || 0), 0, 100),
     summary: r.summary,
-    ended_week: (r.new_status === "resolved" || r.new_status === "ceasefire") ? c.current_week : cf.ended_week,
+    ended_week: (finalStatus === "resolved" || finalStatus === "ceasefire") ? c.current_week : cf.ended_week,
     updated_at: new Date().toISOString(),
   }).eq("id", conflict_id);
   await supabase.from("conflict_events").insert({
