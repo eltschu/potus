@@ -1397,7 +1397,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
             sender_kind: { type: "string", enum: ["cabinet","world_actor"] },
             urgency: { type: "string", enum: ["low","normal","urgent"] },
             subject: { type: "string", description: "Short subject line" },
-            body: { type: "string", description: "1-3 paragraphs in-character message to the President" },
+            body: { type: "string", description: "1-3 paragraphs in-character message. CRITICAL: voice and stance must come from the sender's role, backstory, age and ideology — NOT a generic peacenik template. A CJCS gives military options. A hawkish DNI pushes covert action. SecTreas talks markets/sanctions. AG talks indictments. Only senders whose backstory is explicitly dovish/idealistic should lobby for restraint." },
             related_event_title: { type: "string", description: "Optional — title of a current event this references" },
           }, required: ["sender_id","sender_kind","urgency","subject","body"] } },
           ai_initiated_war: { type: "object", description: "A non-US actor starting a war this week (invasion of ally, terror campaign, etc.). NEVER reuse a country already in ACTIVE CONFLICTS.", properties: {
