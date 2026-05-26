@@ -732,7 +732,7 @@ async function ensurePool(supabase: any, payload: any) {
 
   const result = await callAI(
     [
-      { role: "system", content: "Generate 4 distinct candidate options to fill a US government role. Each must be plausible, with a clear ideology, named career history, and unique flaws. Mix loyalists, technocrats, and risky picks. Use FICTIONAL names — do NOT deliberately reuse real living politicians, real officials, or celebrities." },
+      { role: "system", content: "Generate 4 distinct candidate options to fill a US government role. Each must be plausible, with a clear ideology, named career history, and unique flaws. Mix loyalists, technocrats, and risky picks. Use FICTIONAL names — do NOT deliberately reuse real living politicians, real officials, or celebrities.\n\nFIELD RULES (strict):\n- `persona`: a 2-3 WORD tagline only (e.g. 'pragmatic war hawk', 'idealistic populist', 'Wall St technocrat'). NEVER a sentence.\n- `backstory`: a single 1-sentence preview shown in the selection list. A fuller backstory is generated after appointment, so keep this tight." },
       { role: "user", content: `President: ${c.president_name} (${c.party}). Term: ${c.term_number}. Open role: ${role}. Generate 4 candidates.` },
     ],
     {
@@ -744,7 +744,9 @@ async function ensurePool(supabase: any, payload: any) {
             type: "object",
             properties: {
               candidates: { type: "array", items: { type: "object", properties: {
-                name: { type: "string" }, persona: { type: "string" }, backstory: { type: "string" },
+                name: { type: "string" },
+                persona: { type: "string", description: "2-3 word tagline only, e.g. 'pragmatic war hawk'. Never a sentence." },
+                backstory: { type: "string", description: "Single 1-sentence preview for the selection list." },
                 ideology: { type: "string" },
                 expected_approval: { type: "integer", minimum: 20, maximum: 80 },
               }, required: ["name","persona","backstory","ideology","expected_approval"] } },
