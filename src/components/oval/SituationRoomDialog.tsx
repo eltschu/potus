@@ -792,7 +792,7 @@ function ConflictsPanel({ campaign, conflicts, events, mil, onChange }: any) {
 }
 
 function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }: any) {
-  const [actionType, setActionType] = useState(ACTION_TYPES[0]);
+  const [actionType, setActionType] = useState(WAR_ACTION_TYPES[0]);
   const [objective, setObjective] = useState("");
   const [terms, setTerms] = useState("");
   const [busy, setBusy] = useState(false);
