@@ -438,7 +438,7 @@ function WorldMapPanel({ campaign, actors, conflicts, actions, secretaryAdvisory
 
   const conflictByCountry = useMemo(() => {
     const m: Record<string, any> = {};
-    for (const c of conflicts) if (c.status === "active" || c.status === "escalated") m[(c.enemy || "").toLowerCase()] = c;
+    for (const c of conflicts) if (c.status === "active" || c.status === "escalated" || c.status === "ceasefire") m[(c.enemy || "").toLowerCase()] = c;
     return m;
   }, [conflicts]);
 
@@ -503,7 +503,7 @@ function OrdersPanel({ campaign, actors, conflicts, actions, secretaryAdvisory, 
 
   const conflictByCountry = useMemo(() => {
     const m: Record<string, any> = {};
-    for (const c of conflicts) if (c.status === "active" || c.status === "escalated") m[(c.enemy || "").toLowerCase()] = c;
+    for (const c of conflicts) if (c.status === "active" || c.status === "escalated" || c.status === "ceasefire") m[(c.enemy || "").toLowerCase()] = c;
     return m;
   }, [conflicts]);
 
@@ -736,7 +736,8 @@ const STATUS_STYLE: Record<string, string> = {
   us_victory: "bg-emerald-600 text-white ring-2 ring-emerald-300",
   us_defeat: "bg-zinc-800 text-red-300 ring-2 ring-red-700",
 };
-const PAST_STATUSES = new Set(["ceasefire","resolved","us_victory","us_defeat"]);
+// Ceasefires are NOT past wars — they're frozen conflicts that can reignite or deepen into peace.
+const PAST_STATUSES = new Set(["resolved","us_victory","us_defeat"]);
 
 function ConflictsPanel({ campaign, conflicts, events, mil, onChange }: any) {
   const [showPast, setShowPast] = useState(false);
@@ -854,7 +855,8 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
   const us = conflict.us_deployed || {};
   const enemy = conflict.enemy_forces || {};
   const allKeys = Array.from(new Set([...Object.keys(us), ...Object.keys(enemy)]));
-  const isLive = !readOnly && (conflict.status === "active" || conflict.status === "escalated");
+  const isCeasefire = conflict.status === "ceasefire";
+  const isLive = !readOnly && (conflict.status === "active" || conflict.status === "escalated" || isCeasefire);
 
   return (
     <div className="space-y-3">
@@ -920,8 +922,15 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
       </div>
 
       {isLive && (
-        <div className="bg-zinc-900 border-2 border-amber-700/40 rounded p-3 space-y-2">
-          <div className="text-[10px] uppercase tracking-widest text-amber-400 font-bold">⚔ plan offensive / response</div>
+        <div className={`bg-zinc-900 border-2 ${isCeasefire ? "border-amber-600/60" : "border-amber-700/40"} rounded p-3 space-y-2`}>
+          <div className="text-[10px] uppercase tracking-widest text-amber-400 font-bold">
+            {isCeasefire ? "⚠ break ceasefire — resume warfare" : "⚔ plan offensive / response"}
+          </div>
+          {isCeasefire && (
+            <p className="text-[11px] text-amber-300/90 leading-relaxed">
+              Ceasefire is in effect. Issuing a strike order will <span className="font-bold">shatter the truce</span> and reignite active hostilities. Allies and the public will react.
+            </p>
+          )}
           <div className="grid sm:grid-cols-2 gap-2">
             <select value={actionType} onChange={e => setActionType(e.target.value)}
               className="bg-zinc-950 border border-zinc-700 rounded px-3 py-2 text-sm text-zinc-100 font-mono">
@@ -936,7 +945,7 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
           <Button onClick={issue} disabled={busy || !objective.trim()}
             className="w-full bg-red-700 hover:bg-red-600 text-white font-bold">
             {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Crosshair className="w-4 h-4 mr-2" />}
-            ISSUE ORDER (resolves on next week)
+            {isCeasefire ? "BREAK CEASEFIRE & ISSUE ORDER" : "ISSUE ORDER (resolves on next week)"}
           </Button>
         </div>
       )}
@@ -964,13 +973,21 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
 
       {isLive && (
         <div className="bg-zinc-900 border border-emerald-700/40 rounded p-3 space-y-2">
-          <div className="text-[10px] uppercase tracking-widest text-emerald-400 font-bold">☮ negotiate ceasefire / peace</div>
-          <Textarea value={terms} onChange={e=>setTerms(e.target.value)} rows={2} placeholder="Proposed terms (territorial concessions, prisoner exchange, withdrawal timeline…)"
+          <div className="text-[10px] uppercase tracking-widest text-emerald-400 font-bold">
+            {isCeasefire ? "☮ deepen ceasefire into lasting peace" : "☮ negotiate ceasefire / peace"}
+          </div>
+          {isCeasefire && (
+            <p className="text-[11px] text-emerald-300/80 leading-relaxed">
+              Push the truce toward a full settlement — territorial agreements, normalization, sanctions relief, withdrawal. Success closes the war for good.
+            </p>
+          )}
+          <Textarea value={terms} onChange={e=>setTerms(e.target.value)} rows={2}
+            placeholder={isCeasefire ? "Peace terms (recognition, withdrawal, reparations, normalization…)" : "Proposed terms (territorial concessions, prisoner exchange, withdrawal timeline…)"}
             className="bg-zinc-950 border-zinc-700 text-zinc-100 font-sans text-sm" />
           <Button onClick={negotiate} disabled={busy || !terms.trim()}
             className="w-full bg-emerald-700 hover:bg-emerald-600 text-white font-bold">
             {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Handshake className="w-4 h-4 mr-2" />}
-            OPEN NEGOTIATIONS
+            {isCeasefire ? "PURSUE FINAL PEACE" : "OPEN NEGOTIATIONS"}
           </Button>
         </div>
       )}

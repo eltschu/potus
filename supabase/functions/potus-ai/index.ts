@@ -3278,14 +3278,36 @@ Active conflicts: ${JSON.stringify(((c.active_events || []) as any[]).slice(0, 4
 async function conflictOrder(supabase: any, payload: any) {
   const { campaign_id, conflict_id, title, description, action_type, target, objective } = payload;
   const { data: c } = await supabase.from("campaigns").select("current_week").eq("id", campaign_id).single();
+  const { data: cf } = await supabase.from("conflicts").select("status, escalation, public_support, summary, enemy").eq("id", conflict_id).single();
   const finalTitle = action_type && target ? `${action_type} → ${target}` : (title || "Order");
   const finalDesc  = objective || description || "";
+
+  // If the war was in ceasefire, the player just shattered it.
+  if (cf?.status === "ceasefire") {
+    const newEsc = clamp((cf.escalation ?? 50) + 25, 60, 100);
+    const newSupport = clamp((cf.public_support ?? 50) - 8, 0, 100);
+    await supabase.from("conflicts").update({
+      status: newEsc >= 80 ? "escalated" : "active",
+      escalation: newEsc,
+      public_support: newSupport,
+      ended_week: null,
+      summary: `Ceasefire with ${cf.enemy} broken by US order: ${finalTitle}. Hostilities resumed.`,
+      updated_at: new Date().toISOString(),
+    }).eq("id", conflict_id);
+    await supabase.from("conflict_events").insert({
+      campaign_id, conflict_id, week: c.current_week, kind: "diplomacy",
+      title: "Ceasefire shattered",
+      description: `President authorized "${finalTitle}" against ${cf.enemy} while a ceasefire was in effect. The truce collapses; fighting resumes.`,
+      status: "completed",
+    });
+  }
+
   const { error } = await supabase.from("conflict_events").insert({
     campaign_id, conflict_id, week: c.current_week,
     kind: "player_action", title: finalTitle, description: finalDesc, status: "ordered",
   });
   if (error) throw error;
-  return { ok: true };
+  return { ok: true, ceasefire_broken: cf?.status === "ceasefire" };
 }
 
 
@@ -3309,7 +3331,10 @@ async function conflictNegotiate(supabase: any, payload: any) {
       },
     },
   };
-  const sys = `You arbitrate a wartime negotiation. The enemy has its own incentives — they may refuse if winning, demand more if US is weak, or accept if exhausted.`;
+  const ceasefireCtx = cf.status === "ceasefire"
+    ? `\nCURRENT STATUS: CEASEFIRE in effect. Player is pursuing a deeper settlement to convert the truce into a lasting peace ("resolved"). Accept readily if terms are reasonable; only revert to "active" if terms are insulting or one-sided enough to provoke the enemy back to war.`
+    : `\nCURRENT STATUS: ${cf.status}. A successful negotiation typically yields "ceasefire"; a full peace ("resolved") requires generous or decisive terms.`;
+  const sys = `You arbitrate a wartime negotiation. The enemy has its own incentives — they may refuse if winning, demand more if US is weak, or accept if exhausted.${ceasefireCtx}`;
   const userMsg = `War: US vs ${cf.enemy} in ${cf.theater}. Week ${c.current_week}.
 US casualties: ${cf.us_casualties}. Enemy casualties: ${cf.enemy_casualties}. Escalation: ${cf.escalation}. Public support: ${cf.public_support}.
 US deployed: ${JSON.stringify(cf.us_deployed)}. Enemy forces: ${JSON.stringify(cf.enemy_forces)}.
