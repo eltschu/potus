@@ -922,8 +922,15 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
       </div>
 
       {isLive && (
-        <div className="bg-zinc-900 border-2 border-amber-700/40 rounded p-3 space-y-2">
-          <div className="text-[10px] uppercase tracking-widest text-amber-400 font-bold">⚔ plan offensive / response</div>
+        <div className={`bg-zinc-900 border-2 ${isCeasefire ? "border-amber-600/60" : "border-amber-700/40"} rounded p-3 space-y-2`}>
+          <div className="text-[10px] uppercase tracking-widest text-amber-400 font-bold">
+            {isCeasefire ? "⚠ break ceasefire — resume warfare" : "⚔ plan offensive / response"}
+          </div>
+          {isCeasefire && (
+            <p className="text-[11px] text-amber-300/90 leading-relaxed">
+              Ceasefire is in effect. Issuing a strike order will <span className="font-bold">shatter the truce</span> and reignite active hostilities. Allies and the public will react.
+            </p>
+          )}
           <div className="grid sm:grid-cols-2 gap-2">
             <select value={actionType} onChange={e => setActionType(e.target.value)}
               className="bg-zinc-950 border border-zinc-700 rounded px-3 py-2 text-sm text-zinc-100 font-mono">
@@ -938,7 +945,7 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
           <Button onClick={issue} disabled={busy || !objective.trim()}
             className="w-full bg-red-700 hover:bg-red-600 text-white font-bold">
             {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Crosshair className="w-4 h-4 mr-2" />}
-            ISSUE ORDER (resolves on next week)
+            {isCeasefire ? "BREAK CEASEFIRE & ISSUE ORDER" : "ISSUE ORDER (resolves on next week)"}
           </Button>
         </div>
       )}
