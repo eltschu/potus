@@ -777,7 +777,7 @@ function ConflictsPanel({ campaign, conflicts, events, mil, onChange }: any) {
               </button>
             ))}
           </div>
-          {selected && <ConflictDetail conflict={selected} events={events.filter((e: any) => e.conflict_id === selected.id)} campaign={campaign} mil={mil} onChange={onChange} readOnly={showPast} />}
+          {selected && <ConflictDetail conflict={selected} events={events.filter((e: any) => e.conflict_id === selected.id)} campaign={campaign} mil={mil} onChange={onChange} readOnly={showPast && selected.status !== "ceasefire"} />}
         </>
       )}
 
