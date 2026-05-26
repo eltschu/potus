@@ -925,7 +925,7 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
           <div className="grid sm:grid-cols-2 gap-2">
             <select value={actionType} onChange={e => setActionType(e.target.value)}
               className="bg-zinc-950 border border-zinc-700 rounded px-3 py-2 text-sm text-zinc-100 font-mono">
-              {ACTION_TYPES.map(t => <option key={t}>{t}</option>)}
+              {WAR_ACTION_TYPES.map(t => <option key={t}>{t}</option>)}
             </select>
             <Input value={conflict.enemy} disabled
               className="bg-zinc-950 border-zinc-700 text-zinc-300 font-mono text-sm opacity-70" />
