@@ -19,6 +19,16 @@ const FRIENDLY_ACTIONS = [
   "Diplomatic Visit", "Peacekeeping Mission",
 ];
 const ACTION_TYPES = [...HOSTILE_ACTIONS, ...FRIENDLY_ACTIONS];
+// War theater — once a conflict is open, full-spectrum kinetic options unlock.
+const WAR_ACTION_TYPES = [
+  "Ground Offensive", "Offensive Ground Deployment", "Armored Assault",
+  "Amphibious Assault", "Airborne Assault", "Artillery Barrage",
+  "Air Superiority Campaign", "Strategic Bombing Campaign",
+  "Airstrike", "Drone Strike", "Special Ops Raid", "Naval Blockade",
+  "Carrier Strike Group Move-Up", "Submarine Interdiction",
+  "Cyber Attack", "Covert Sabotage", "Show of Force",
+  "Defensive Entrenchment", "Tactical Withdrawal",
+];
 
 const THREAT: Record<string, { label: string; bg: string; ring: string }> = {
   calm:     { label: "DEFCON 5", bg: "bg-emerald-600", ring: "ring-emerald-400" },
