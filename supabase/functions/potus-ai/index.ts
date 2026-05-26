@@ -873,7 +873,7 @@ async function ensureUNPool(supabase: any, payload: any) {
 
   const result = await callAI(
     [
-      { role: "system", content: "Generate 4 distinct candidate options for US Ambassador to the United Nations. Mix career diplomats, retired generals, former senators, and outside-the-box picks (a CEO, an academic). Each gets a unique ideology, named career history, and clear flaws/strengths. Match the President's party leanings for political picks. Use FICTIONAL names — do NOT reuse real living diplomats, politicians, or celebrities." },
+      { role: "system", content: "Generate 4 distinct candidate options for US Ambassador to the United Nations. Mix career diplomats, retired generals, former senators, and outside-the-box picks (a CEO, an academic). Each gets a unique ideology, named career history, and clear flaws/strengths. Match the President's party leanings for political picks. Use FICTIONAL names — do NOT reuse real living diplomats, politicians, or celebrities.\n\nFIELD RULES (strict):\n- `persona`: a 2-3 WORD tagline only (e.g. 'hawkish career diplomat'). NEVER a sentence.\n- `backstory`: a single 1-sentence preview shown in the selection list. A fuller backstory is generated after appointment." },
       { role: "user", content: `President: ${c.president_name} (${c.party}). Term: ${c.term_number}. Open role: ${role}. Generate 4 candidates.` },
     ],
     {
@@ -885,7 +885,9 @@ async function ensureUNPool(supabase: any, payload: any) {
             type: "object",
             properties: {
               candidates: { type: "array", items: { type: "object", properties: {
-                name: { type: "string" }, persona: { type: "string" }, backstory: { type: "string" },
+                name: { type: "string" },
+                persona: { type: "string", description: "2-3 word tagline only. Never a sentence." },
+                backstory: { type: "string", description: "Single 1-sentence preview for the selection list." },
                 ideology: { type: "string" },
                 expected_approval: { type: "integer", minimum: 20, maximum: 80 },
               }, required: ["name","persona","backstory","ideology","expected_approval"] } },
