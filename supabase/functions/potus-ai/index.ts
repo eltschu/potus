@@ -2445,14 +2445,16 @@ async function seedCampaignStaff(supabase: any, campaignId: string) {
 
   const result = await callAI(
     [
-      { role: "system", content: "Generate 3 distinct candidate options for EACH campaign staff role. Use FICTIONAL names — do NOT reuse real living political operatives, strategists, or celebrities." },
+      { role: "system", content: "Generate 3 distinct candidate options for EACH campaign staff role. Use FICTIONAL names — do NOT reuse real living political operatives, strategists, or celebrities.\n\nFIELD RULES (strict):\n- `persona`: a 2-3 WORD tagline only (e.g. 'ruthless ad maker', 'data nerd'). NEVER a sentence.\n- `backstory`: a single 1-sentence preview shown in the selection list. A fuller 3-sentence backstory is generated automatically after the candidate is hired." },
       { role: "user", content: `For ${c.president_name}'s (${c.party}) re-election. Roles: ${CAMPAIGN_STAFF_DEFS.map(s => s.role).join(", ")}` },
     ],
     {
       tool: { type: "function", function: { name: "set_staff", parameters: {
         type: "object", properties: { staff: { type: "array", items: { type: "object", properties: {
-          role: { type: "string" }, name: { type: "string" }, persona: { type: "string" },
-          backstory: { type: "string" }, effectiveness: { type: "integer", minimum: 30, maximum: 95 },
+          role: { type: "string" }, name: { type: "string" },
+          persona: { type: "string", description: "2-3 word tagline only. Never a sentence." },
+          backstory: { type: "string", description: "Single 1-sentence preview." },
+          effectiveness: { type: "integer", minimum: 30, maximum: 95 },
         }, required: ["role","name","persona","backstory","effectiveness"] } } }, required: ["staff"],
       } } },
     },
