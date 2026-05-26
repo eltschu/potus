@@ -771,16 +771,16 @@ async function ensurePool(supabase: any, payload: any) {
 async function enrichBackstory(supabase: any, campaign_id: string, role: string, name: string, persona: string, party?: string) {
   try {
     const r = await callAI([
-      { role: "system", content: "Write a 2-3 sentence backstory (roughly 320-520 characters) for a newly appointed US official. Cover: hometown/upbringing, 1-2 specific prior roles or career milestones, and an ideology quirk or signature instinct that shapes how they'll behave in this job. Be specific and vivid, no clichés. Do NOT name real living politicians or celebrities. Hard cap: 3 sentences." },
+      { role: "system", content: "Write EXACTLY 3 sentences (450-650 characters total) of backstory for a newly appointed US official. Sentence 1: hometown, upbringing, education. Sentence 2: 1-2 specific prior roles or career milestones with concrete details (years, places, fights won/lost). Sentence 3: an ideology quirk, signature instinct, or personal grudge that will shape how they behave in this job. Be specific and vivid, no clichés, no hedging. Do NOT name real living politicians or celebrities. Plain prose only — no bullets, no labels, no quotes around the output." },
       { role: "user", content: `Role: ${role}. Name: ${name}. Party context: ${party || "—"}. Persona shorthand: ${persona}.` },
-    ], { max_tokens: 260 });
+    ], { max_tokens: 400 });
     let text = typeof r === "string" ? r : (r?.backstory || "");
-    if (text && text.length > 620) {
-      // Trim to first 3 sentences if model overshoots
-      const m = text.match(/^.*?[.!?](?:\s+.*?[.!?]){0,2}/);
-      if (m) text = m[0];
-    }
-    if (text && text.length > 40) {
+    text = text.trim().replace(/^["']|["']$/g, "").trim();
+    // Trim to first 3 sentences if model overshoots
+    const m = text.match(/^.*?[.!?](?:\s+.*?[.!?]){0,2}/);
+    if (m) text = m[0];
+    if (text && text.length > 20) {
+      console.log(`enrichBackstory: role=${role} len=${text.length}`);
       if (role === "UN Ambassador") {
         const { data: c } = await supabase.from("campaigns").select("un_ambassador").eq("id", campaign_id).single();
         const cur = c?.un_ambassador || {};
@@ -792,6 +792,8 @@ async function enrichBackstory(supabase: any, campaign_id: string, role: string,
         await supabase.from("cabinet_members").update({ backstory: text })
           .eq("campaign_id", campaign_id).eq("role", role);
       }
+    } else {
+      console.log(`enrichBackstory: text too short (${text.length}) for role=${role}, skipping`);
     }
   } catch (e) {
     console.error("enrichBackstory failed:", e);
