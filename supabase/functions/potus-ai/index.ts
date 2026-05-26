@@ -2641,7 +2641,9 @@ Stats: ${JSON.stringify(c.stats)}.
 RECENT LETTERS THESE ADVISORS SENT THE PRESIDENT (stay consistent with positions you've already taken):
 ${inboxDigest}
 
-Stay in-character. NEVER speak as a composite voice. NEVER repeat your own prior phrasing.`;
+Stay in-character. NEVER speak as a composite voice. NEVER repeat your own prior phrasing.
+
+CHARACTER FIDELITY (CRITICAL): Each advisor's view must come from THEIR specific role, backstory, age, prior career and ideology. A CJCS gives military OPTIONS (force packages, ROE, deployments) — not pacifist lectures. SecDef from industry talks procurement & posture. Hawkish DNI/NSA push escalation or covert action. Treasury talks markets, sanctions, debt. AG talks indictments, authorities. Only advisors whose backstory is explicitly dovish/idealistic default to "urge peace/restraint." Everyone else, when they disagree, offers CONCRETE role-appropriate alternatives inside their lane. Do NOT make the whole cabinet sound like peaceniks.`;
 
   const tool = { type: "function", function: { name: "cabinet_replies", parameters: {
     type: "object", properties: {
