@@ -736,12 +736,13 @@ const STATUS_STYLE: Record<string, string> = {
   us_victory: "bg-emerald-600 text-white ring-2 ring-emerald-300",
   us_defeat: "bg-zinc-800 text-red-300 ring-2 ring-red-700",
 };
-// Ceasefires are NOT past wars — they're frozen conflicts that can reignite or deepen into peace.
-const PAST_STATUSES = new Set(["resolved","us_victory","us_defeat"]);
+// Ceasefires appear in BOTH active and past lists — they're frozen conflicts that can reignite or deepen into peace.
+const PAST_STATUSES = new Set(["resolved","us_victory","us_defeat","ceasefire"]);
+const ACTIVE_STATUSES = new Set(["active","escalated","ceasefire"]);
 
 function ConflictsPanel({ campaign, conflicts, events, mil, onChange }: any) {
   const [showPast, setShowPast] = useState(false);
-  const active = conflicts.filter((c: any) => !PAST_STATUSES.has(c.status));
+  const active = conflicts.filter((c: any) => ACTIVE_STATUSES.has(c.status));
   const past = conflicts.filter((c: any) => PAST_STATUSES.has(c.status));
   const list = showPast ? past : active;
   const [selectedId, setSelectedId] = useState<string | null>(list[0]?.id || null);
