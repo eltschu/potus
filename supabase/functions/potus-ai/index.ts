@@ -771,13 +771,13 @@ async function ensurePool(supabase: any, payload: any) {
 async function enrichBackstory(supabase: any, campaign_id: string, role: string, name: string, persona: string, party?: string) {
   try {
     const r = await callAI([
-      { role: "system", content: "Write a 2-sentence backstory (max 280 characters total) for a newly appointed US official. Mention hometown/background and 1 prior role plus an ideology quirk. Be specific, no clichés. Do NOT name real living politicians or celebrities. Hard cap: 2 sentences." },
+      { role: "system", content: "Write a 2-3 sentence backstory (roughly 320-520 characters) for a newly appointed US official. Cover: hometown/upbringing, 1-2 specific prior roles or career milestones, and an ideology quirk or signature instinct that shapes how they'll behave in this job. Be specific and vivid, no clichés. Do NOT name real living politicians or celebrities. Hard cap: 3 sentences." },
       { role: "user", content: `Role: ${role}. Name: ${name}. Party context: ${party || "—"}. Persona shorthand: ${persona}.` },
-    ], { max_tokens: 140 });
+    ], { max_tokens: 260 });
     let text = typeof r === "string" ? r : (r?.backstory || "");
-    if (text && text.length > 320) {
-      // Trim to first 2 sentences if model overshoots
-      const m = text.match(/^.*?[.!?](?:\s+.*?[.!?])?/);
+    if (text && text.length > 620) {
+      // Trim to first 3 sentences if model overshoots
+      const m = text.match(/^.*?[.!?](?:\s+.*?[.!?]){0,2}/);
       if (m) text = m[0];
     }
     if (text && text.length > 40) {
