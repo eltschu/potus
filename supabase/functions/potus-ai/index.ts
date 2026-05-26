@@ -924,11 +924,15 @@ async function ensureUNPool(supabase: any, payload: any) {
     },
   );
 
-  const rows = (result.candidates || []).map((x: any) => ({
-    campaign_id, role, term_number: c.term_number,
-    name: x.name, persona: x.persona, backstory: x.backstory,
-    ideology: x.ideology, expected_approval: x.expected_approval,
-  }));
+  const rows = (result.candidates || []).map((x: any) => {
+    const fixed = fixPersonaBackstory(x);
+    return {
+      campaign_id, role, term_number: c.term_number,
+      name: x.name, persona: fixed.persona, backstory: fixed.backstory,
+      ideology: x.ideology, expected_approval: x.expected_approval,
+    };
+  });
+
   if (rows.length) await supabase.from("replacement_pool").insert(rows);
   const { data: all } = await supabase.from("replacement_pool")
     .select("*").eq("campaign_id", campaign_id).eq("role", role).eq("term_number", c.term_number).eq("used", false);
