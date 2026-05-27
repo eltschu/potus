@@ -773,15 +773,24 @@ async function ensurePool(supabase: any, payload: any) {
   return { ok: true, candidates: all };
 }
 
-// Ensure persona is a short 2-3 word tagline and backstory is the longer text.
+// Ensure persona is a short 2-4 word tagline and backstory is the longer text.
 // Models often invert these — if so, swap. Then force-cap persona length.
 function fixPersonaBackstory(x: { persona?: string; backstory?: string }) {
   let persona = (x.persona || "").trim().replace(/^["']|["']$/g, "").trim();
   let backstory = (x.backstory || "").trim().replace(/^["']|["']$/g, "").trim();
-  const looksLikeSentence = (s: string) => s.length > 40 || /[.!?]/.test(s) || s.split(/\s+/).length > 5;
-  // Swap if persona looks like a sentence and backstory is shorter / tagline-like
-  if (persona && backstory && looksLikeSentence(persona) && !looksLikeSentence(backstory)) {
+  const wordCount = (s: string) => s ? s.split(/\s+/).length : 0;
+  // If persona is clearly longer than backstory, they're swapped.
+  if (persona && backstory && wordCount(persona) > 6 && wordCount(persona) > wordCount(backstory)) {
     [persona, backstory] = [backstory, persona];
+  }
+  // If persona still looks like a sentence (>5 words, has punctuation), and backstory is short, swap.
+  if (persona && backstory && wordCount(persona) > 5 && /[.!?]/.test(persona) && wordCount(backstory) <= wordCount(persona)) {
+    [persona, backstory] = [backstory, persona];
+  }
+  // If only persona is filled and it's long, move it into backstory.
+  if (persona && !backstory && wordCount(persona) > 6) {
+    backstory = persona;
+    persona = persona.split(/[.,;:!?]/)[0].split(/\s+/).slice(0, 4).join(" ");
   }
   // Hard cap persona at 4 words / 40 chars, strip trailing punctuation
   if (persona) {
@@ -792,6 +801,7 @@ function fixPersonaBackstory(x: { persona?: string; backstory?: string }) {
   }
   return { persona, backstory };
 }
+
 
 // Generate a richer, multi-paragraph backstory after appointment.
 async function enrichBackstory(supabase: any, campaign_id: string, role: string, name: string, persona: string, party?: string) {
