@@ -3593,7 +3593,7 @@ async function seedSecretaryMode(supabase: any, payload: any) {
   // 3) Generate department staff under the player
   const deptStaff = await callAI(
     [
-      { role: "system", content: "You generate plausible US senior officials inside a specific federal department. 2-sentence backstory, hometown, distinct voice." },
+      { role: "system", content: "You generate plausible US senior officials inside a specific federal department. STRICT FIELD RULES: `persona` is a 2-4 word tagline only (e.g. 'cautious Pentagon manager'). `backstory` is 2-3 full sentences with hometown, career history, ideology, quirks. Do NOT invert these." },
       { role: "user", content: `Department: ${def.short}, under President ${pres.name} (${pres.party}). Generate one official for each: ${def.staffRoles.map(s => s.role).join("; ")}.` },
     ],
     {
