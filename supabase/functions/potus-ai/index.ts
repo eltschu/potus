@@ -3581,8 +3581,9 @@ async function seedSecretaryMode(supabase: any, payload: any) {
   if ((existingCab ?? 0) === 0) {
     const rows = otherOfficials.map((o: any) => {
       const meta = STAFF_DEFS.find(r => r.role.toLowerCase() === o.role.toLowerCase());
+      const fixed = fixPersonaBackstory(o);
       return {
-        campaign_id, role: o.role, name: o.name, persona: o.persona, backstory: o.backstory,
+        campaign_id, role: o.role, name: o.name, persona: fixed.persona, backstory: fixed.backstory,
         category: meta?.category ?? "other", appointable: meta?.appointable ?? true, appointed: true, approval: 50,
       };
     });
