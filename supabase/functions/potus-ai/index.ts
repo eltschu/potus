@@ -586,7 +586,7 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
 
   const result = await callAI(
     [
-      { role: "system", content: `You generate plausible FICTIONAL US officials. Do NOT use the names of real living politicians, real cabinet members, celebrities, or other real public figures — invent original names every time. Match the president's party for political appointees. For institutional roles (Speaker, Fed Chair, Senate leaders, Chief Justice) use realistic balance. Backstories are 2-3 sentences with concrete career history, hometown, ideology, quirks.\n\nCABINET STYLE — ${arche.toUpperCase()}: ${archeMeta.hint}` },
+      { role: "system", content: `You generate plausible FICTIONAL US officials. Do NOT use the names of real living politicians, real cabinet members, celebrities, or other real public figures — invent original names every time. Match the president's party for political appointees. For institutional roles (Speaker, Fed Chair, Senate leaders, Chief Justice) use realistic balance.\n\nFIELD RULES (STRICT — do not invert these):\n- \`persona\`: a 2-4 WORD tagline only (e.g. "pragmatic war hawk", "Wall St technocrat", "populist firebrand"). NEVER a sentence. NEVER punctuation.\n- \`backstory\`: 2-3 SENTENCES with concrete career history, hometown, ideology, quirks.\n\nCABINET STYLE — ${arche.toUpperCase()}: ${archeMeta.hint}` },
       { role: "user", content: `President: ${c.president_name} (${c.party}). Stated values: ${valuesSummary}. Generate officials matching the "${arche}" cabinet style for these roles: ${missing.map(r => r.role).join(", ")}` },
     ],
     {
@@ -603,7 +603,8 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
                   type: "object",
                   properties: {
                     role: { type: "string" }, name: { type: "string" },
-                    persona: { type: "string" }, backstory: { type: "string" },
+                    persona: { type: "string", description: "2-4 word tagline only, e.g. 'pragmatic war hawk'. NEVER a sentence." },
+                    backstory: { type: "string", description: "2-3 sentences with concrete career history, hometown, ideology, quirks." },
                   },
                   required: ["role","name","persona","backstory"],
                 },
@@ -621,9 +622,10 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
   const rows = (result.officials || []).map((o: any) => {
     const meta = STAFF_DEFS.find(r => r.role.toLowerCase() === (o.role || "").toLowerCase());
     if (!meta) return null;
+    const fixed = fixPersonaBackstory(o);
     return {
       campaign_id: campaignId, role: meta.role, name: o.name,
-      persona: o.persona, backstory: o.backstory,
+      persona: fixed.persona, backstory: fixed.backstory,
       category: meta.category ?? "other",
       appointable: meta.appointable ?? true,
       appointed: true,
@@ -685,7 +687,7 @@ async function mirrorInboxToChat(supabase: any, inboxRow: any) {
       scope: "inbox",
       sender_name: inboxRow.sender_name,
       sender_role: inboxRow.sender_role,
-      content: `📬 ${inboxRow.subject}\n\n${inboxRow.body}`,
+      content: inboxRow.body,
     });
   } catch (e) { console.error("mirrorInboxToChat error:", e); }
 }
@@ -773,15 +775,24 @@ async function ensurePool(supabase: any, payload: any) {
   return { ok: true, candidates: all };
 }
 
-// Ensure persona is a short 2-3 word tagline and backstory is the longer text.
+// Ensure persona is a short 2-4 word tagline and backstory is the longer text.
 // Models often invert these — if so, swap. Then force-cap persona length.
 function fixPersonaBackstory(x: { persona?: string; backstory?: string }) {
   let persona = (x.persona || "").trim().replace(/^["']|["']$/g, "").trim();
   let backstory = (x.backstory || "").trim().replace(/^["']|["']$/g, "").trim();
-  const looksLikeSentence = (s: string) => s.length > 40 || /[.!?]/.test(s) || s.split(/\s+/).length > 5;
-  // Swap if persona looks like a sentence and backstory is shorter / tagline-like
-  if (persona && backstory && looksLikeSentence(persona) && !looksLikeSentence(backstory)) {
+  const wordCount = (s: string) => s ? s.split(/\s+/).length : 0;
+  // If persona is clearly longer than backstory, they're swapped.
+  if (persona && backstory && wordCount(persona) > 6 && wordCount(persona) > wordCount(backstory)) {
     [persona, backstory] = [backstory, persona];
+  }
+  // If persona still looks like a sentence (>5 words, has punctuation), and backstory is short, swap.
+  if (persona && backstory && wordCount(persona) > 5 && /[.!?]/.test(persona) && wordCount(backstory) <= wordCount(persona)) {
+    [persona, backstory] = [backstory, persona];
+  }
+  // If only persona is filled and it's long, move it into backstory.
+  if (persona && !backstory && wordCount(persona) > 6) {
+    backstory = persona;
+    persona = persona.split(/[.,;:!?]/)[0].split(/\s+/).slice(0, 4).join(" ");
   }
   // Hard cap persona at 4 words / 40 chars, strip trailing punctuation
   if (persona) {
@@ -792,6 +803,7 @@ function fixPersonaBackstory(x: { persona?: string; backstory?: string }) {
   }
   return { persona, backstory };
 }
+
 
 // Generate a richer, multi-paragraph backstory after appointment.
 async function enrichBackstory(supabase: any, campaign_id: string, role: string, name: string, persona: string, party?: string) {
@@ -1304,7 +1316,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
             quote: { type: "string" }, relation_delta: { type: "integer" },
           }, required: ["actor","country_or_org","stance","quote","relation_delta"] } },
 
-          staff_actions: { type: "array", description: "AT LEAST 60% of staff. Each item one action + one tweet. ~30-50% should include stat_impact reflecting an autonomous initiative the secretary executed this week (SecDef shifts military stockpiles/readiness/morale, Treasury moves gdp/inflation/debt/market_index, AG/DHS approval/consumer_confidence, Energy/Commerce gdp_growth/inflation, etc.). A secretary may only touch their own portfolio. STAFF ARE NOT PERFECT — when a staff member's approval is below ~55, or they're inexperienced/amateurish per their persona, they SHOULD occasionally make a mistake this week (set the optional `mistake` object). Higher approval/competence = mostly competent. Aim for 1-3 mistakes per week across all staff, more if many are low-approval.", items: { type: "object", properties: {
+          staff_actions: { type: "array", description: "AT LEAST 60% of staff. Each item one action + one tweet. ~30-50% should include stat_impact reflecting an autonomous initiative the secretary executed this week (SecDef shifts military stockpiles/readiness/morale, Treasury moves gdp/inflation/debt/market_index, AG/DHS approval/consumer_confidence, Energy/Commerce gdp_growth/inflation, etc.). A secretary may only touch their own portfolio. STAFF ARE NOT PERFECT — when a staff member's approval is below ~55, or they're inexperienced/amateurish per their persona, they SHOULD occasionally make a mistake this week (set the optional `mistake` object). Higher approval/competence = mostly competent. Aim for 1-3 mistakes per week across all staff, more if many are low-approval. CRITICAL: The staffer's `tweet` field must NEVER mention, joke about, apologize for, or hint at their own `mistake`. Tweets stay on-message about the staffer's normal portfolio work; mistakes surface organically through stat shifts and world reactions, not through self-snitching tweets.", items: { type: "object", properties: {
             member_id: { type: "string" }, action: { type: "string" },
             approval_delta: { type: "number" }, tweet: { type: "string" },
             stat_impact: { type: "object", description: "Optional. Direct effect on national stats. Keys: approval, gdp_growth, gdp_total_trillion, unemployment, inflation, national_debt_trillion, consumer_confidence, market_index, troops_deployed, tanks, combat_aircraft, warships, submarines, military_satellites, readiness, morale.", properties: {
@@ -1607,17 +1619,8 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
           approval: clamp(Number(tm.approval || 50) - sev * 3, 0, 100),
         }).eq("id", mk.target_member_id);
       }
-      // X backlash → angry tweets row (negative quote-tweet)
-      if (mk.x_backlash) {
-        try {
-          await supabase.from("tweets").insert({
-            campaign_id: campaignId, week,
-            author_handle: `@${(member.name || "staff").split(" ").pop()?.toLowerCase() || "staff"}`,
-            author_name: member.name, author_type: "staff",
-            content: `🤦 ${mk.description}`, likes: 0, retweets: 0,
-          });
-        } catch {}
-      }
+      // (X backlash auto-tweets disabled — X should not narrate staff mistakes.)
+
       // Log it quietly on the member as a regular action note — no alerts, no fanfare.
       // POTUS finds out organically via stat shifts, world-leader reactions, or press pickup.
       const noteList = [{ week, action: mk.description }, ...newActions].slice(0, 12);
@@ -3578,8 +3581,9 @@ async function seedSecretaryMode(supabase: any, payload: any) {
   if ((existingCab ?? 0) === 0) {
     const rows = otherOfficials.map((o: any) => {
       const meta = STAFF_DEFS.find(r => r.role.toLowerCase() === o.role.toLowerCase());
+      const fixed = fixPersonaBackstory(o);
       return {
-        campaign_id, role: o.role, name: o.name, persona: o.persona, backstory: o.backstory,
+        campaign_id, role: o.role, name: o.name, persona: fixed.persona, backstory: fixed.backstory,
         category: meta?.category ?? "other", appointable: meta?.appointable ?? true, appointed: true, approval: 50,
       };
     });
@@ -3589,7 +3593,7 @@ async function seedSecretaryMode(supabase: any, payload: any) {
   // 3) Generate department staff under the player
   const deptStaff = await callAI(
     [
-      { role: "system", content: "You generate plausible US senior officials inside a specific federal department. 2-sentence backstory, hometown, distinct voice." },
+      { role: "system", content: "You generate plausible US senior officials inside a specific federal department. STRICT FIELD RULES: `persona` is a 2-4 word tagline only (e.g. 'cautious Pentagon manager'). `backstory` is 2-3 full sentences with hometown, career history, ideology, quirks. Do NOT invert these." },
       { role: "user", content: `Department: ${def.short}, under President ${pres.name} (${pres.party}). Generate one official for each: ${def.staffRoles.map(s => s.role).join("; ")}.` },
     ],
     {
@@ -3610,10 +3614,13 @@ async function seedSecretaryMode(supabase: any, payload: any) {
       },
     },
   );
-  const deptRows = (deptStaff.officials || []).map((o: any) => ({
-    campaign_id, role: o.role, name: o.name, persona: o.persona, backstory: o.backstory,
-    category: "department", department, appointable: true, appointed: true, approval: 50,
-  }));
+  const deptRows = (deptStaff.officials || []).map((o: any) => {
+    const fixed = fixPersonaBackstory(o);
+    return {
+      campaign_id, role: o.role, name: o.name, persona: fixed.persona, backstory: fixed.backstory,
+      category: "department", department, appointable: true, appointed: true, approval: 50,
+    };
+  });
   if (deptRows.length > 0) await supabase.from("cabinet_members").upsert(deptRows, { onConflict: "campaign_id,role", ignoreDuplicates: true });
 
   // 4) Seed world (so foreign chats work for SecState, intel briefs reference real leaders)
