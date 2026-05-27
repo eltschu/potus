@@ -586,7 +586,7 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
 
   const result = await callAI(
     [
-      { role: "system", content: `You generate plausible FICTIONAL US officials. Do NOT use the names of real living politicians, real cabinet members, celebrities, or other real public figures — invent original names every time. Match the president's party for political appointees. For institutional roles (Speaker, Fed Chair, Senate leaders, Chief Justice) use realistic balance. Backstories are 2-3 sentences with concrete career history, hometown, ideology, quirks.\n\nCABINET STYLE — ${arche.toUpperCase()}: ${archeMeta.hint}` },
+      { role: "system", content: `You generate plausible FICTIONAL US officials. Do NOT use the names of real living politicians, real cabinet members, celebrities, or other real public figures — invent original names every time. Match the president's party for political appointees. For institutional roles (Speaker, Fed Chair, Senate leaders, Chief Justice) use realistic balance.\n\nFIELD RULES (STRICT — do not invert these):\n- \`persona\`: a 2-4 WORD tagline only (e.g. "pragmatic war hawk", "Wall St technocrat", "populist firebrand"). NEVER a sentence. NEVER punctuation.\n- \`backstory\`: 2-3 SENTENCES with concrete career history, hometown, ideology, quirks.\n\nCABINET STYLE — ${arche.toUpperCase()}: ${archeMeta.hint}` },
       { role: "user", content: `President: ${c.president_name} (${c.party}). Stated values: ${valuesSummary}. Generate officials matching the "${arche}" cabinet style for these roles: ${missing.map(r => r.role).join(", ")}` },
     ],
     {
