@@ -685,7 +685,7 @@ async function mirrorInboxToChat(supabase: any, inboxRow: any) {
       scope: "inbox",
       sender_name: inboxRow.sender_name,
       sender_role: inboxRow.sender_role,
-      content: `📬 ${inboxRow.subject}\n\n${inboxRow.body}`,
+      content: inboxRow.body,
     });
   } catch (e) { console.error("mirrorInboxToChat error:", e); }
 }
