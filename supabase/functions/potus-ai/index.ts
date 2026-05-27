@@ -1607,17 +1607,8 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
           approval: clamp(Number(tm.approval || 50) - sev * 3, 0, 100),
         }).eq("id", mk.target_member_id);
       }
-      // X backlash → angry tweets row (negative quote-tweet)
-      if (mk.x_backlash) {
-        try {
-          await supabase.from("tweets").insert({
-            campaign_id: campaignId, week,
-            author_handle: `@${(member.name || "staff").split(" ").pop()?.toLowerCase() || "staff"}`,
-            author_name: member.name, author_type: "staff",
-            content: `🤦 ${mk.description}`, likes: 0, retweets: 0,
-          });
-        } catch {}
-      }
+      // (X backlash auto-tweets disabled — X should not narrate staff mistakes.)
+
       // Log it quietly on the member as a regular action note — no alerts, no fanfare.
       // POTUS finds out organically via stat shifts, world-leader reactions, or press pickup.
       const noteList = [{ week, action: mk.description }, ...newActions].slice(0, 12);
