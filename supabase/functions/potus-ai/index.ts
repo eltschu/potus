@@ -3614,10 +3614,13 @@ async function seedSecretaryMode(supabase: any, payload: any) {
       },
     },
   );
-  const deptRows = (deptStaff.officials || []).map((o: any) => ({
-    campaign_id, role: o.role, name: o.name, persona: o.persona, backstory: o.backstory,
-    category: "department", department, appointable: true, appointed: true, approval: 50,
-  }));
+  const deptRows = (deptStaff.officials || []).map((o: any) => {
+    const fixed = fixPersonaBackstory(o);
+    return {
+      campaign_id, role: o.role, name: o.name, persona: fixed.persona, backstory: fixed.backstory,
+      category: "department", department, appointable: true, appointed: true, approval: 50,
+    };
+  });
   if (deptRows.length > 0) await supabase.from("cabinet_members").upsert(deptRows, { onConflict: "campaign_id,role", ignoreDuplicates: true });
 
   // 4) Seed world (so foreign chats work for SecState, intel briefs reference real leaders)
