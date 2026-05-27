@@ -622,9 +622,10 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
   const rows = (result.officials || []).map((o: any) => {
     const meta = STAFF_DEFS.find(r => r.role.toLowerCase() === (o.role || "").toLowerCase());
     if (!meta) return null;
+    const fixed = fixPersonaBackstory(o);
     return {
       campaign_id: campaignId, role: meta.role, name: o.name,
-      persona: o.persona, backstory: o.backstory,
+      persona: fixed.persona, backstory: fixed.backstory,
       category: meta.category ?? "other",
       appointable: meta.appointable ?? true,
       appointed: true,
