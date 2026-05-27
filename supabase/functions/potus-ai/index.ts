@@ -603,7 +603,8 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
                   type: "object",
                   properties: {
                     role: { type: "string" }, name: { type: "string" },
-                    persona: { type: "string" }, backstory: { type: "string" },
+                    persona: { type: "string", description: "2-4 word tagline only, e.g. 'pragmatic war hawk'. NEVER a sentence." },
+                    backstory: { type: "string", description: "2-3 sentences with concrete career history, hometown, ideology, quirks." },
                   },
                   required: ["role","name","persona","backstory"],
                 },
