@@ -484,13 +484,16 @@ function normalizeEnemyKey(name: string | null | undefined): string {
   return n;
 }
 
-// Find an existing active war matching this enemy (fuzzy name OR theater overlap).
+// Find an existing war matching this enemy. Blocks duplicates against any
+// country we're already engaged with — active, escalated, OR ceasefired. Only
+// fully resolved/victory/defeat statuses free a country up for a brand-new war.
 function findExistingWar(conflicts: any[] | null | undefined, enemy: string | null | undefined, theater?: string): any | null {
   if (!enemy) return null;
   const key = normalizeEnemyKey(enemy);
   const tKey = theater ? normalizeEnemyKey(theater) : "";
+  const blockingStatuses = new Set(["active", "escalated", "ceasefire"]);
   for (const cf of (conflicts || [])) {
-    if (cf.status && !["active", "escalated"].includes(cf.status)) continue;
+    if (cf.status && !blockingStatuses.has(cf.status)) continue;
     const cfEnemy = normalizeEnemyKey(cf.enemy);
     const cfTheater = normalizeEnemyKey(cf.theater);
     if (!cfEnemy) continue;
@@ -805,13 +808,24 @@ function fixPersonaBackstory(x: { persona?: string; backstory?: string }) {
 }
 
 
-// Generate a richer, multi-paragraph backstory after appointment.
-async function enrichBackstory(supabase: any, campaign_id: string, role: string, name: string, persona: string, party?: string) {
-
+// Generate a full backstory after appointment — same flavor as the cabinet
+// seeding at game start. The 1-sentence preview the player saw on the
+// appointment screen is passed as `previewBackstory` and used as a seed so the
+// enriched version stays consistent with what they picked.
+async function enrichBackstory(
+  supabase: any,
+  campaign_id: string,
+  role: string,
+  name: string,
+  persona: string,
+  party?: string,
+  previewBackstory?: string,
+) {
   try {
+    const seed = (previewBackstory || "").trim().slice(0, 240);
     const r = await callAI([
-      { role: "system", content: "Write EXACTLY 3 sentences (450-650 characters total) of backstory for a newly appointed US official. Sentence 1: hometown, upbringing, education. Sentence 2: 1-2 specific prior roles or career milestones with concrete details (years, places, fights won/lost). Sentence 3: an ideology quirk, signature instinct, or personal grudge that will shape how they behave in this job. Be specific and vivid, no clichés, no hedging. Do NOT name real living politicians or celebrities. Plain prose only — no bullets, no labels, no quotes around the output." },
-      { role: "user", content: `Role: ${role}. Name: ${name}. Party context: ${party || "—"}. Persona shorthand: ${persona}.` },
+      { role: "system", content: `You generate plausible FICTIONAL US officials. Do NOT name real living politicians, real cabinet members, celebrities, or other real public figures. Write a 2-3 SENTENCE backstory (300-650 characters) for a newly appointed US official with concrete career history, hometown, ideology, and quirks. Plain prose only — no bullets, no labels, no quotes around the output. The 1-sentence PREVIEW the President saw on the selection screen MUST stay canon: expand it, do not contradict it. Sentence 1: hometown, upbringing, education. Sentence 2: 1-2 specific prior roles or career milestones (years, places, fights won/lost). Sentence 3: an ideology quirk, signature instinct, or personal grudge that will shape how they behave in this job.` },
+      { role: "user", content: `Role: ${role}\nName: ${name}\nParty context: ${party || "—"}\nPersona shorthand (2-4 word tagline): ${persona}\nPreview shown to President (must remain true): ${seed || "(none provided)"}` },
     ], { max_tokens: 400 });
     let text = typeof r === "string" ? r : (r?.backstory || "");
     text = text.trim().replace(/^["']|["']$/g, "").trim();
@@ -870,7 +884,7 @@ async function appointFromPool(supabase: any, payload: any) {
   await supabase.from("replacement_pool").update({ used: true }).eq("id", candidate_id);
 
   // Async-feel: enrich backstory (still inline since edge funcs don't keep workers alive)
-  await enrichBackstory(supabase, campaign_id, cand.role, cand.name, cand.persona, camp?.party);
+  await enrichBackstory(supabase, campaign_id, cand.role, cand.name, cand.persona, camp?.party, cand.backstory);
   if (cand.role === "UN Ambassador") await syncUnAmbassadorJson(supabase, campaign_id);
   return { ok: true };
 }
@@ -961,7 +975,7 @@ async function appointUNFromPool(supabase: any, payload: any) {
   };
   await supabase.from("campaigns").update({ un_ambassador: rep }).eq("id", campaign_id);
   await supabase.from("replacement_pool").update({ used: true }).eq("id", candidate_id);
-  await enrichBackstory(supabase, campaign_id, "UN Ambassador", cand.name, cand.persona);
+  await enrichBackstory(supabase, campaign_id, "UN Ambassador", cand.name, cand.persona, undefined, cand.backstory);
   return { ok: true, ambassador: rep };
 }
 
@@ -1147,7 +1161,7 @@ async function advanceWeek(supabase: any, campaignId: string) {
   const [
     { data: decisions }, { data: lastResults }, { data: members }, { data: world },
     { data: military }, { data: campActs }, { data: eventResponses }, { data: unbox },
-    { data: conflicts }, { data: pendingConflictEvents }, { data: recentResults }
+    { data: allConflicts }, { data: pendingConflictEvents }, { data: recentResults }
   ] = await Promise.all([
     supabase.from("decisions").select("*").eq("campaign_id", campaignId).eq("week", week),
     supabase.from("week_results").select("week, score, summary, events").eq("campaign_id", campaignId).order("week", { ascending: false }).limit(2),
@@ -1157,10 +1171,36 @@ async function advanceWeek(supabase: any, campaignId: string) {
     supabase.from("campaign_actions").select("*").eq("campaign_id", campaignId).eq("week", week),
     supabase.from("event_responses").select("*").eq("campaign_id", campaignId).eq("week", week).is("outcome", null),
     supabase.from("inbox_messages").select("id").eq("campaign_id", campaignId).eq("read", false),
-    supabase.from("conflicts").select("*").eq("campaign_id", campaignId).in("status", ["active", "escalated"]),
+    supabase.from("conflicts").select("*").eq("campaign_id", campaignId),
     supabase.from("conflict_events").select("*").eq("campaign_id", campaignId).eq("status", "ordered"),
     supabase.from("week_results").select("events, headlines").eq("campaign_id", campaignId).order("week", { ascending: false }).limit(6),
   ]);
+
+  // Active wars drive conflict_updates; the full list powers the war-status checklist.
+  const conflicts = (allConflicts || []).filter((cf: any) => ["active", "escalated"].includes(cf.status));
+  // War checklist: { country: status } across every conflict ever logged this campaign.
+  // Status reflects current diplomatic posture: war (active/escalated), ceasefire, or peace (resolved/us_victory/us_defeat).
+  const warChecklist: Record<string, string> = {};
+  const statusLabel = (s: string) => {
+    if (s === "active" || s === "escalated") return "war";
+    if (s === "ceasefire") return "ceasefire";
+    return "peace";
+  };
+  const rank = (lbl: string) => lbl === "war" ? 3 : lbl === "ceasefire" ? 2 : 1;
+  for (const cf of (allConflicts || [])) {
+    const country = (cf.enemy || "").trim();
+    if (!country) continue;
+    const lbl = statusLabel(cf.status || "active");
+    if (!warChecklist[country] || rank(lbl) > rank(warChecklist[country])) {
+      warChecklist[country] = lbl;
+    }
+  }
+  const warChecklistLine = Object.entries(warChecklist)
+    .map(([k, v]) => `${k}=${v}`)
+    .join(", ") || "(no prior conflicts)";
+  const blockedNewWarCountries = Object.entries(warChecklist)
+    .filter(([, v]) => v === "war" || v === "ceasefire")
+    .map(([k]) => k);
 
   // Recent event titles + headlines — DO NOT REPEAT these.
   const recentEventTitles = new Set<string>();
@@ -1293,6 +1333,8 @@ RECENT CABINET CHAT MEMORY (use to color staff_actions + inbox): ${cabinetChatDi
 DO NOT REPEAT — recent event titles (banned): ${bannedTitles.join(" | ") || "(none)"}
 DO NOT REPEAT — recent headlines (banned): ${bannedHeadlines.join(" | ") || "(none)"}
 ENEMY COUNTRIES ALREADY AT WAR (do NOT start a new war against any of these): ${Array.from(conflictCountries).join(", ") || "(none)"}
+WAR CHECKLIST — every country we've ever fought, with current status (war/ceasefire/peace). Do NOT start a new_conflict OR ai_initiated_war against any country whose status is "war" or "ceasefire" — escalate via conflict_update instead, or negotiate peace first: ${warChecklistLine}
+DOUBLE-WAR BLOCK LIST (forbidden new-war targets): ${blockedNewWarCountries.join(", ") || "(none)"}
 
 Voter types (one comment EACH in order):
 ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
@@ -2515,7 +2557,7 @@ async function appointCampaignStaff(supabase: any, payload: any) {
   await supabase.from("campaign_staff").update({ appointed: false }).eq("campaign_id", campaign_id).eq("role", s.role);
   await supabase.from("campaign_staff").update({ appointed: true }).eq("id", staff_id);
   await supabase.from("campaigns").update({ campaign_funds: (c.campaign_funds ?? 0) - s.cost }).eq("id", campaign_id);
-  await enrichBackstory(supabase, campaign_id, `__campaign_staff__${staff_id}`, s.name, s.persona);
+  await enrichBackstory(supabase, campaign_id, `__campaign_staff__${staff_id}`, s.name, s.persona, undefined, s.backstory);
   return { ok: true };
 }
 
