@@ -805,13 +805,24 @@ function fixPersonaBackstory(x: { persona?: string; backstory?: string }) {
 }
 
 
-// Generate a richer, multi-paragraph backstory after appointment.
-async function enrichBackstory(supabase: any, campaign_id: string, role: string, name: string, persona: string, party?: string) {
-
+// Generate a full backstory after appointment — same flavor as the cabinet
+// seeding at game start. The 1-sentence preview the player saw on the
+// appointment screen is passed as `previewBackstory` and used as a seed so the
+// enriched version stays consistent with what they picked.
+async function enrichBackstory(
+  supabase: any,
+  campaign_id: string,
+  role: string,
+  name: string,
+  persona: string,
+  party?: string,
+  previewBackstory?: string,
+) {
   try {
+    const seed = (previewBackstory || "").trim().slice(0, 240);
     const r = await callAI([
-      { role: "system", content: "Write EXACTLY 3 sentences (450-650 characters total) of backstory for a newly appointed US official. Sentence 1: hometown, upbringing, education. Sentence 2: 1-2 specific prior roles or career milestones with concrete details (years, places, fights won/lost). Sentence 3: an ideology quirk, signature instinct, or personal grudge that will shape how they behave in this job. Be specific and vivid, no clichés, no hedging. Do NOT name real living politicians or celebrities. Plain prose only — no bullets, no labels, no quotes around the output." },
-      { role: "user", content: `Role: ${role}. Name: ${name}. Party context: ${party || "—"}. Persona shorthand: ${persona}.` },
+      { role: "system", content: `You generate plausible FICTIONAL US officials. Do NOT name real living politicians, real cabinet members, celebrities, or other real public figures. Write a 2-3 SENTENCE backstory (300-650 characters) for a newly appointed US official with concrete career history, hometown, ideology, and quirks. Plain prose only — no bullets, no labels, no quotes around the output. The 1-sentence PREVIEW the President saw on the selection screen MUST stay canon: expand it, do not contradict it. Sentence 1: hometown, upbringing, education. Sentence 2: 1-2 specific prior roles or career milestones (years, places, fights won/lost). Sentence 3: an ideology quirk, signature instinct, or personal grudge that will shape how they behave in this job.` },
+      { role: "user", content: `Role: ${role}\nName: ${name}\nParty context: ${party || "—"}\nPersona shorthand (2-4 word tagline): ${persona}\nPreview shown to President (must remain true): ${seed || "(none provided)"}` },
     ], { max_tokens: 400 });
     let text = typeof r === "string" ? r : (r?.backstory || "");
     text = text.trim().replace(/^["']|["']$/g, "").trim();
