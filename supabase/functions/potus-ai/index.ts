@@ -972,7 +972,7 @@ async function appointUNFromPool(supabase: any, payload: any) {
   };
   await supabase.from("campaigns").update({ un_ambassador: rep }).eq("id", campaign_id);
   await supabase.from("replacement_pool").update({ used: true }).eq("id", candidate_id);
-  await enrichBackstory(supabase, campaign_id, "UN Ambassador", cand.name, cand.persona);
+  await enrichBackstory(supabase, campaign_id, "UN Ambassador", cand.name, cand.persona, undefined, cand.backstory);
   return { ok: true, ambassador: rep };
 }
 
