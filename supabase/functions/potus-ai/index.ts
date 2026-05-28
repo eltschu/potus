@@ -881,7 +881,7 @@ async function appointFromPool(supabase: any, payload: any) {
   await supabase.from("replacement_pool").update({ used: true }).eq("id", candidate_id);
 
   // Async-feel: enrich backstory (still inline since edge funcs don't keep workers alive)
-  await enrichBackstory(supabase, campaign_id, cand.role, cand.name, cand.persona, camp?.party);
+  await enrichBackstory(supabase, campaign_id, cand.role, cand.name, cand.persona, camp?.party, cand.backstory);
   if (cand.role === "UN Ambassador") await syncUnAmbassadorJson(supabase, campaign_id);
   return { ok: true };
 }
