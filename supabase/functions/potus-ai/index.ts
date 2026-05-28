@@ -1161,7 +1161,7 @@ async function advanceWeek(supabase: any, campaignId: string) {
   const [
     { data: decisions }, { data: lastResults }, { data: members }, { data: world },
     { data: military }, { data: campActs }, { data: eventResponses }, { data: unbox },
-    { data: conflicts }, { data: pendingConflictEvents }, { data: recentResults }
+    { data: allConflicts }, { data: pendingConflictEvents }, { data: recentResults }
   ] = await Promise.all([
     supabase.from("decisions").select("*").eq("campaign_id", campaignId).eq("week", week),
     supabase.from("week_results").select("week, score, summary, events").eq("campaign_id", campaignId).order("week", { ascending: false }).limit(2),
@@ -1175,6 +1175,32 @@ async function advanceWeek(supabase: any, campaignId: string) {
     supabase.from("conflict_events").select("*").eq("campaign_id", campaignId).eq("status", "ordered"),
     supabase.from("week_results").select("events, headlines").eq("campaign_id", campaignId).order("week", { ascending: false }).limit(6),
   ]);
+
+  // Active wars drive conflict_updates; the full list powers the war-status checklist.
+  const conflicts = (allConflicts || []).filter((cf: any) => ["active", "escalated"].includes(cf.status));
+  // War checklist: { country: status } across every conflict ever logged this campaign.
+  // Status reflects current diplomatic posture: war (active/escalated), ceasefire, or peace (resolved/us_victory/us_defeat).
+  const warChecklist: Record<string, string> = {};
+  const statusLabel = (s: string) => {
+    if (s === "active" || s === "escalated") return "war";
+    if (s === "ceasefire") return "ceasefire";
+    return "peace";
+  };
+  const rank = (lbl: string) => lbl === "war" ? 3 : lbl === "ceasefire" ? 2 : 1;
+  for (const cf of (allConflicts || [])) {
+    const country = (cf.enemy || "").trim();
+    if (!country) continue;
+    const lbl = statusLabel(cf.status || "active");
+    if (!warChecklist[country] || rank(lbl) > rank(warChecklist[country])) {
+      warChecklist[country] = lbl;
+    }
+  }
+  const warChecklistLine = Object.entries(warChecklist)
+    .map(([k, v]) => `${k}=${v}`)
+    .join(", ") || "(no prior conflicts)";
+  const blockedNewWarCountries = Object.entries(warChecklist)
+    .filter(([, v]) => v === "war" || v === "ceasefire")
+    .map(([k]) => k);
 
   // Recent event titles + headlines — DO NOT REPEAT these.
   const recentEventTitles = new Set<string>();
