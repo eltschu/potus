@@ -484,13 +484,16 @@ function normalizeEnemyKey(name: string | null | undefined): string {
   return n;
 }
 
-// Find an existing active war matching this enemy (fuzzy name OR theater overlap).
+// Find an existing war matching this enemy. Blocks duplicates against any
+// country we're already engaged with — active, escalated, OR ceasefired. Only
+// fully resolved/victory/defeat statuses free a country up for a brand-new war.
 function findExistingWar(conflicts: any[] | null | undefined, enemy: string | null | undefined, theater?: string): any | null {
   if (!enemy) return null;
   const key = normalizeEnemyKey(enemy);
   const tKey = theater ? normalizeEnemyKey(theater) : "";
+  const blockingStatuses = new Set(["active", "escalated", "ceasefire"]);
   for (const cf of (conflicts || [])) {
-    if (cf.status && !["active", "escalated"].includes(cf.status)) continue;
+    if (cf.status && !blockingStatuses.has(cf.status)) continue;
     const cfEnemy = normalizeEnemyKey(cf.enemy);
     const cfTheater = normalizeEnemyKey(cf.theater);
     if (!cfEnemy) continue;
