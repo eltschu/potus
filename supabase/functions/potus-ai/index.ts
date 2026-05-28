@@ -2526,7 +2526,7 @@ async function appointCampaignStaff(supabase: any, payload: any) {
   await supabase.from("campaign_staff").update({ appointed: false }).eq("campaign_id", campaign_id).eq("role", s.role);
   await supabase.from("campaign_staff").update({ appointed: true }).eq("id", staff_id);
   await supabase.from("campaigns").update({ campaign_funds: (c.campaign_funds ?? 0) - s.cost }).eq("id", campaign_id);
-  await enrichBackstory(supabase, campaign_id, `__campaign_staff__${staff_id}`, s.name, s.persona);
+  await enrichBackstory(supabase, campaign_id, `__campaign_staff__${staff_id}`, s.name, s.persona, undefined, s.backstory);
   return { ok: true };
 }
 
