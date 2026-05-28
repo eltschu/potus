@@ -1171,7 +1171,7 @@ async function advanceWeek(supabase: any, campaignId: string) {
     supabase.from("campaign_actions").select("*").eq("campaign_id", campaignId).eq("week", week),
     supabase.from("event_responses").select("*").eq("campaign_id", campaignId).eq("week", week).is("outcome", null),
     supabase.from("inbox_messages").select("id").eq("campaign_id", campaignId).eq("read", false),
-    supabase.from("conflicts").select("*").eq("campaign_id", campaignId).in("status", ["active", "escalated"]),
+    supabase.from("conflicts").select("*").eq("campaign_id", campaignId),
     supabase.from("conflict_events").select("*").eq("campaign_id", campaignId).eq("status", "ordered"),
     supabase.from("week_results").select("events, headlines").eq("campaign_id", campaignId).order("week", { ascending: false }).limit(6),
   ]);
