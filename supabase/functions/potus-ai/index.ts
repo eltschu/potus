@@ -837,6 +837,12 @@ function normalizeCandidateFields(x: any) {
   };
 }
 
+function fallbackAppointedBackstory(role: string, name: string, persona: string, preview: string, seed: string) {
+  const cleanPreview = firstSentencePreview(preview || seed || `${persona || "seasoned"} public servant`, 170).replace(/[.!?]+$/g, "");
+  const roleArea = role.replace(/^Secretary of\s+/i, "").replace(/^Director of the\s+/i, "").replace(/^White House\s+/i, "White House ");
+  return `${name} came up through ${roleArea} circles after building a reputation as a ${cleanPreview.toLowerCase()}. Before this appointment, ${name.split(/\s+/).slice(-1)[0]} held senior state and federal posts where allies praised the discipline and critics saw a sharp ideological edge. In the job, ${persona || "steady operator"} instincts shape every briefing, with a habit of turning old policy fights into personal tests of loyalty.`;
+}
+
 
 // Generate a full backstory after appointment — same flavor as the cabinet
 // seeding at game start. The 1-sentence preview the player saw on the
