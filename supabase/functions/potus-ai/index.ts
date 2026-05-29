@@ -733,7 +733,11 @@ async function ensurePool(supabase: any, payload: any) {
 
   const { data: existing } = await supabase.from("replacement_pool")
     .select("*").eq("campaign_id", campaign_id).eq("role", role).eq("term_number", c.term_number).eq("used", false);
-  if ((existing?.length ?? 0) >= 3) return { ok: true, candidates: existing };
+  if ((existing?.length ?? 0) >= 3) {
+    const cleaned = (existing || []).map((x: any) => normalizeCandidateFields(x));
+    await Promise.all(cleaned.map((x: any) => supabase.from("replacement_pool").update({ persona: x.persona, backstory: x.previewBackstory }).eq("id", x.id)));
+    return { ok: true, candidates: cleaned.map(({ previewBackstory, fullSeed, ...x }: any) => ({ ...x, backstory: previewBackstory })) };
+  }
 
   const result = await callAI(
     [
@@ -764,10 +768,10 @@ async function ensurePool(supabase: any, payload: any) {
   );
 
   const rows = (result.candidates || []).map((x: any) => {
-    const fixed = fixPersonaBackstory(x);
+    const fixed = normalizeCandidateFields(x);
     return {
       campaign_id, role, term_number: c.term_number,
-      name: x.name, persona: fixed.persona, backstory: fixed.backstory,
+      name: x.name, persona: fixed.persona, backstory: fixed.previewBackstory,
       ideology: x.ideology, expected_approval: x.expected_approval,
     };
   });
@@ -797,14 +801,40 @@ function fixPersonaBackstory(x: { persona?: string; backstory?: string }) {
     backstory = persona;
     persona = persona.split(/[.,;:!?]/)[0].split(/\s+/).slice(0, 4).join(" ");
   }
-  // Hard cap persona at 4 words / 40 chars, strip trailing punctuation
+  // Hard cap persona at 2 words / 40 chars, strip trailing punctuation
   if (persona) {
     persona = persona.replace(/[.!?,;:]+$/g, "");
     const words = persona.split(/\s+/);
-    if (words.length > 4) persona = words.slice(0, 4).join(" ");
+    if (words.length > 2) persona = words.slice(0, 2).join(" ");
     if (persona.length > 40) persona = persona.slice(0, 40).trim();
   }
   return { persona, backstory };
+}
+
+function firstSentencePreview(s: string, max = 150) {
+  let text = (s || "").trim().replace(/^Backstory:\s*/i, "").replace(/^Persona:\s*/i, "").replace(/^Description:\s*/i, "").replace(/^['\"]|['\"]$/g, "").trim();
+  const m = text.match(/^.*?[.!?](?=\s|$)/);
+  if (m) text = m[0];
+  if (text.length > max) text = text.slice(0, max).replace(/\s+\S*$/, "").trim() + ".";
+  return text.replace(/\s+/g, " ");
+}
+
+function normalizeCandidateFields(x: any) {
+  const fixed = fixPersonaBackstory(x);
+  const rawPersona = (x.persona || "").trim();
+  const rawBackstory = (x.backstory || "").trim();
+  const wc = (s: string) => s ? s.split(/\s+/).length : 0;
+  const previewSource = rawBackstory && wc(rawBackstory) <= 28
+    ? rawBackstory
+    : rawPersona && wc(rawPersona) <= 28
+      ? rawPersona
+      : fixed.backstory;
+  return {
+    ...x,
+    persona: fixed.persona || firstSentencePreview(rawPersona || rawBackstory, 32).split(/\s+/).slice(0, 2).join(" "),
+    previewBackstory: firstSentencePreview(previewSource || fixed.backstory || "Experienced public servant vetted for the role."),
+    fullSeed: fixed.backstory || rawBackstory || rawPersona,
+  };
 }
 
 
