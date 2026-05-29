@@ -850,18 +850,21 @@ async function enrichBackstory(
   persona: string,
   party?: string,
   previewBackstory?: string,
+  fullSeed?: string,
 ) {
   try {
-    const seed = (previewBackstory || "").trim().slice(0, 240);
+    const seed = firstSentencePreview(previewBackstory || "", 180);
+    const existingLong = ((fullSeed || "").trim().length > 180 ? (fullSeed || "").trim() : "");
     const r = await callAI([
-      { role: "system", content: `You generate plausible FICTIONAL US officials. Do NOT name real living politicians, real cabinet members, celebrities, or other real public figures. Write a 2-3 SENTENCE backstory (300-650 characters) for a newly appointed US official with concrete career history, hometown, ideology, and quirks. Plain prose only — no bullets, no labels, no quotes around the output. The 1-sentence PREVIEW the President saw on the selection screen MUST stay canon: expand it, do not contradict it. Sentence 1: hometown, upbringing, education. Sentence 2: 1-2 specific prior roles or career milestones (years, places, fights won/lost). Sentence 3: an ideology quirk, signature instinct, or personal grudge that will shape how they behave in this job.` },
-      { role: "user", content: `Role: ${role}\nName: ${name}\nParty context: ${party || "—"}\nPersona shorthand (2-4 word tagline): ${persona}\nPreview shown to President (must remain true): ${seed || "(none provided)"}` },
+      { role: "system", content: `You generate plausible FICTIONAL US officials. Do NOT name real living politicians, real cabinet members, celebrities, or other real public figures. Write exactly 2-3 SENTENCES for the appointed official's profile backstory, matching the same depth as a start-of-game cabinet member. Include hometown/upbringing, concrete career history, ideology, and one behavioral quirk. Plain prose only — no bullets, no labels, no quotes. The short PREVIEW the President saw MUST affect the backstory and stay canon, but the preview itself must not remain the whole backstory.` },
+      { role: "user", content: `Role: ${role}\nName: ${name}\nParty context: ${party || "—"}\nPersona shorthand (1-2 word list description): ${persona}\nShort preview shown on appointment screen: ${seed || "(none provided)"}\nLong candidate notes if available: ${existingLong || "(none)"}` },
     ], { max_tokens: 400 });
     let text = typeof r === "string" ? r : (r?.backstory || "");
-    text = text.trim().replace(/^["']|["']$/g, "").trim();
+    text = text.trim().replace(/^Backstory:\s*/i, "").replace(/^["']|["']$/g, "").trim();
     // Trim to first 3 sentences if model overshoots
     const m = text.match(/^.*?[.!?](?:\s+.*?[.!?]){0,2}/);
     if (m) text = m[0];
+    if (!text || text.length < 180) text = fallbackAppointedBackstory(role, name, persona, seed, existingLong);
     if (text && text.length > 20) {
       console.log(`enrichBackstory: role=${role} len=${text.length}`);
       if (role === "UN Ambassador") {
