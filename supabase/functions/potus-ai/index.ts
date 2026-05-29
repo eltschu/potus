@@ -896,6 +896,7 @@ async function appointFromPool(supabase: any, payload: any) {
   const { campaign_id, candidate_id } = payload;
   const { data: cand } = await supabase.from("replacement_pool").select("*").eq("id", candidate_id).single();
   if (!cand) throw new Error("Candidate not found");
+  const fixed = normalizeCandidateFields(cand);
   const meta = STAFF_DEFS.find(r => r.role === cand.role);
   const { data: camp } = await supabase.from("campaigns").select("party").eq("id", campaign_id).single();
 
@@ -905,8 +906,8 @@ async function appointFromPool(supabase: any, payload: any) {
 
   const payloadRow = {
     name: cand.name,
-    persona: cand.persona,
-    backstory: cand.backstory,
+    persona: fixed.persona,
+    backstory: fixed.previewBackstory,
     category: meta?.category ?? "cabinet",
     appointable: true,
     appointed: true,
@@ -923,7 +924,7 @@ async function appointFromPool(supabase: any, payload: any) {
   await supabase.from("replacement_pool").update({ used: true }).eq("id", candidate_id);
 
   // Async-feel: enrich backstory (still inline since edge funcs don't keep workers alive)
-  await enrichBackstory(supabase, campaign_id, cand.role, cand.name, cand.persona, camp?.party, cand.backstory);
+  await enrichBackstory(supabase, campaign_id, cand.role, cand.name, fixed.persona, camp?.party, fixed.previewBackstory, fixed.fullSeed);
   if (cand.role === "UN Ambassador") await syncUnAmbassadorJson(supabase, campaign_id);
   return { ok: true };
 }
