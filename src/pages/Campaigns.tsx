@@ -15,11 +15,13 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { DEPT_LIST, DeptKey } from "@/lib/departments";
 
 const CAMPAIGN_CAP = 3;
-const PARTIES = ["Democratic", "Republican", "Independent"];
+const PARTIES_US = ["Democratic", "Republican", "Independent"];
+const PARTIES_UK = ["Labour", "Conservative", "Liberal Democrat", "Reform UK", "Green", "SNP"];
 const STATES = ["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","Florida","Georgia","Hawaii","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada","New Hampshire","New Jersey","New Mexico","New York","North Carolina","North Dakota","Ohio","Oklahoma","Oregon","Pennsylvania","Rhode Island","South Carolina","South Dakota","Tennessee","Texas","Utah","Vermont","Virginia","Washington","West Virginia","Wisconsin","Wyoming"];
+const UK_REGIONS = ["London","South East","South West","East of England","East Midlands","West Midlands","Yorkshire & Humber","North East","North West","Scotland","Wales","Northern Ireland"];
 
-type Step = "list" | "mode" | "dept" | "form" | "values" | "cabinet" | "scenario";
-type Mode = "potus" | "secretary";
+type Step = "list" | "mode" | "dept" | "country" | "form" | "values" | "cabinet" | "scenario";
+type Mode = "potus" | "secretary" | "uk";
 type Stance = "agree" | "neutral" | "disagree";
 
 const ISSUES: { key: string; label: string; agree: string; disagree: string }[] = [
@@ -157,6 +159,10 @@ export default function Campaigns() {
 
   const reset = () => { setStep("list"); setMode("potus"); setDeptKey(null); setName(""); setArchetype("mixed"); setScenarioKey("peacetime"); setValues(Object.fromEntries(ISSUES.map(i => [i.key, "neutral" as Stance]))); };
 
+  const isUK = mode === "uk";
+  const PARTIES = isUK ? PARTIES_UK : PARTIES_US;
+  const REGIONS = isUK ? UK_REGIONS : STATES;
+
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
     if (atCap) { toast.error(`Limit of ${CAMPAIGN_CAP} active games reached.`); return; }
@@ -164,43 +170,55 @@ export default function Campaigns() {
     setBusy(true);
     try {
       const scenario = SCENARIOS.find(s => s.key === scenarioKey) || SCENARIOS[0];
-      const baseStats = {
+      const baseStatsUS = {
         gdp_growth: 2.1, unemployment: 4.0, inflation: 3.0,
         national_debt_trillion: 34.5, consumer_confidence: 65,
         market_index: 0, house_support: 215, senate_support: 50,
       };
-      const baseRelations = { China: 45, Russia: 30, "United Kingdom": 80, France: 75, Germany: 78, Japan: 82, Israel: 70, "Saudi Arabia": 60, Mexico: 65, Canada: 88 };
+      const baseStatsUK = {
+        gdp_total_trillion: 2.7, gdp_growth: 1.1, unemployment: 4.2, inflation: 2.3,
+        national_debt_trillion: 2.6, consumer_confidence: 58,
+        market_index: 0, house_support: 330, senate_support: 420,
+      };
+      const baseRelationsUS = { China: 45, Russia: 30, "United Kingdom": 80, France: 75, Germany: 78, Japan: 82, Israel: 70, "Saudi Arabia": 60, Mexico: 65, Canada: 88 };
+      const baseRelationsUK = { "United States": 85, France: 72, Germany: 74, China: 35, Russia: 18, Ireland: 80, India: 68, Japan: 75, Israel: 65, "Saudi Arabia": 60, Australia: 90, Canada: 92, "European Union": 70 };
+      const baseStats = isUK ? baseStatsUK : baseStatsUS;
+      const baseRelations = isUK ? baseRelationsUK : baseRelationsUS;
+      const country = isUK ? "UK" : "US";
+      const stableMode = isUK ? "potus" : mode; // UK runs the POTUS game loop
+      const isPlayerHead = stableMode === "potus";
+
       const baseInsert: any = {
         user_id: user!.id,
         party,
         home_state: state,
-        approval: mode === "potus" ? (scenario.approval ?? 52) : 52,
-        stats: { ...baseStats, ...(mode === "potus" ? (scenario.statOverrides || {}) : {}) },
-        foreign_relations: { ...baseRelations, ...(mode === "potus" ? (scenario.relationOverrides || {}) : {}) },
+        country,
+        approval: isPlayerHead ? (scenario.approval ?? 52) : 52,
+        stats: { ...baseStats, ...(isPlayerHead && !isUK ? (scenario.statOverrides || {}) : {}) },
+        foreign_relations: { ...baseRelations, ...(isPlayerHead && !isUK ? (scenario.relationOverrides || {}) : {}) },
         congress: { house_dem: 213, house_rep: 222, senate_dem: 49, senate_rep: 51 },
         polling: {},
         state_approval: {},
-        active_events: mode === "potus" ? scenario.events : [],
-        mode,
-        values_positions: mode === "potus" ? values : {},
-        cabinet_archetype: mode === "potus" ? archetype : "mixed",
+        active_events: isPlayerHead && !isUK ? scenario.events : [],
+        mode: stableMode,
+        values_positions: isPlayerHead ? values : {},
+        cabinet_archetype: isPlayerHead ? archetype : "mixed",
       };
-      if (mode === "potus") {
+      if (stableMode === "potus") {
         baseInsert.president_name = name;
         baseInsert.player_name = name;
       } else {
-        baseInsert.president_name = "TBD"; // POTUS persona generated by edge fn
+        baseInsert.president_name = "TBD";
         baseInsert.player_name = name;
         baseInsert.secretary_role = deptKey;
       }
       const { data, error } = await supabase.from("campaigns").insert(baseInsert).select().single();
       if (error) throw error;
-      if (mode === "potus") {
+      if (stableMode === "potus") {
         supabase.functions.invoke("potus-ai", { body: { action: "seed_cabinet", campaign_id: data.id, archetype, values_positions: values } });
         supabase.functions.invoke("potus-ai", { body: { action: "seed_world", campaign_id: data.id, scenario: scenario.key, scenario_label: scenario.label } });
-        toast.success(`${name} sworn in as President`);
+        toast.success(isUK ? `${name} takes office as Prime Minister` : `${name} sworn in as President`);
       } else {
-        // Seed cabinet (incl. president persona generation) + dept staff
         await supabase.functions.invoke("potus-ai", {
           body: { action: "seed_secretary_mode", campaign_id: data.id, department: deptKey, player_name: name },
         });
@@ -249,10 +267,10 @@ export default function Campaigns() {
       {step === "mode" && (
         <Card className="paper p-8 mb-8 seal-border">
           <h2 className="serif text-2xl font-bold mb-2">Choose Your Career</h2>
-          <p className="text-sm text-muted-foreground mb-6">Same simulator, two ways to play.</p>
-          <div className="grid sm:grid-cols-2 gap-4">
+          <p className="text-sm text-muted-foreground mb-6">Same simulator, three ways to play.</p>
+          <div className="grid sm:grid-cols-3 gap-4">
             <button
-              onClick={() => { setMode("potus"); setStep("form"); }}
+              onClick={() => { setMode("potus"); setParty("Democratic"); setState("California"); setStep("form"); }}
               className="paper p-6 rounded-md text-left hover:shadow-presidential transition-all border-2 border-transparent hover:border-accent"
             >
               <Crown className="w-8 h-8 text-accent mb-3" />
@@ -260,13 +278,22 @@ export default function Campaigns() {
               <p className="text-sm text-muted-foreground">The full POTUS experience. Command the executive branch, run the world.</p>
             </button>
             <button
-              onClick={() => { setMode("secretary"); setStep("dept"); }}
+              onClick={() => { setMode("secretary"); setParty("Democratic"); setState("California"); setStep("dept"); }}
               className="paper p-6 rounded-md text-left hover:shadow-presidential transition-all border-2 border-transparent hover:border-accent relative"
             >
               <span className="absolute top-3 right-3 text-[10px] font-bold uppercase tracking-wider bg-accent text-accent-foreground px-2 py-0.5 rounded">BETA</span>
               <Briefcase className="w-8 h-8 text-accent mb-3" />
               <h3 className="serif text-xl font-bold mb-1">Cabinet Secretary</h3>
               <p className="text-sm text-muted-foreground">Run a department. Serve a president. Survive their agenda — or get sacked.</p>
+            </button>
+            <button
+              onClick={() => { setMode("uk"); setParty("Labour"); setState("London"); setStep("form"); }}
+              className="paper p-6 rounded-md text-left hover:shadow-presidential transition-all border-2 border-transparent hover:border-accent relative"
+            >
+              <span className="absolute top-3 right-3 text-[10px] font-bold uppercase tracking-wider bg-accent text-accent-foreground px-2 py-0.5 rounded">NEW</span>
+              <div className="text-3xl mb-2">🇬🇧</div>
+              <h3 className="serif text-xl font-bold mb-1">Prime Minister (UK)</h3>
+              <p className="text-sm text-muted-foreground">Lead His Majesty's Government from No. 10. Cabinet, Commons, Crown.</p>
             </button>
           </div>
           <div className="mt-6"><Button variant="ghost" onClick={reset}>Cancel</Button></div>
@@ -301,7 +328,7 @@ export default function Campaigns() {
       {step === "form" && (
         <Card className="paper p-8 mb-8 seal-border">
           <h2 className="serif text-2xl font-bold mb-2">
-            {mode === "potus" ? "Take the Oath of Office" : `Confirmation Hearing — ${DEPT_LIST.find(d => d.key === deptKey)?.short}`}
+            {mode === "uk" ? "Kiss Hands with the Monarch" : mode === "potus" ? "Take the Oath of Office" : `Confirmation Hearing — ${DEPT_LIST.find(d => d.key === deptKey)?.short}`}
           </h2>
           {mode === "secretary" && (
             <p className="text-sm text-muted-foreground mb-4 flex items-center gap-2">
@@ -309,22 +336,28 @@ export default function Campaigns() {
               The president will be generated for you and will issue your weekly agenda.
             </p>
           )}
-          <form onSubmit={(e) => { e.preventDefault(); if (!name.trim()) { toast.error("Name required"); return; } if (mode === "potus") setStep("values"); else create(e); }} className="space-y-4 max-w-lg">
+          {mode === "uk" && (
+            <p className="text-sm text-muted-foreground mb-4 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-accent" />
+              You enter No. 10 as Prime Minister of the United Kingdom. Whitehall and the Cabinet will be generated for you.
+            </p>
+          )}
+          <form onSubmit={(e) => { e.preventDefault(); if (!name.trim()) { toast.error("Name required"); return; } if (mode === "potus") setStep("values"); else if (mode === "uk") setStep("values"); else create(e); }} className="space-y-4 max-w-lg">
             <div>
-              <Label>{mode === "potus" ? "President's name" : "Your name"}</Label>
-              <Input required value={name} onChange={e => setName(e.target.value)} placeholder={mode === "potus" ? "Jane Q. Liberty" : "Alex Morgan"} />
+              <Label>{mode === "secretary" ? "Your name" : mode === "uk" ? "Prime Minister's name" : "President's name"}</Label>
+              <Input required value={name} onChange={e => setName(e.target.value)} placeholder={mode === "uk" ? "Rt. Hon. Alex Whitfield MP" : mode === "potus" ? "Jane Q. Liberty" : "Alex Morgan"} />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label>{mode === "potus" ? "Party" : "Party affiliation"}</Label>
+                <Label>{mode === "potus" ? "Party" : mode === "uk" ? "Party" : "Party affiliation"}</Label>
                 <select value={party} onChange={e => setParty(e.target.value)} className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
                   {PARTIES.map(p => <option key={p}>{p}</option>)}
                 </select>
               </div>
               <div>
-                <Label>Home state</Label>
+                <Label>{isUK ? "Constituency region" : "Home state"}</Label>
                 <select value={state} onChange={e => setState(e.target.value)} className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
-                  {STATES.map(s => <option key={s}>{s}</option>)}
+                  {REGIONS.map(s => <option key={s}>{s}</option>)}
                 </select>
               </div>
             </div>

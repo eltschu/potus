@@ -1,5 +1,12 @@
 // POTUS Simulator AI brain.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { AsyncLocalStorage } from "node:async_hooks";
+
+// Per-request locale context — set once in the dispatcher (when we know which
+// campaign is being acted on) and read inside callAI so every AI call in this
+// request automatically gets the right LOCALE_OVERRIDE preamble.
+const localeStore = new AsyncLocalStorage<{ country: string }>();
+function currentCountry(): string { return localeStore.getStore()?.country || "US"; }
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -67,6 +74,78 @@ const STAFF_DEFS = [
   { role: "Director of the FBI", category: "other", appointable: true },
   { role: "Chief Justice of the Supreme Court", category: "other", appointable: false },
 ];
+
+// ===== UK MODE =====
+// Parallel cabinet definition used when campaigns.country === 'UK'.
+const UK_STAFF_DEFS = [
+  { role: "Deputy Prime Minister", category: "cabinet", appointable: true },
+  { role: "Chancellor of the Exchequer", category: "cabinet", appointable: true },
+  { role: "Foreign Secretary", category: "cabinet", appointable: true },
+  { role: "Home Secretary", category: "cabinet", appointable: true },
+  { role: "Defence Secretary", category: "cabinet", appointable: true },
+  { role: "Justice Secretary & Lord Chancellor", category: "cabinet", appointable: true },
+  { role: "Health & Social Care Secretary", category: "cabinet", appointable: true },
+  { role: "Education Secretary", category: "cabinet", appointable: true },
+  { role: "Business & Trade Secretary", category: "cabinet", appointable: true },
+  { role: "Energy Security & Net Zero Secretary", category: "cabinet", appointable: true },
+  { role: "Work & Pensions Secretary", category: "cabinet", appointable: true },
+  { role: "Transport Secretary", category: "cabinet", appointable: true },
+  { role: "Environment, Food & Rural Affairs Secretary", category: "cabinet", appointable: true },
+  { role: "Levelling Up, Housing & Communities Secretary", category: "cabinet", appointable: true },
+  { role: "Culture, Media & Sport Secretary", category: "cabinet", appointable: true },
+  { role: "Northern Ireland Secretary", category: "cabinet", appointable: true },
+  { role: "Scotland Secretary", category: "cabinet", appointable: true },
+  { role: "Wales Secretary", category: "cabinet", appointable: true },
+  { role: "Chief Whip", category: "wh_staff", appointable: true },
+  { role: "Downing Street Chief of Staff", category: "wh_staff", appointable: true },
+  { role: "No. 10 Press Secretary", category: "wh_staff", appointable: true },
+  { role: "National Security Adviser", category: "wh_staff", appointable: true },
+  { role: "Cabinet Secretary (Head of Civil Service)", category: "wh_staff", appointable: false },
+  { role: "UK Permanent Representative to the UN", category: "wh_staff", appointable: true },
+  { role: "Chief of the Defence Staff", category: "other", appointable: true },
+  { role: "Director-General of MI5", category: "other", appointable: true },
+  { role: "Chief of MI6 (SIS)", category: "other", appointable: true },
+  { role: "Director of GCHQ", category: "other", appointable: true },
+  { role: "Governor of the Bank of England", category: "other", appointable: false },
+  { role: "Speaker of the House of Commons", category: "other", appointable: false },
+  { role: "Leader of the Opposition", category: "other", appointable: false },
+  { role: "Lord Chief Justice", category: "other", appointable: false },
+];
+
+// UK mode: USA becomes a foreign ally (the player is no longer the USA).
+// We start from HEADS_OF_STATE, drop the UK entry, and add the USA.
+function ukHeadsOfState() {
+  const filtered = HEADS_OF_STATE.filter(h => h.country !== "United Kingdom");
+  return [
+    { country: "United States", name: "Joseph R. Biden Jr.", title: "President of the United States", is_key: true, is_p5: true, persona: "America's elderly Democratic president. Treats the UK as the indispensable ally but expects the PM to fall in line on China, Russia and the Middle East.", relation: 85 },
+    ...filtered,
+  ];
+}
+
+function localeDirective(country?: string | null): string {
+  if (country !== "UK") return "";
+  return [
+    "LOCALE OVERRIDE — UNITED KINGDOM MODE (MANDATORY, OVERRIDES ANY US LANGUAGE BELOW).",
+    "The player is the PRIME MINISTER of the UNITED KINGDOM. NEVER refer to them as President, POTUS, or as American.",
+    "Forbidden terms: President / POTUS / White House / Oval Office / Congress / Senate / House of Representatives / Capitol Hill / US states / Republicans / Democrats / Dollar / $ / Federal Reserve / Pentagon / SecDef / Joint Chiefs / Speaker of the House / Chief Justice / FBI / CIA / DHS / National Guard / 'America' / 'Americans'.",
+    "Always use: Prime Minister / PM, No. 10 / Downing Street, Parliament, House of Commons (MPs), House of Lords, Westminster, UK regions (Scotland, Wales, NI, English regions), Labour / Conservative / Liberal Democrat / Reform UK / Green / SNP, Pound Sterling £, Bank of England, MOD, Chief of the Defence Staff (CDS), MI5 / MI6 / GCHQ, Metropolitan Police, NHS, Whitehall, Cabinet Secretary, the United Kingdom / Britain / the British.",
+    "All economic figures in £ Sterling. All armed forces are HM Armed Forces (Royal Navy, British Army, RAF, Royal Marines, SAS/SBS). Nuclear deterrent is Trident (Vanguard-class SSBNs).",
+    "Foreign policy framed from the UK perspective — the USA is a powerful foreign ally, NEVER 'us'.",
+    "Cabinet roles are UK roles only (Chancellor of the Exchequer, Foreign Secretary, Home Secretary, Defence Secretary, etc.).",
+    "Address the player as 'Prime Minister' (or 'PM'). Use British English spelling where natural (defence, programme, organisation, colour, behaviour).",
+  ].join(" ");
+}
+
+function injectLocale(messages: any[], country?: string | null) {
+  const dir = localeDirective(country);
+  if (!dir) return messages;
+  return [{ role: "system", content: dir }, ...messages];
+}
+
+async function loadCountry(supabase: any, campaignId: string): Promise<string> {
+  const { data } = await supabase.from("campaigns").select("country").eq("id", campaignId).maybeSingle();
+  return data?.country || "US";
+}
 
 const CAMPAIGN_STAFF_DEFS = [
   { role: "Campaign Manager", cost: 5 },
@@ -181,11 +260,17 @@ function getGroqKeys(): string[] {
   return out;
 }
 
-async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?: boolean; max_tokens?: number } = {}) {
+async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?: boolean; max_tokens?: number; country?: string | null } = {}) {
   const keys = getGroqKeys();
   if (keys.length === 0) throw new Error("No Groq API key configured (set NEW_API_KEY or GROQ_API_KEY[_2..6])");
 
-  const chatMessages = messages.map((m: any) => ({
+  // Prepend locale directive when the campaign is non-US. This overrides any
+  // US-flavoured wording downstream prompts may still contain. Falls back to
+  // the AsyncLocalStorage context set by the action dispatcher.
+  const country = opts.country ?? currentCountry();
+  const localized = country && country !== "US" ? injectLocale(messages, country) : messages;
+
+  const chatMessages = localized.map((m: any) => ({
     role: m.role === "model" ? "assistant" : m.role,
     content: typeof m.content === "string" ? m.content : JSON.stringify(m.content),
   }));
@@ -374,39 +459,49 @@ Deno.serve(async (req) => {
 
     const { action, ...payload } = await req.json();
 
-    if (action === "seed_cabinet") return json(await seedCabinet(supabase, payload.campaign_id, payload.archetype, payload.values_positions));
-    if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id));
-    if (action === "advance_week") return json(await advanceWeek(supabase, payload.campaign_id));
-    if (action === "tweet_reactions") return json(await tweetReactions(supabase, payload));
-    if (action === "cabinet_chat") return json(await cabinetChat(supabase, payload));
-    if (action === "cabinet_group_chat") return json(await cabinetGroupChat(supabase, payload));
-    if (action === "world_chat") return json(await worldChat(supabase, payload));
-    if (action === "situation_room_chat") return json(await situationRoomChat(supabase, payload));
-    if (action === "appoint_from_pool") return json(await appointFromPool(supabase, payload));
-    if (action === "ensure_pool") return json(await ensurePool(supabase, payload));
-    if (action === "sack") return json(await sack(supabase, payload));
-    if (action === "military_action") return json(await militaryAction(supabase, payload));
-    if (action === "conflict_order") return json(await conflictOrder(supabase, payload));
-    if (action === "conflict_negotiate") return json(await conflictNegotiate(supabase, payload));
-    if (action === "sotu") return json(await sotu(supabase, payload));
-    if (action === "seed_campaign_staff") return json(await seedCampaignStaff(supabase, payload.campaign_id));
-    if (action === "appoint_campaign_staff") return json(await appointCampaignStaff(supabase, payload));
-    if (action === "campaign_action") return json(await campaignAction(supabase, payload));
-    if (action === "event_response") return json(await eventResponse(supabase, payload));
-    if (action === "appoint_un_rep") return json(await appointUNRep(supabase, payload));
-    if (action === "ensure_un_pool") return json(await ensureUNPool(supabase, payload));
-    if (action === "appoint_un_from_pool") return json(await appointUNFromPool(supabase, payload));
-    if (action === "un_propose") return json(await unPropose(supabase, payload));
-    if (action === "un_vote") return json(await unVote(supabase, payload));
-    if (action === "seed_secretary_mode") return json(await seedSecretaryMode(supabase, payload));
-    if (action === "potus_chat") return json(await potusChat(supabase, payload));
-    if (action === "dept_action_options") return json(await deptActionOptions(supabase, payload));
-    if (action === "dept_action_execute") return json(await deptActionExecute(supabase, payload));
-    if (action === "nuclear_strike") return json(await nuclearStrike(supabase, payload));
-    if (action === "election_minigame_options") return json(await electionMinigameOptions(supabase, payload));
-    if (action === "election_minigame_execute") return json(await electionMinigameExecute(supabase, payload));
+    // Resolve campaign country once, then run the entire handler inside an
+    // AsyncLocalStorage scope so every callAI() inside picks up the right
+    // locale directive automatically. Falls back to US if we can't determine.
+    let country = "US";
+    if (payload.campaign_id) {
+      try { country = await loadCountry(supabase, payload.campaign_id); } catch { /* ignore */ }
+    }
 
-    return json({ error: "Unknown action" }, 400);
+    return await localeStore.run({ country }, async () => {
+      if (action === "seed_cabinet") return json(await seedCabinet(supabase, payload.campaign_id, payload.archetype, payload.values_positions));
+      if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id));
+      if (action === "advance_week") return json(await advanceWeek(supabase, payload.campaign_id));
+      if (action === "tweet_reactions") return json(await tweetReactions(supabase, payload));
+      if (action === "cabinet_chat") return json(await cabinetChat(supabase, payload));
+      if (action === "cabinet_group_chat") return json(await cabinetGroupChat(supabase, payload));
+      if (action === "world_chat") return json(await worldChat(supabase, payload));
+      if (action === "situation_room_chat") return json(await situationRoomChat(supabase, payload));
+      if (action === "appoint_from_pool") return json(await appointFromPool(supabase, payload));
+      if (action === "ensure_pool") return json(await ensurePool(supabase, payload));
+      if (action === "sack") return json(await sack(supabase, payload));
+      if (action === "military_action") return json(await militaryAction(supabase, payload));
+      if (action === "conflict_order") return json(await conflictOrder(supabase, payload));
+      if (action === "conflict_negotiate") return json(await conflictNegotiate(supabase, payload));
+      if (action === "sotu") return json(await sotu(supabase, payload));
+      if (action === "seed_campaign_staff") return json(await seedCampaignStaff(supabase, payload.campaign_id));
+      if (action === "appoint_campaign_staff") return json(await appointCampaignStaff(supabase, payload));
+      if (action === "campaign_action") return json(await campaignAction(supabase, payload));
+      if (action === "event_response") return json(await eventResponse(supabase, payload));
+      if (action === "appoint_un_rep") return json(await appointUNRep(supabase, payload));
+      if (action === "ensure_un_pool") return json(await ensureUNPool(supabase, payload));
+      if (action === "appoint_un_from_pool") return json(await appointUNFromPool(supabase, payload));
+      if (action === "un_propose") return json(await unPropose(supabase, payload));
+      if (action === "un_vote") return json(await unVote(supabase, payload));
+      if (action === "seed_secretary_mode") return json(await seedSecretaryMode(supabase, payload));
+      if (action === "potus_chat") return json(await potusChat(supabase, payload));
+      if (action === "dept_action_options") return json(await deptActionOptions(supabase, payload));
+      if (action === "dept_action_execute") return json(await deptActionExecute(supabase, payload));
+      if (action === "nuclear_strike") return json(await nuclearStrike(supabase, payload));
+      if (action === "election_minigame_options") return json(await electionMinigameOptions(supabase, payload));
+      if (action === "election_minigame_execute") return json(await electionMinigameExecute(supabase, payload));
+
+      return json({ error: "Unknown action" }, 400);
+    });
   } catch (e: any) {
     console.error("potus-ai error:", e);
     return json({ error: e instanceof Error ? e.message : "Unknown error" }, e?.status || 500);
@@ -568,12 +663,17 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
   const arche = archetype || c.cabinet_archetype || "mixed";
   const vp = valuesPositions || c.values_positions || {};
   const archeMeta = ARCHETYPE_GUIDE[arche] || ARCHETYPE_GUIDE.mixed;
+  const isUK = c.country === "UK";
+  const STAFF_LIST = isUK ? UK_STAFF_DEFS : STAFF_DEFS;
+  const nation = isUK ? "United Kingdom" : "United States";
+  const leaderTitle = isUK ? "Prime Minister" : "President";
+  const leaderParty = c.party;
 
   // Find which roles already exist; only generate missing ones.
   const { data: existing } = await supabase.from("cabinet_members")
     .select("role").eq("campaign_id", campaignId);
   const haveRoles = new Set((existing || []).map((r: any) => (r.role || "").toLowerCase()));
-  const missing = STAFF_DEFS.filter(r => !haveRoles.has(r.role.toLowerCase()));
+  const missing = STAFF_LIST.filter(r => !haveRoles.has(r.role.toLowerCase()));
 
   if (missing.length === 0) {
     if (!c.military_stats || Object.keys(c.military_stats).length === 0) {
@@ -587,11 +687,13 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
 
   const valuesSummary = summarizeValues(vp);
 
+  const sysSeed = `You generate plausible FICTIONAL ${nation} officials${isUK ? " — UK ministers / civil servants / military / intelligence chiefs" : ""}. Do NOT use the names of real living politicians, real cabinet members, celebrities, or other real public figures — invent original names every time. Match the ${leaderTitle}'s party for political appointees${isUK ? " (Labour / Conservative / Lib Dem / Reform UK / Green / SNP as appropriate)" : ""}. For institutional roles${isUK ? " (Speaker of the Commons, Bank of England Governor, Leader of the Opposition, Lord Chief Justice)" : " (Speaker, Fed Chair, Senate leaders, Chief Justice)"} use realistic balance.\n\nFIELD RULES (STRICT — do not invert these):\n- \`persona\`: a 2-4 WORD tagline only (e.g. "pragmatic war hawk", "${isUK ? "Treasury Orange Book wonk" : "Wall St technocrat"}", "populist firebrand"). NEVER a sentence. NEVER punctuation.\n- \`backstory\`: 2-3 SENTENCES with concrete career history${isUK ? " (e.g. Oxford PPE, Goldman, MoD, BBC, City law, Met Police)" : ""}, hometown${isUK ? " (UK city/constituency)" : ""}, ideology, quirks.\n\nCABINET STYLE — ${arche.toUpperCase()}: ${archeMeta.hint}`;
+
   const result = await callAI(
-    [
-      { role: "system", content: `You generate plausible FICTIONAL US officials. Do NOT use the names of real living politicians, real cabinet members, celebrities, or other real public figures — invent original names every time. Match the president's party for political appointees. For institutional roles (Speaker, Fed Chair, Senate leaders, Chief Justice) use realistic balance.\n\nFIELD RULES (STRICT — do not invert these):\n- \`persona\`: a 2-4 WORD tagline only (e.g. "pragmatic war hawk", "Wall St technocrat", "populist firebrand"). NEVER a sentence. NEVER punctuation.\n- \`backstory\`: 2-3 SENTENCES with concrete career history, hometown, ideology, quirks.\n\nCABINET STYLE — ${arche.toUpperCase()}: ${archeMeta.hint}` },
-      { role: "user", content: `President: ${c.president_name} (${c.party}). Stated values: ${valuesSummary}. Generate officials matching the "${arche}" cabinet style for these roles: ${missing.map(r => r.role).join(", ")}` },
-    ],
+    injectLocale([
+      { role: "system", content: sysSeed },
+      { role: "user", content: `${leaderTitle}: ${c.president_name} (${leaderParty}). Stated values: ${valuesSummary}. Generate officials matching the "${arche}" cabinet style for these roles: ${missing.map(r => r.role).join(", ")}` },
+    ], c.country),
     {
       tool: {
         type: "function",
@@ -623,7 +725,7 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
   const [aMin, aMax] = archeMeta.approvalRange;
   const seenRoles = new Set<string>();
   const rows = (result.officials || []).map((o: any) => {
-    const meta = STAFF_DEFS.find(r => r.role.toLowerCase() === (o.role || "").toLowerCase());
+    const meta = STAFF_LIST.find(r => r.role.toLowerCase() === (o.role || "").toLowerCase());
     if (!meta) return null;
     const fixed = fixPersonaBackstory(o);
     return {
@@ -701,8 +803,11 @@ async function seedWorld(supabase: any, campaignId: string) {
   const { count } = await supabase.from("world_actors").select("id", { count: "exact", head: true }).eq("campaign_id", campaignId);
   if ((count ?? 0) > 0) return { ok: true, count, note: "already seeded" };
 
+  const country = await loadCountry(supabase, campaignId);
+  const heads = country === "UK" ? ukHeadsOfState() : HEADS_OF_STATE;
+
   const rows: any[] = [];
-  for (const h of HEADS_OF_STATE) {
+  for (const h of heads) {
     rows.push({
       campaign_id: campaignId, kind: "country", country: h.country,
       name: h.name, title: h.title, persona: h.persona, relation: h.relation,
@@ -719,7 +824,7 @@ async function seedWorld(supabase: any, campaignId: string) {
   await supabase.from("world_actors").insert(rows);
 
   const fr: Record<string, number> = {};
-  for (const h of HEADS_OF_STATE) fr[h.country] = h.relation;
+  for (const h of heads) fr[h.country] = h.relation;
   await supabase.from("campaigns").update({ foreign_relations: fr }).eq("id", campaignId);
 
   return { ok: true, count: rows.length };

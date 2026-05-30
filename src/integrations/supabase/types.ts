@@ -211,6 +211,7 @@ export type Database = {
           campaign_mode: boolean
           congress: Json
           congress_detail: Json
+          country: string
           created_at: string
           current_week: number
           dept_budget: Json
@@ -250,6 +251,7 @@ export type Database = {
           campaign_mode?: boolean
           congress?: Json
           congress_detail?: Json
+          country?: string
           created_at?: string
           current_week?: number
           dept_budget?: Json
@@ -289,6 +291,7 @@ export type Database = {
           campaign_mode?: boolean
           congress?: Json
           congress_detail?: Json
+          country?: string
           created_at?: string
           current_week?: number
           dept_budget?: Json
