@@ -459,39 +459,49 @@ Deno.serve(async (req) => {
 
     const { action, ...payload } = await req.json();
 
-    if (action === "seed_cabinet") return json(await seedCabinet(supabase, payload.campaign_id, payload.archetype, payload.values_positions));
-    if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id));
-    if (action === "advance_week") return json(await advanceWeek(supabase, payload.campaign_id));
-    if (action === "tweet_reactions") return json(await tweetReactions(supabase, payload));
-    if (action === "cabinet_chat") return json(await cabinetChat(supabase, payload));
-    if (action === "cabinet_group_chat") return json(await cabinetGroupChat(supabase, payload));
-    if (action === "world_chat") return json(await worldChat(supabase, payload));
-    if (action === "situation_room_chat") return json(await situationRoomChat(supabase, payload));
-    if (action === "appoint_from_pool") return json(await appointFromPool(supabase, payload));
-    if (action === "ensure_pool") return json(await ensurePool(supabase, payload));
-    if (action === "sack") return json(await sack(supabase, payload));
-    if (action === "military_action") return json(await militaryAction(supabase, payload));
-    if (action === "conflict_order") return json(await conflictOrder(supabase, payload));
-    if (action === "conflict_negotiate") return json(await conflictNegotiate(supabase, payload));
-    if (action === "sotu") return json(await sotu(supabase, payload));
-    if (action === "seed_campaign_staff") return json(await seedCampaignStaff(supabase, payload.campaign_id));
-    if (action === "appoint_campaign_staff") return json(await appointCampaignStaff(supabase, payload));
-    if (action === "campaign_action") return json(await campaignAction(supabase, payload));
-    if (action === "event_response") return json(await eventResponse(supabase, payload));
-    if (action === "appoint_un_rep") return json(await appointUNRep(supabase, payload));
-    if (action === "ensure_un_pool") return json(await ensureUNPool(supabase, payload));
-    if (action === "appoint_un_from_pool") return json(await appointUNFromPool(supabase, payload));
-    if (action === "un_propose") return json(await unPropose(supabase, payload));
-    if (action === "un_vote") return json(await unVote(supabase, payload));
-    if (action === "seed_secretary_mode") return json(await seedSecretaryMode(supabase, payload));
-    if (action === "potus_chat") return json(await potusChat(supabase, payload));
-    if (action === "dept_action_options") return json(await deptActionOptions(supabase, payload));
-    if (action === "dept_action_execute") return json(await deptActionExecute(supabase, payload));
-    if (action === "nuclear_strike") return json(await nuclearStrike(supabase, payload));
-    if (action === "election_minigame_options") return json(await electionMinigameOptions(supabase, payload));
-    if (action === "election_minigame_execute") return json(await electionMinigameExecute(supabase, payload));
+    // Resolve campaign country once, then run the entire handler inside an
+    // AsyncLocalStorage scope so every callAI() inside picks up the right
+    // locale directive automatically. Falls back to US if we can't determine.
+    let country = "US";
+    if (payload.campaign_id) {
+      try { country = await loadCountry(supabase, payload.campaign_id); } catch { /* ignore */ }
+    }
 
-    return json({ error: "Unknown action" }, 400);
+    return await localeStore.run({ country }, async () => {
+      if (action === "seed_cabinet") return json(await seedCabinet(supabase, payload.campaign_id, payload.archetype, payload.values_positions));
+      if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id));
+      if (action === "advance_week") return json(await advanceWeek(supabase, payload.campaign_id));
+      if (action === "tweet_reactions") return json(await tweetReactions(supabase, payload));
+      if (action === "cabinet_chat") return json(await cabinetChat(supabase, payload));
+      if (action === "cabinet_group_chat") return json(await cabinetGroupChat(supabase, payload));
+      if (action === "world_chat") return json(await worldChat(supabase, payload));
+      if (action === "situation_room_chat") return json(await situationRoomChat(supabase, payload));
+      if (action === "appoint_from_pool") return json(await appointFromPool(supabase, payload));
+      if (action === "ensure_pool") return json(await ensurePool(supabase, payload));
+      if (action === "sack") return json(await sack(supabase, payload));
+      if (action === "military_action") return json(await militaryAction(supabase, payload));
+      if (action === "conflict_order") return json(await conflictOrder(supabase, payload));
+      if (action === "conflict_negotiate") return json(await conflictNegotiate(supabase, payload));
+      if (action === "sotu") return json(await sotu(supabase, payload));
+      if (action === "seed_campaign_staff") return json(await seedCampaignStaff(supabase, payload.campaign_id));
+      if (action === "appoint_campaign_staff") return json(await appointCampaignStaff(supabase, payload));
+      if (action === "campaign_action") return json(await campaignAction(supabase, payload));
+      if (action === "event_response") return json(await eventResponse(supabase, payload));
+      if (action === "appoint_un_rep") return json(await appointUNRep(supabase, payload));
+      if (action === "ensure_un_pool") return json(await ensureUNPool(supabase, payload));
+      if (action === "appoint_un_from_pool") return json(await appointUNFromPool(supabase, payload));
+      if (action === "un_propose") return json(await unPropose(supabase, payload));
+      if (action === "un_vote") return json(await unVote(supabase, payload));
+      if (action === "seed_secretary_mode") return json(await seedSecretaryMode(supabase, payload));
+      if (action === "potus_chat") return json(await potusChat(supabase, payload));
+      if (action === "dept_action_options") return json(await deptActionOptions(supabase, payload));
+      if (action === "dept_action_execute") return json(await deptActionExecute(supabase, payload));
+      if (action === "nuclear_strike") return json(await nuclearStrike(supabase, payload));
+      if (action === "election_minigame_options") return json(await electionMinigameOptions(supabase, payload));
+      if (action === "election_minigame_execute") return json(await electionMinigameExecute(supabase, payload));
+
+      return json({ error: "Unknown action" }, 400);
+    });
   } catch (e: any) {
     console.error("potus-ai error:", e);
     return json({ error: e instanceof Error ? e.message : "Unknown error" }, e?.status || 500);
