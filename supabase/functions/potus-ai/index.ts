@@ -265,8 +265,10 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
   if (keys.length === 0) throw new Error("No Groq API key configured (set NEW_API_KEY or GROQ_API_KEY[_2..6])");
 
   // Prepend locale directive when the campaign is non-US. This overrides any
-  // US-flavoured wording downstream prompts may still contain.
-  const localized = opts.country ? injectLocale(messages, opts.country) : messages;
+  // US-flavoured wording downstream prompts may still contain. Falls back to
+  // the AsyncLocalStorage context set by the action dispatcher.
+  const country = opts.country ?? currentCountry();
+  const localized = country && country !== "US" ? injectLocale(messages, country) : messages;
 
   const chatMessages = localized.map((m: any) => ({
     role: m.role === "model" ? "assistant" : m.role,
