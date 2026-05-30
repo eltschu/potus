@@ -1,5 +1,12 @@
 // POTUS Simulator AI brain.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { AsyncLocalStorage } from "node:async_hooks";
+
+// Per-request locale context — set once in the dispatcher (when we know which
+// campaign is being acted on) and read inside callAI so every AI call in this
+// request automatically gets the right LOCALE_OVERRIDE preamble.
+const localeStore = new AsyncLocalStorage<{ country: string }>();
+function currentCountry(): string { return localeStore.getStore()?.country || "US"; }
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
