@@ -68,6 +68,78 @@ const STAFF_DEFS = [
   { role: "Chief Justice of the Supreme Court", category: "other", appointable: false },
 ];
 
+// ===== UK MODE =====
+// Parallel cabinet definition used when campaigns.country === 'UK'.
+const UK_STAFF_DEFS = [
+  { role: "Deputy Prime Minister", category: "cabinet", appointable: true },
+  { role: "Chancellor of the Exchequer", category: "cabinet", appointable: true },
+  { role: "Foreign Secretary", category: "cabinet", appointable: true },
+  { role: "Home Secretary", category: "cabinet", appointable: true },
+  { role: "Defence Secretary", category: "cabinet", appointable: true },
+  { role: "Justice Secretary & Lord Chancellor", category: "cabinet", appointable: true },
+  { role: "Health & Social Care Secretary", category: "cabinet", appointable: true },
+  { role: "Education Secretary", category: "cabinet", appointable: true },
+  { role: "Business & Trade Secretary", category: "cabinet", appointable: true },
+  { role: "Energy Security & Net Zero Secretary", category: "cabinet", appointable: true },
+  { role: "Work & Pensions Secretary", category: "cabinet", appointable: true },
+  { role: "Transport Secretary", category: "cabinet", appointable: true },
+  { role: "Environment, Food & Rural Affairs Secretary", category: "cabinet", appointable: true },
+  { role: "Levelling Up, Housing & Communities Secretary", category: "cabinet", appointable: true },
+  { role: "Culture, Media & Sport Secretary", category: "cabinet", appointable: true },
+  { role: "Northern Ireland Secretary", category: "cabinet", appointable: true },
+  { role: "Scotland Secretary", category: "cabinet", appointable: true },
+  { role: "Wales Secretary", category: "cabinet", appointable: true },
+  { role: "Chief Whip", category: "wh_staff", appointable: true },
+  { role: "Downing Street Chief of Staff", category: "wh_staff", appointable: true },
+  { role: "No. 10 Press Secretary", category: "wh_staff", appointable: true },
+  { role: "National Security Adviser", category: "wh_staff", appointable: true },
+  { role: "Cabinet Secretary (Head of Civil Service)", category: "wh_staff", appointable: false },
+  { role: "UK Permanent Representative to the UN", category: "wh_staff", appointable: true },
+  { role: "Chief of the Defence Staff", category: "other", appointable: true },
+  { role: "Director-General of MI5", category: "other", appointable: true },
+  { role: "Chief of MI6 (SIS)", category: "other", appointable: true },
+  { role: "Director of GCHQ", category: "other", appointable: true },
+  { role: "Governor of the Bank of England", category: "other", appointable: false },
+  { role: "Speaker of the House of Commons", category: "other", appointable: false },
+  { role: "Leader of the Opposition", category: "other", appointable: false },
+  { role: "Lord Chief Justice", category: "other", appointable: false },
+];
+
+// UK mode: USA becomes a foreign ally (the player is no longer the USA).
+// We start from HEADS_OF_STATE, drop the UK entry, and add the USA.
+function ukHeadsOfState() {
+  const filtered = HEADS_OF_STATE.filter(h => h.country !== "United Kingdom");
+  return [
+    { country: "United States", name: "Joseph R. Biden Jr.", title: "President of the United States", is_key: true, is_p5: true, persona: "America's elderly Democratic president. Treats the UK as the indispensable ally but expects the PM to fall in line on China, Russia and the Middle East.", relation: 85 },
+    ...filtered,
+  ];
+}
+
+function localeDirective(country?: string | null): string {
+  if (country !== "UK") return "";
+  return [
+    "LOCALE OVERRIDE — UNITED KINGDOM MODE (MANDATORY, OVERRIDES ANY US LANGUAGE BELOW).",
+    "The player is the PRIME MINISTER of the UNITED KINGDOM. NEVER refer to them as President, POTUS, or as American.",
+    "Forbidden terms: President / POTUS / White House / Oval Office / Congress / Senate / House of Representatives / Capitol Hill / US states / Republicans / Democrats / Dollar / $ / Federal Reserve / Pentagon / SecDef / Joint Chiefs / Speaker of the House / Chief Justice / FBI / CIA / DHS / National Guard / 'America' / 'Americans'.",
+    "Always use: Prime Minister / PM, No. 10 / Downing Street, Parliament, House of Commons (MPs), House of Lords, Westminster, UK regions (Scotland, Wales, NI, English regions), Labour / Conservative / Liberal Democrat / Reform UK / Green / SNP, Pound Sterling £, Bank of England, MOD, Chief of the Defence Staff (CDS), MI5 / MI6 / GCHQ, Metropolitan Police, NHS, Whitehall, Cabinet Secretary, the United Kingdom / Britain / the British.",
+    "All economic figures in £ Sterling. All armed forces are HM Armed Forces (Royal Navy, British Army, RAF, Royal Marines, SAS/SBS). Nuclear deterrent is Trident (Vanguard-class SSBNs).",
+    "Foreign policy framed from the UK perspective — the USA is a powerful foreign ally, NEVER 'us'.",
+    "Cabinet roles are UK roles only (Chancellor of the Exchequer, Foreign Secretary, Home Secretary, Defence Secretary, etc.).",
+    "Address the player as 'Prime Minister' (or 'PM'). Use British English spelling where natural (defence, programme, organisation, colour, behaviour).",
+  ].join(" ");
+}
+
+function injectLocale(messages: any[], country?: string | null) {
+  const dir = localeDirective(country);
+  if (!dir) return messages;
+  return [{ role: "system", content: dir }, ...messages];
+}
+
+async function loadCountry(supabase: any, campaignId: string): Promise<string> {
+  const { data } = await supabase.from("campaigns").select("country").eq("id", campaignId).maybeSingle();
+  return data?.country || "US";
+}
+
 const CAMPAIGN_STAFF_DEFS = [
   { role: "Campaign Manager", cost: 5 },
   { role: "Pollster", cost: 3 },
