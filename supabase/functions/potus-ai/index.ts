@@ -640,12 +640,17 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
   const arche = archetype || c.cabinet_archetype || "mixed";
   const vp = valuesPositions || c.values_positions || {};
   const archeMeta = ARCHETYPE_GUIDE[arche] || ARCHETYPE_GUIDE.mixed;
+  const isUK = c.country === "UK";
+  const STAFF_LIST = isUK ? UK_STAFF_DEFS : STAFF_DEFS;
+  const nation = isUK ? "United Kingdom" : "United States";
+  const leaderTitle = isUK ? "Prime Minister" : "President";
+  const leaderParty = c.party;
 
   // Find which roles already exist; only generate missing ones.
   const { data: existing } = await supabase.from("cabinet_members")
     .select("role").eq("campaign_id", campaignId);
   const haveRoles = new Set((existing || []).map((r: any) => (r.role || "").toLowerCase()));
-  const missing = STAFF_DEFS.filter(r => !haveRoles.has(r.role.toLowerCase()));
+  const missing = STAFF_LIST.filter(r => !haveRoles.has(r.role.toLowerCase()));
 
   if (missing.length === 0) {
     if (!c.military_stats || Object.keys(c.military_stats).length === 0) {
@@ -659,11 +664,13 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
 
   const valuesSummary = summarizeValues(vp);
 
+  const sysSeed = `You generate plausible FICTIONAL ${nation} officials${isUK ? " — UK ministers / civil servants / military / intelligence chiefs" : ""}. Do NOT use the names of real living politicians, real cabinet members, celebrities, or other real public figures — invent original names every time. Match the ${leaderTitle}'s party for political appointees${isUK ? " (Labour / Conservative / Lib Dem / Reform UK / Green / SNP as appropriate)" : ""}. For institutional roles${isUK ? " (Speaker of the Commons, Bank of England Governor, Leader of the Opposition, Lord Chief Justice)" : " (Speaker, Fed Chair, Senate leaders, Chief Justice)"} use realistic balance.\n\nFIELD RULES (STRICT — do not invert these):\n- \`persona\`: a 2-4 WORD tagline only (e.g. "pragmatic war hawk", "${isUK ? "Treasury Orange Book wonk" : "Wall St technocrat"}", "populist firebrand"). NEVER a sentence. NEVER punctuation.\n- \`backstory\`: 2-3 SENTENCES with concrete career history${isUK ? " (e.g. Oxford PPE, Goldman, MoD, BBC, City law, Met Police)" : ""}, hometown${isUK ? " (UK city/constituency)" : ""}, ideology, quirks.\n\nCABINET STYLE — ${arche.toUpperCase()}: ${archeMeta.hint}`;
+
   const result = await callAI(
-    [
-      { role: "system", content: `You generate plausible FICTIONAL US officials. Do NOT use the names of real living politicians, real cabinet members, celebrities, or other real public figures — invent original names every time. Match the president's party for political appointees. For institutional roles (Speaker, Fed Chair, Senate leaders, Chief Justice) use realistic balance.\n\nFIELD RULES (STRICT — do not invert these):\n- \`persona\`: a 2-4 WORD tagline only (e.g. "pragmatic war hawk", "Wall St technocrat", "populist firebrand"). NEVER a sentence. NEVER punctuation.\n- \`backstory\`: 2-3 SENTENCES with concrete career history, hometown, ideology, quirks.\n\nCABINET STYLE — ${arche.toUpperCase()}: ${archeMeta.hint}` },
-      { role: "user", content: `President: ${c.president_name} (${c.party}). Stated values: ${valuesSummary}. Generate officials matching the "${arche}" cabinet style for these roles: ${missing.map(r => r.role).join(", ")}` },
-    ],
+    injectLocale([
+      { role: "system", content: sysSeed },
+      { role: "user", content: `${leaderTitle}: ${c.president_name} (${leaderParty}). Stated values: ${valuesSummary}. Generate officials matching the "${arche}" cabinet style for these roles: ${missing.map(r => r.role).join(", ")}` },
+    ], c.country),
     {
       tool: {
         type: "function",
