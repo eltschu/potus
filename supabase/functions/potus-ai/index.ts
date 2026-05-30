@@ -780,8 +780,11 @@ async function seedWorld(supabase: any, campaignId: string) {
   const { count } = await supabase.from("world_actors").select("id", { count: "exact", head: true }).eq("campaign_id", campaignId);
   if ((count ?? 0) > 0) return { ok: true, count, note: "already seeded" };
 
+  const country = await loadCountry(supabase, campaignId);
+  const heads = country === "UK" ? ukHeadsOfState() : HEADS_OF_STATE;
+
   const rows: any[] = [];
-  for (const h of HEADS_OF_STATE) {
+  for (const h of heads) {
     rows.push({
       campaign_id: campaignId, kind: "country", country: h.country,
       name: h.name, title: h.title, persona: h.persona, relation: h.relation,
@@ -798,7 +801,7 @@ async function seedWorld(supabase: any, campaignId: string) {
   await supabase.from("world_actors").insert(rows);
 
   const fr: Record<string, number> = {};
-  for (const h of HEADS_OF_STATE) fr[h.country] = h.relation;
+  for (const h of heads) fr[h.country] = h.relation;
   await supabase.from("campaigns").update({ foreign_relations: fr }).eq("id", campaignId);
 
   return { ok: true, count: rows.length };
