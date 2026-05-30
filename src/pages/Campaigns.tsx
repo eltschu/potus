@@ -15,11 +15,13 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { DEPT_LIST, DeptKey } from "@/lib/departments";
 
 const CAMPAIGN_CAP = 3;
-const PARTIES = ["Democratic", "Republican", "Independent"];
+const PARTIES_US = ["Democratic", "Republican", "Independent"];
+const PARTIES_UK = ["Labour", "Conservative", "Liberal Democrat", "Reform UK", "Green", "SNP"];
 const STATES = ["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","Florida","Georgia","Hawaii","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada","New Hampshire","New Jersey","New Mexico","New York","North Carolina","North Dakota","Ohio","Oklahoma","Oregon","Pennsylvania","Rhode Island","South Carolina","South Dakota","Tennessee","Texas","Utah","Vermont","Virginia","Washington","West Virginia","Wisconsin","Wyoming"];
+const UK_REGIONS = ["London","South East","South West","East of England","East Midlands","West Midlands","Yorkshire & Humber","North East","North West","Scotland","Wales","Northern Ireland"];
 
-type Step = "list" | "mode" | "dept" | "form" | "values" | "cabinet" | "scenario";
-type Mode = "potus" | "secretary";
+type Step = "list" | "mode" | "dept" | "country" | "form" | "values" | "cabinet" | "scenario";
+type Mode = "potus" | "secretary" | "uk";
 type Stance = "agree" | "neutral" | "disagree";
 
 const ISSUES: { key: string; label: string; agree: string; disagree: string }[] = [
