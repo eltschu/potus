@@ -766,10 +766,10 @@ async function ensurePool(supabase: any, payload: any) {
   );
 
   const rows = (result.candidates || []).map((x: any) => {
-    const fixed = normalizeCandidateFields(x);
+    const fixed = fixPersonaBackstory(x);
     return {
       campaign_id, role, term_number: c.term_number,
-      name: x.name, persona: fixed.persona, backstory: fixed.previewBackstory,
+      name: x.name, persona: fixed.persona, backstory: fixed.backstory,
       ideology: x.ideology, expected_approval: x.expected_approval,
     };
   });
