@@ -328,7 +328,7 @@ export default function Campaigns() {
       {step === "form" && (
         <Card className="paper p-8 mb-8 seal-border">
           <h2 className="serif text-2xl font-bold mb-2">
-            {mode === "potus" ? "Take the Oath of Office" : `Confirmation Hearing — ${DEPT_LIST.find(d => d.key === deptKey)?.short}`}
+            {mode === "uk" ? "Kiss Hands with the Monarch" : mode === "potus" ? "Take the Oath of Office" : `Confirmation Hearing — ${DEPT_LIST.find(d => d.key === deptKey)?.short}`}
           </h2>
           {mode === "secretary" && (
             <p className="text-sm text-muted-foreground mb-4 flex items-center gap-2">
@@ -336,22 +336,28 @@ export default function Campaigns() {
               The president will be generated for you and will issue your weekly agenda.
             </p>
           )}
-          <form onSubmit={(e) => { e.preventDefault(); if (!name.trim()) { toast.error("Name required"); return; } if (mode === "potus") setStep("values"); else create(e); }} className="space-y-4 max-w-lg">
+          {mode === "uk" && (
+            <p className="text-sm text-muted-foreground mb-4 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-accent" />
+              You enter No. 10 as Prime Minister of the United Kingdom. Whitehall and the Cabinet will be generated for you.
+            </p>
+          )}
+          <form onSubmit={(e) => { e.preventDefault(); if (!name.trim()) { toast.error("Name required"); return; } if (mode === "potus") setStep("values"); else if (mode === "uk") setStep("values"); else create(e); }} className="space-y-4 max-w-lg">
             <div>
-              <Label>{mode === "potus" ? "President's name" : "Your name"}</Label>
-              <Input required value={name} onChange={e => setName(e.target.value)} placeholder={mode === "potus" ? "Jane Q. Liberty" : "Alex Morgan"} />
+              <Label>{mode === "secretary" ? "Your name" : mode === "uk" ? "Prime Minister's name" : "President's name"}</Label>
+              <Input required value={name} onChange={e => setName(e.target.value)} placeholder={mode === "uk" ? "Rt. Hon. Alex Whitfield MP" : mode === "potus" ? "Jane Q. Liberty" : "Alex Morgan"} />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label>{mode === "potus" ? "Party" : "Party affiliation"}</Label>
+                <Label>{mode === "potus" ? "Party" : mode === "uk" ? "Party" : "Party affiliation"}</Label>
                 <select value={party} onChange={e => setParty(e.target.value)} className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
                   {PARTIES.map(p => <option key={p}>{p}</option>)}
                 </select>
               </div>
               <div>
-                <Label>Home state</Label>
+                <Label>{isUK ? "Constituency region" : "Home state"}</Label>
                 <select value={state} onChange={e => setState(e.target.value)} className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
-                  {STATES.map(s => <option key={s}>{s}</option>)}
+                  {REGIONS.map(s => <option key={s}>{s}</option>)}
                 </select>
               </div>
             </div>
