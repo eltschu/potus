@@ -702,7 +702,7 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
   const [aMin, aMax] = archeMeta.approvalRange;
   const seenRoles = new Set<string>();
   const rows = (result.officials || []).map((o: any) => {
-    const meta = STAFF_DEFS.find(r => r.role.toLowerCase() === (o.role || "").toLowerCase());
+    const meta = STAFF_LIST.find(r => r.role.toLowerCase() === (o.role || "").toLowerCase());
     if (!meta) return null;
     const fixed = fixPersonaBackstory(o);
     return {
