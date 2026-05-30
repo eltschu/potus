@@ -734,9 +734,7 @@ async function ensurePool(supabase: any, payload: any) {
   const { data: existing } = await supabase.from("replacement_pool")
     .select("*").eq("campaign_id", campaign_id).eq("role", role).eq("term_number", c.term_number).eq("used", false);
   if ((existing?.length ?? 0) >= 3) {
-    const cleaned = (existing || []).map((x: any) => normalizeCandidateFields(x));
-    await Promise.all(cleaned.map((x: any) => supabase.from("replacement_pool").update({ persona: x.persona, backstory: x.previewBackstory }).eq("id", x.id)));
-    return { ok: true, candidates: cleaned.map(({ previewBackstory, fullSeed, ...x }: any) => ({ ...x, backstory: previewBackstory })) };
+    return { ok: true, candidates: existing };
   }
 
   const result = await callAI(
