@@ -817,35 +817,9 @@ function firstSentencePreview(s: string, max = 150) {
   return text.replace(/\s+/g, " ");
 }
 
-function normalizeCandidateFields(x: any) {
-  const fixed = fixPersonaBackstory(x);
-  const rawPersona = (x.persona || "").trim();
-  const rawBackstory = (x.backstory || "").trim();
-  const wc = (s: string) => s ? s.split(/\s+/).length : 0;
-  const previewSource = rawBackstory && wc(rawBackstory) <= 28
-    ? rawBackstory
-    : rawPersona && wc(rawPersona) <= 28
-      ? rawPersona
-      : fixed.backstory;
-  return {
-    ...x,
-    persona: fixed.persona || firstSentencePreview(rawPersona || rawBackstory, 32).split(/\s+/).slice(0, 2).join(" "),
-    previewBackstory: firstSentencePreview(previewSource || fixed.backstory || "Experienced public servant vetted for the role."),
-    fullSeed: fixed.backstory || rawBackstory || rawPersona,
-  };
-}
-
-function fallbackAppointedBackstory(role: string, name: string, persona: string, preview: string, seed: string) {
-  const cleanPreview = firstSentencePreview(preview || seed || `${persona || "seasoned"} public servant`, 170).replace(/[.!?]+$/g, "");
-  const roleArea = role.replace(/^Secretary of\s+/i, "").replace(/^Director of the\s+/i, "").replace(/^White House\s+/i, "White House ");
-  return `${name} came up through ${roleArea} circles after building a reputation as a ${cleanPreview.toLowerCase()}. Before this appointment, ${name.split(/\s+/).slice(-1)[0]} held senior state and federal posts where allies praised the discipline and critics saw a sharp ideological edge. In the job, ${persona || "steady operator"} instincts shape every briefing, with a habit of turning old policy fights into personal tests of loyalty.`;
-}
-
-
-// Generate a full backstory after appointment — same flavor as the cabinet
-// seeding at game start. The 1-sentence preview the player saw on the
-// appointment screen is passed as `previewBackstory` and used as a seed so the
-// enriched version stays consistent with what they picked.
+// Generate a 2-3 sentence backstory after appointment. The 1-sentence preview
+// from the selection screen is passed as `seed` so the enriched version stays
+// consistent with what the player picked.
 async function enrichBackstory(
   supabase: any,
   campaign_id: string,
@@ -853,37 +827,28 @@ async function enrichBackstory(
   name: string,
   persona: string,
   party?: string,
-  previewBackstory?: string,
-  fullSeed?: string,
+  seed?: string,
 ) {
   try {
-    const seed = firstSentencePreview(previewBackstory || "", 180);
-    const existingLong = ((fullSeed || "").trim().length > 180 ? (fullSeed || "").trim() : "");
     const r = await callAI([
-      { role: "system", content: `You generate plausible FICTIONAL US officials. Do NOT name real living politicians, real cabinet members, celebrities, or other real public figures. Write exactly 2-3 SENTENCES for the appointed official's profile backstory, matching the same depth as a start-of-game cabinet member. Include hometown/upbringing, concrete career history, ideology, and one behavioral quirk. Plain prose only — no bullets, no labels, no quotes. The short PREVIEW the President saw MUST affect the backstory and stay canon, but the preview itself must not remain the whole backstory.` },
-      { role: "user", content: `Role: ${role}\nName: ${name}\nParty context: ${party || "—"}\nPersona shorthand (1-2 word list description): ${persona}\nShort preview shown on appointment screen: ${seed || "(none provided)"}\nLong candidate notes if available: ${existingLong || "(none)"}` },
-    ], { max_tokens: 400 });
+      { role: "system", content: `You generate plausible FICTIONAL US officials. Do NOT name real living politicians, celebrities, or other real public figures. Write exactly 2-3 SENTENCES for an appointed official's profile backstory. Include hometown/upbringing, concrete career history, ideology, and one behavioral quirk. Plain prose only — no bullets, no labels, no quotes. The 1-sentence preview the President saw at appointment MUST stay canon and be expanded, not contradicted.` },
+      { role: "user", content: `Role: ${role}\nName: ${name}\nParty context: ${party || "—"}\nPersona tagline: ${persona}\nPreview shown at appointment: ${seed || "(none)"}` },
+    ], { max_tokens: 350 });
     let text = typeof r === "string" ? r : (r?.backstory || "");
     text = text.trim().replace(/^Backstory:\s*/i, "").replace(/^["']|["']$/g, "").trim();
-    // Trim to first 3 sentences if model overshoots
     const m = text.match(/^.*?[.!?](?:\s+.*?[.!?]){0,2}/);
     if (m) text = m[0];
-    if (!text || text.length < 180) text = fallbackAppointedBackstory(role, name, persona, seed, existingLong);
-    if (text && text.length > 20) {
-      console.log(`enrichBackstory: role=${role} len=${text.length}`);
-      if (role === "UN Ambassador") {
-        const { data: c } = await supabase.from("campaigns").select("un_ambassador").eq("id", campaign_id).single();
-        const cur = c?.un_ambassador || {};
-        await supabase.from("campaigns").update({ un_ambassador: { ...cur, backstory: text } }).eq("id", campaign_id);
-      } else if (role.startsWith("__campaign_staff__")) {
-        const staffId = role.replace("__campaign_staff__", "");
-        await supabase.from("campaign_staff").update({ backstory: text }).eq("id", staffId);
-      } else {
-        await supabase.from("cabinet_members").update({ backstory: text })
-          .eq("campaign_id", campaign_id).eq("role", role);
-      }
+    if (!text || text.length < 60) return;
+    if (role === "UN Ambassador") {
+      const { data: c } = await supabase.from("campaigns").select("un_ambassador").eq("id", campaign_id).single();
+      const cur = c?.un_ambassador || {};
+      await supabase.from("campaigns").update({ un_ambassador: { ...cur, backstory: text } }).eq("id", campaign_id);
+    } else if (role.startsWith("__campaign_staff__")) {
+      const staffId = role.replace("__campaign_staff__", "");
+      await supabase.from("campaign_staff").update({ backstory: text }).eq("id", staffId);
     } else {
-      console.log(`enrichBackstory: text too short (${text.length}) for role=${role}, skipping`);
+      await supabase.from("cabinet_members").update({ backstory: text })
+        .eq("campaign_id", campaign_id).eq("role", role);
     }
   } catch (e) {
     console.error("enrichBackstory failed:", e);
@@ -894,7 +859,7 @@ async function appointFromPool(supabase: any, payload: any) {
   const { campaign_id, candidate_id } = payload;
   const { data: cand } = await supabase.from("replacement_pool").select("*").eq("id", candidate_id).single();
   if (!cand) throw new Error("Candidate not found");
-  const fixed = normalizeCandidateFields(cand);
+  const fixed = fixPersonaBackstory(cand);
   const meta = STAFF_DEFS.find(r => r.role === cand.role);
   const { data: camp } = await supabase.from("campaigns").select("party").eq("id", campaign_id).single();
 
@@ -905,7 +870,7 @@ async function appointFromPool(supabase: any, payload: any) {
   const payloadRow = {
     name: cand.name,
     persona: fixed.persona,
-    backstory: fixed.previewBackstory,
+    backstory: fixed.backstory,
     category: meta?.category ?? "cabinet",
     appointable: true,
     appointed: true,
@@ -921,11 +886,11 @@ async function appointFromPool(supabase: any, payload: any) {
   }
   await supabase.from("replacement_pool").update({ used: true }).eq("id", candidate_id);
 
-  // Async-feel: enrich backstory (still inline since edge funcs don't keep workers alive)
-  await enrichBackstory(supabase, campaign_id, cand.role, cand.name, fixed.persona, camp?.party, fixed.previewBackstory, fixed.fullSeed);
+  await enrichBackstory(supabase, campaign_id, cand.role, cand.name, fixed.persona, camp?.party, fixed.backstory);
   if (cand.role === "UN Ambassador") await syncUnAmbassadorJson(supabase, campaign_id);
   return { ok: true };
 }
+
 
 async function sack(supabase: any, payload: any) {
   // Protect the Vice President — POTUS cannot fire their VP.
