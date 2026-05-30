@@ -267,10 +267,10 @@ export default function Campaigns() {
       {step === "mode" && (
         <Card className="paper p-8 mb-8 seal-border">
           <h2 className="serif text-2xl font-bold mb-2">Choose Your Career</h2>
-          <p className="text-sm text-muted-foreground mb-6">Same simulator, two ways to play.</p>
-          <div className="grid sm:grid-cols-2 gap-4">
+          <p className="text-sm text-muted-foreground mb-6">Same simulator, three ways to play.</p>
+          <div className="grid sm:grid-cols-3 gap-4">
             <button
-              onClick={() => { setMode("potus"); setStep("form"); }}
+              onClick={() => { setMode("potus"); setParty("Democratic"); setState("California"); setStep("form"); }}
               className="paper p-6 rounded-md text-left hover:shadow-presidential transition-all border-2 border-transparent hover:border-accent"
             >
               <Crown className="w-8 h-8 text-accent mb-3" />
@@ -278,13 +278,22 @@ export default function Campaigns() {
               <p className="text-sm text-muted-foreground">The full POTUS experience. Command the executive branch, run the world.</p>
             </button>
             <button
-              onClick={() => { setMode("secretary"); setStep("dept"); }}
+              onClick={() => { setMode("secretary"); setParty("Democratic"); setState("California"); setStep("dept"); }}
               className="paper p-6 rounded-md text-left hover:shadow-presidential transition-all border-2 border-transparent hover:border-accent relative"
             >
               <span className="absolute top-3 right-3 text-[10px] font-bold uppercase tracking-wider bg-accent text-accent-foreground px-2 py-0.5 rounded">BETA</span>
               <Briefcase className="w-8 h-8 text-accent mb-3" />
               <h3 className="serif text-xl font-bold mb-1">Cabinet Secretary</h3>
               <p className="text-sm text-muted-foreground">Run a department. Serve a president. Survive their agenda — or get sacked.</p>
+            </button>
+            <button
+              onClick={() => { setMode("uk"); setParty("Labour"); setState("London"); setStep("form"); }}
+              className="paper p-6 rounded-md text-left hover:shadow-presidential transition-all border-2 border-transparent hover:border-accent relative"
+            >
+              <span className="absolute top-3 right-3 text-[10px] font-bold uppercase tracking-wider bg-accent text-accent-foreground px-2 py-0.5 rounded">NEW</span>
+              <div className="text-3xl mb-2">🇬🇧</div>
+              <h3 className="serif text-xl font-bold mb-1">Prime Minister (UK)</h3>
+              <p className="text-sm text-muted-foreground">Lead His Majesty's Government from No. 10. Cabinet, Commons, Crown.</p>
             </button>
           </div>
           <div className="mt-6"><Button variant="ghost" onClick={reset}>Cancel</Button></div>
