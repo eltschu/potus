@@ -3105,12 +3105,18 @@ WAR IS THE ABSOLUTE LAST RESORT. Real heads of state do NOT declare war over har
     } else if (actionKind === "declare_war_on_us") {
       // New war started by this leader.
       const mil = c.military_stats || defaultMilStats();
+      let enemyForces: any = { troops: 50000, tanks: 300, aircraft: 80, ships: 8 };
+      try {
+        const persisted = await loadCountryMil(supabase, c.user_id, enemy);
+        const deployed = deploymentFromStockpile(persisted.stockpile, 0.28);
+        if (Object.keys(deployed).length) enemyForces = deployed;
+      } catch (e) { console.error("declare_war stockpile:", e); }
       const { data: created } = await supabase.from("conflicts").insert({
         campaign_id, enemy, theater: result.war_theater || enemy,
         started_week: c.current_week, status: "escalated", escalation: 70,
         objective: result.war_objective || `Repel ${enemy} aggression`,
         us_deployed: { troops: 8000, tanks: 60, aircraft: 40, ships: 5 },
-        enemy_forces: { troops: 50000, tanks: 300, aircraft: 80, ships: 8 },
+        enemy_forces: enemyForces,
         summary: result.war_opening_event || `${actor.name} declares war on the United States after direct talks.`,
       }).select().single();
       if (created) {
