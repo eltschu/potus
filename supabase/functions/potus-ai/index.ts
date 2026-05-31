@@ -2228,6 +2228,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       summary: cu.summary || cf.summary,
       updated_at: new Date().toISOString(),
     }).eq("id", cf.id);
+    recordEnemy(cf.enemy, cu.enemy_equipment_lost, cu.enemy_casualties || 0);
 
     for (const ev of (cu.events || [])) {
       await supabase.from("conflict_events").insert({
@@ -2238,6 +2239,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
         enemy_casualties: ev.enemy_casualties || 0,
         status: "logged",
       });
+      recordEnemy(cf.enemy, null, ev.enemy_casualties || 0);
     }
 
     // Regime change — replace the world leader for the affected country
