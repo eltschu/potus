@@ -1899,6 +1899,17 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       stockpileDelta[k] = (stockpileDelta[k] || 0) + v * mult;
     }
   };
+  // Persistent per-country damage tracker: flushed to country_military at end of week
+  const enemyHits: Record<string, { losses: Record<string, number>; kia: number }> = {};
+  const recordEnemy = (country: string | null | undefined, losses: any, kia: number) => {
+    const co = String(country || "").trim();
+    if (!co) return;
+    if (!enemyHits[co]) enemyHits[co] = { losses: {}, kia: 0 };
+    for (const [k, v] of Object.entries(losses || {})) {
+      if (typeof v === "number" && v > 0) enemyHits[co].losses[k] = (enemyHits[co].losses[k] || 0) + v;
+    }
+    enemyHits[co].kia += Math.max(0, Number(kia) || 0);
+  };
   const mergeAdd = (base: any, add: any) => {
     const out = { ...(base || {}) };
     for (const [k, v] of Object.entries(add || {})) {
