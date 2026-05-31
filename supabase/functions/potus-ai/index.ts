@@ -2106,6 +2106,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
         enemy_forces: mergeSub(cf.enemy_forces, r.enemy_equipment_lost),
         updated_at: new Date().toISOString(),
       }).eq("id", cf.id);
+      recordEnemy(cf.enemy, r.enemy_equipment_lost, r.enemy_casualties || 0);
     }
   }
   // Safety net: any pending player orders not explicitly resolved by the AI
