@@ -2516,6 +2516,17 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     game_status = "impeached";
   }
 
+  // Flush enemy stockpile damage to persistent country_military (survives across campaigns)
+  try {
+    for (const [country, hit] of Object.entries(enemyHits)) {
+      if (!hit) continue;
+      if (Object.keys(hit.losses).length === 0 && (hit.kia || 0) <= 0) continue;
+      await applyCountryMilLosses(supabase, c.user_id, country, hit.losses, hit.kia, week);
+    }
+  } catch (e) { console.error("flush enemyHits:", e); }
+
+
+
   await supabase.from("campaigns").update({
     current_week: week + 1,
     approval: newApproval,
