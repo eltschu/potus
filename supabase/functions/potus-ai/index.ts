@@ -3407,6 +3407,13 @@ async function militaryAction(supabase: any, payload: any) {
     };
   }
 
+  // OVERRIDE enemy_forces with persistent stockpile (carries damage from prior campaigns).
+  try {
+    const persisted = await loadCountryMil(supabase, c.user_id, actor.country);
+    const deployed = deploymentFromStockpile(persisted.stockpile, 0.28);
+    if (Object.keys(deployed).length) warSpec.enemy_forces = deployed;
+  } catch (e) { console.error("startWar persisted stockpile:", e); }
+
   const { data: created } = await supabase.from("conflicts").insert({
     campaign_id, enemy: actor.country, theater: warSpec.theater || actor.country,
     started_week: week, status: warSpec.escalation >= 70 ? "escalated" : "active",
