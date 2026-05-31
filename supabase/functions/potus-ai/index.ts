@@ -2156,6 +2156,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       deployed_delta: usEqLost, enemy_delta: enEqLost,
     }).eq("id", p.id);
     addStock(usEqLost, -1);
+    recordEnemy(cf.enemy, enEqLost, enKia);
     await supabase.from("conflicts").update({
       us_casualties: cf.us_casualties + usKia,
       enemy_casualties: cf.enemy_casualties + enKia,
