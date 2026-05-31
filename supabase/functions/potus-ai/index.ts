@@ -539,6 +539,68 @@ function defaultMilStats() {
   };
 }
 
+// ============ PERSISTENT COUNTRY STOCKPILES ============
+// Stockpiles persist across campaigns for a given user — if you nuked / battered
+// a country in a previous game, it starts the next war already depleted.
+// Tiered defaults; unknown countries fall back to "small".
+const COUNTRY_MIL_TIERS: Record<string, "superpower"|"major"|"regional"|"medium"|"small"> = {
+  "Russia": "superpower", "China": "superpower",
+  "India": "major", "United Kingdom": "major", "France": "major", "Germany": "major",
+  "Japan": "major", "South Korea": "major", "Israel": "major", "Turkey": "major",
+  "Pakistan": "major", "Saudi Arabia": "major", "Iran": "major", "Brazil": "major",
+  "Italy": "regional", "Spain": "regional", "Egypt": "regional", "Indonesia": "regional",
+  "Australia": "regional", "Canada": "regional", "Poland": "regional", "Ukraine": "regional",
+  "Vietnam": "regional", "Mexico": "regional", "Thailand": "regional", "Greece": "regional",
+  "North Korea": "regional", "Taiwan": "regional", "Algeria": "regional", "Nigeria": "regional",
+  "South Africa": "regional",
+};
+function defaultCountryStockpile(country: string) {
+  const tier = COUNTRY_MIL_TIERS[country] || "small";
+  const profiles: Record<string, any> = {
+    superpower: { troops: 900000, tanks: 12000, aircraft: 4000, ships: 250, submarines: 60, nuclear_warheads: 4500, readiness: 75 },
+    major:      { troops: 350000, tanks: 2500,  aircraft: 800,  ships: 90,  submarines: 18, nuclear_warheads: 200,  readiness: 70 },
+    regional:   { troops: 180000, tanks: 800,   aircraft: 300,  ships: 35,  submarines: 6,  nuclear_warheads: 0,    readiness: 60 },
+    medium:     { troops: 80000,  tanks: 250,   aircraft: 120,  ships: 12,  submarines: 2,  nuclear_warheads: 0,    readiness: 55 },
+    small:      { troops: 30000,  tanks: 80,    aircraft: 40,   ships: 4,   submarines: 0,  nuclear_warheads: 0,    readiness: 50 },
+  };
+  return { ...profiles[tier] };
+}
+async function loadCountryMil(supabase: any, userId: string, country: string) {
+  if (!userId || !country) return { stockpile: defaultCountryStockpile(country || ""), casualties_total: 0, fresh: true };
+  const { data } = await supabase.from("country_military").select("*")
+    .eq("user_id", userId).eq("country", country).maybeSingle();
+  if (data) return { stockpile: data.stockpile || defaultCountryStockpile(country), casualties_total: data.casualties_total || 0, fresh: false };
+  const def = defaultCountryStockpile(country);
+  await supabase.from("country_military").insert({ user_id: userId, country, stockpile: def, casualties_total: 0 });
+  return { stockpile: def, casualties_total: 0, fresh: true };
+}
+// Apply losses (positive numbers in losses subtract from stockpile) and accumulate KIA.
+async function applyCountryMilLosses(supabase: any, userId: string, country: string, losses: any, kia: number, week?: number) {
+  if (!userId || !country) return;
+  const cur = await loadCountryMil(supabase, userId, country);
+  const next = { ...cur.stockpile };
+  for (const [k, v] of Object.entries(losses || {})) {
+    if (typeof v !== "number" || v <= 0) continue;
+    next[k] = Math.max(0, (Number(next[k]) || 0) - v);
+  }
+  await supabase.from("country_military").update({
+    stockpile: next,
+    casualties_total: Math.max(0, (cur.casualties_total || 0) + Math.max(0, kia || 0)),
+    last_war_week: week ?? null,
+    updated_at: new Date().toISOString(),
+  }).eq("user_id", userId).eq("country", country);
+}
+// Build a plausible enemy deployment from a persisted stockpile (commit ~20-35%).
+function deploymentFromStockpile(sp: any, intensity = 0.25) {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(sp || {})) {
+    if (typeof v !== "number") continue;
+    if (k === "nuclear_warheads" || k === "readiness") continue;
+    out[k] = Math.max(0, Math.floor(v * intensity));
+  }
+  return out;
+}
+
 // DEFCON severity (1 = imminent war, 5 = peacetime). Used by nuclearStrike + posture changes.
 const DEFCON_RANK: Record<string, number> = {
   "DEFCON 5": 5, "DEFCON 4": 4, "DEFCON 3": 3, "DEFCON 2": 2, "DEFCON 1": 1,
