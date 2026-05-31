@@ -499,6 +499,33 @@ export type Database = {
         }
         Relationships: []
       }
+      country_military: {
+        Row: {
+          casualties_total: number
+          country: string
+          last_war_week: number | null
+          stockpile: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          casualties_total?: number
+          country: string
+          last_war_week?: number | null
+          stockpile?: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          casualties_total?: number
+          country?: string
+          last_war_week?: number | null
+          stockpile?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       decisions: {
         Row: {
           campaign_id: string

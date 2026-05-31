@@ -539,6 +539,68 @@ function defaultMilStats() {
   };
 }
 
+// ============ PERSISTENT COUNTRY STOCKPILES ============
+// Stockpiles persist across campaigns for a given user — if you nuked / battered
+// a country in a previous game, it starts the next war already depleted.
+// Tiered defaults; unknown countries fall back to "small".
+const COUNTRY_MIL_TIERS: Record<string, "superpower"|"major"|"regional"|"medium"|"small"> = {
+  "Russia": "superpower", "China": "superpower",
+  "India": "major", "United Kingdom": "major", "France": "major", "Germany": "major",
+  "Japan": "major", "South Korea": "major", "Israel": "major", "Turkey": "major",
+  "Pakistan": "major", "Saudi Arabia": "major", "Iran": "major", "Brazil": "major",
+  "Italy": "regional", "Spain": "regional", "Egypt": "regional", "Indonesia": "regional",
+  "Australia": "regional", "Canada": "regional", "Poland": "regional", "Ukraine": "regional",
+  "Vietnam": "regional", "Mexico": "regional", "Thailand": "regional", "Greece": "regional",
+  "North Korea": "regional", "Taiwan": "regional", "Algeria": "regional", "Nigeria": "regional",
+  "South Africa": "regional",
+};
+function defaultCountryStockpile(country: string) {
+  const tier = COUNTRY_MIL_TIERS[country] || "small";
+  const profiles: Record<string, any> = {
+    superpower: { troops: 900000, tanks: 12000, aircraft: 4000, ships: 250, submarines: 60, nuclear_warheads: 4500, readiness: 75 },
+    major:      { troops: 350000, tanks: 2500,  aircraft: 800,  ships: 90,  submarines: 18, nuclear_warheads: 200,  readiness: 70 },
+    regional:   { troops: 180000, tanks: 800,   aircraft: 300,  ships: 35,  submarines: 6,  nuclear_warheads: 0,    readiness: 60 },
+    medium:     { troops: 80000,  tanks: 250,   aircraft: 120,  ships: 12,  submarines: 2,  nuclear_warheads: 0,    readiness: 55 },
+    small:      { troops: 30000,  tanks: 80,    aircraft: 40,   ships: 4,   submarines: 0,  nuclear_warheads: 0,    readiness: 50 },
+  };
+  return { ...profiles[tier] };
+}
+async function loadCountryMil(supabase: any, userId: string, country: string) {
+  if (!userId || !country) return { stockpile: defaultCountryStockpile(country || ""), casualties_total: 0, fresh: true };
+  const { data } = await supabase.from("country_military").select("*")
+    .eq("user_id", userId).eq("country", country).maybeSingle();
+  if (data) return { stockpile: data.stockpile || defaultCountryStockpile(country), casualties_total: data.casualties_total || 0, fresh: false };
+  const def = defaultCountryStockpile(country);
+  await supabase.from("country_military").insert({ user_id: userId, country, stockpile: def, casualties_total: 0 });
+  return { stockpile: def, casualties_total: 0, fresh: true };
+}
+// Apply losses (positive numbers in losses subtract from stockpile) and accumulate KIA.
+async function applyCountryMilLosses(supabase: any, userId: string, country: string, losses: any, kia: number, week?: number) {
+  if (!userId || !country) return;
+  const cur = await loadCountryMil(supabase, userId, country);
+  const next = { ...cur.stockpile };
+  for (const [k, v] of Object.entries(losses || {})) {
+    if (typeof v !== "number" || v <= 0) continue;
+    next[k] = Math.max(0, (Number(next[k]) || 0) - v);
+  }
+  await supabase.from("country_military").update({
+    stockpile: next,
+    casualties_total: Math.max(0, (cur.casualties_total || 0) + Math.max(0, kia || 0)),
+    last_war_week: week ?? null,
+    updated_at: new Date().toISOString(),
+  }).eq("user_id", userId).eq("country", country);
+}
+// Build a plausible enemy deployment from a persisted stockpile (commit ~20-35%).
+function deploymentFromStockpile(sp: any, intensity = 0.25) {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(sp || {})) {
+    if (typeof v !== "number") continue;
+    if (k === "nuclear_warheads" || k === "readiness") continue;
+    out[k] = Math.max(0, Math.floor(v * intensity));
+  }
+  return out;
+}
+
 // DEFCON severity (1 = imminent war, 5 = peacetime). Used by nuclearStrike + posture changes.
 const DEFCON_RANK: Record<string, number> = {
   "DEFCON 5": 5, "DEFCON 4": 4, "DEFCON 3": 3, "DEFCON 2": 2, "DEFCON 1": 1,
@@ -1837,6 +1899,17 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       stockpileDelta[k] = (stockpileDelta[k] || 0) + v * mult;
     }
   };
+  // Persistent per-country damage tracker: flushed to country_military at end of week
+  const enemyHits: Record<string, { losses: Record<string, number>; kia: number }> = {};
+  const recordEnemy = (country: string | null | undefined, losses: any, kia: number) => {
+    const co = String(country || "").trim();
+    if (!co) return;
+    if (!enemyHits[co]) enemyHits[co] = { losses: {}, kia: 0 };
+    for (const [k, v] of Object.entries(losses || {})) {
+      if (typeof v === "number" && v > 0) enemyHits[co].losses[k] = (enemyHits[co].losses[k] || 0) + v;
+    }
+    enemyHits[co].kia += Math.max(0, Number(kia) || 0);
+  };
   const mergeAdd = (base: any, add: any) => {
     const out = { ...(base || {}) };
     for (const [k, v] of Object.entries(add || {})) {
@@ -1920,6 +1993,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       updated_at: new Date().toISOString(),
     }).eq("id", cf.id);
     addStock(usEqLost, -1);
+    recordEnemy(cf.enemy, enEqLost, enKia);
     forcedEnemyCasualties += usKia;
     forcedEnemyReadinessDelta += success ? -0.8 : -0.2;
     forcedEnemyMoraleDelta += success ? -1.2 : 0.4;
@@ -2032,6 +2106,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
         enemy_forces: mergeSub(cf.enemy_forces, r.enemy_equipment_lost),
         updated_at: new Date().toISOString(),
       }).eq("id", cf.id);
+      recordEnemy(cf.enemy, r.enemy_equipment_lost, r.enemy_casualties || 0);
     }
   }
   // Safety net: any pending player orders not explicitly resolved by the AI
@@ -2081,6 +2156,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       deployed_delta: usEqLost, enemy_delta: enEqLost,
     }).eq("id", p.id);
     addStock(usEqLost, -1);
+    recordEnemy(cf.enemy, enEqLost, enKia);
     await supabase.from("conflicts").update({
       us_casualties: cf.us_casualties + usKia,
       enemy_casualties: cf.enemy_casualties + enKia,
@@ -2152,6 +2228,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       summary: cu.summary || cf.summary,
       updated_at: new Date().toISOString(),
     }).eq("id", cf.id);
+    recordEnemy(cf.enemy, cu.enemy_equipment_lost, cu.enemy_casualties || 0);
 
     for (const ev of (cu.events || [])) {
       await supabase.from("conflict_events").insert({
@@ -2162,6 +2239,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
         enemy_casualties: ev.enemy_casualties || 0,
         status: "logged",
       });
+      recordEnemy(cf.enemy, null, ev.enemy_casualties || 0);
     }
 
     // Regime change — replace the world leader for the affected country
@@ -2437,6 +2515,17 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
   if (hostileSeats > 218 && newApproval < 25) {
     game_status = "impeached";
   }
+
+  // Flush enemy stockpile damage to persistent country_military (survives across campaigns)
+  try {
+    for (const [country, hit] of Object.entries(enemyHits)) {
+      if (!hit) continue;
+      if (Object.keys(hit.losses).length === 0 && (hit.kia || 0) <= 0) continue;
+      await applyCountryMilLosses(supabase, c.user_id, country, hit.losses, hit.kia, week);
+    }
+  } catch (e) { console.error("flush enemyHits:", e); }
+
+
 
   await supabase.from("campaigns").update({
     current_week: week + 1,
@@ -3016,12 +3105,18 @@ WAR IS THE ABSOLUTE LAST RESORT. Real heads of state do NOT declare war over har
     } else if (actionKind === "declare_war_on_us") {
       // New war started by this leader.
       const mil = c.military_stats || defaultMilStats();
+      let enemyForces: any = { troops: 50000, tanks: 300, aircraft: 80, ships: 8 };
+      try {
+        const persisted = await loadCountryMil(supabase, c.user_id, enemy);
+        const deployed = deploymentFromStockpile(persisted.stockpile, 0.28);
+        if (Object.keys(deployed).length) enemyForces = deployed;
+      } catch (e) { console.error("declare_war stockpile:", e); }
       const { data: created } = await supabase.from("conflicts").insert({
         campaign_id, enemy, theater: result.war_theater || enemy,
         started_week: c.current_week, status: "escalated", escalation: 70,
         objective: result.war_objective || `Repel ${enemy} aggression`,
         us_deployed: { troops: 8000, tanks: 60, aircraft: 40, ships: 5 },
-        enemy_forces: { troops: 50000, tanks: 300, aircraft: 80, ships: 8 },
+        enemy_forces: enemyForces,
         summary: result.war_opening_event || `${actor.name} declares war on the United States after direct talks.`,
       }).select().single();
       if (created) {
@@ -3318,6 +3413,13 @@ async function militaryAction(supabase: any, payload: any) {
     };
   }
 
+  // OVERRIDE enemy_forces with persistent stockpile (carries damage from prior campaigns).
+  try {
+    const persisted = await loadCountryMil(supabase, c.user_id, actor.country);
+    const deployed = deploymentFromStockpile(persisted.stockpile, 0.28);
+    if (Object.keys(deployed).length) warSpec.enemy_forces = deployed;
+  } catch (e) { console.error("startWar persisted stockpile:", e); }
+
   const { data: created } = await supabase.from("conflicts").insert({
     campaign_id, enemy: actor.country, theater: warSpec.theater || actor.country,
     started_week: week, status: warSpec.escalation >= 70 ? "escalated" : "active",
@@ -3395,9 +3497,49 @@ Active conflicts: ${JSON.stringify(((c.active_events || []) as any[]).slice(0, 4
   const mil = { ...defaultMilStats(), ...(c.military_stats || {}) };
   mil.nuclear_warheads = Math.max(0, (mil.nuclear_warheads || 0) - 1);
   mil.nuclear_alert = "DEFCON 2";
-  mil.casualties_total = (mil.casualties_total || 0) + (r.retaliation?.us_casualties || 0);
+  // US KIA from any retaliation + a baseline from the broken nuclear taboo (panic, terror, fallout)
+  const retalUsKia = Math.max(0, Number(r.retaliation?.us_casualties) || 0);
+  const baselineUsKia = (r.retaliation?.retaliation_kind === "nuclear") ? 80000 + Math.floor(Math.random() * 60000)
+                       : (r.retaliation?.retaliation_kind === "conventional" ? 1500 + Math.floor(Math.random() * 4000) : 200);
+  const totalUsKia = retalUsKia + baselineUsKia;
+  mil.casualties_total = (mil.casualties_total || 0) + totalUsKia;
   mil.public_support = clamp((mil.public_support || 50) - 20, 0, 100);
+  // Hardware losses on the US side from retaliation (if nuclear/conventional, real bases hit)
+  if (r.retaliation?.will_retaliate) {
+    const hardHit = r.retaliation.retaliation_kind === "nuclear";
+    mil.tanks = Math.max(0, (mil.tanks || 0) - (hardHit ? 400 : 40));
+    mil.combat_aircraft = Math.max(0, (mil.combat_aircraft || 0) - (hardHit ? 180 : 25));
+    mil.warships = Math.max(0, (mil.warships || 0) - (hardHit ? 12 : 2));
+    mil.foreign_bases = Math.max(0, (mil.foreign_bases || 0) - (hardHit ? 30 : 4));
+    mil.readiness = clamp((mil.readiness || 70) - (hardHit ? 18 : 5), 0, 100);
+    mil.morale = clamp((mil.morale || 70) - (hardHit ? 25 : 8), 0, 100);
+  }
   const newApproval = clamp((Number(c.approval) || 50) + (r.approval_delta || -30), 0, 100);
+
+  // Persisted enemy stockpile devastation — a Hiroshima-class strike erases a real chunk
+  // of the target country's deployable military. Survives across campaigns.
+  try {
+    // Best-guess: if target_type is a country name or matches an actor, use that; else use new_conflict.enemy.
+    const enemyCountry = (r.new_conflict?.enemy && isValidWarCountry(r.new_conflict.enemy))
+      ? r.new_conflict.enemy
+      : ((actors || []).find((a: any) => (a.country || "").toLowerCase() === String(target).toLowerCase())?.country || null);
+    if (enemyCountry) {
+      const persisted = await loadCountryMil(supabase, c.user_id, enemyCountry);
+      const sp = persisted.stockpile || {};
+      const enemyMilKia = Math.max(50000, Math.floor((sp.troops || 100000) * 0.07));
+      const enemyDestroyed: Record<string, number> = {
+        troops: enemyMilKia,
+        tanks: Math.floor((sp.tanks || 0) * 0.08),
+        aircraft: Math.floor((sp.aircraft || 0) * 0.10),
+        ships: Math.floor((sp.ships || 0) * 0.05),
+        submarines: Math.floor((sp.submarines || 0) * 0.03),
+      };
+      await applyCountryMilLosses(supabase, c.user_id, enemyCountry, enemyDestroyed, enemyMilKia, week);
+      // also bump conflict_events log with the destruction
+      // (handled below via conflict creation/update)
+    }
+  } catch (e) { console.error("nuke enemy stockpile:", e); }
+
 
   // Hammer relations for all key actors named, and apply a -8 baseline to every country.
   const { data: actors } = await supabase.from("world_actors").select("id, country, relation").eq("campaign_id", campaign_id).eq("kind", "country");
