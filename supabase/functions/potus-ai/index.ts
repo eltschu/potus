@@ -3497,9 +3497,49 @@ Active conflicts: ${JSON.stringify(((c.active_events || []) as any[]).slice(0, 4
   const mil = { ...defaultMilStats(), ...(c.military_stats || {}) };
   mil.nuclear_warheads = Math.max(0, (mil.nuclear_warheads || 0) - 1);
   mil.nuclear_alert = "DEFCON 2";
-  mil.casualties_total = (mil.casualties_total || 0) + (r.retaliation?.us_casualties || 0);
+  // US KIA from any retaliation + a baseline from the broken nuclear taboo (panic, terror, fallout)
+  const retalUsKia = Math.max(0, Number(r.retaliation?.us_casualties) || 0);
+  const baselineUsKia = (r.retaliation?.retaliation_kind === "nuclear") ? 80000 + Math.floor(Math.random() * 60000)
+                       : (r.retaliation?.retaliation_kind === "conventional" ? 1500 + Math.floor(Math.random() * 4000) : 200);
+  const totalUsKia = retalUsKia + baselineUsKia;
+  mil.casualties_total = (mil.casualties_total || 0) + totalUsKia;
   mil.public_support = clamp((mil.public_support || 50) - 20, 0, 100);
+  // Hardware losses on the US side from retaliation (if nuclear/conventional, real bases hit)
+  if (r.retaliation?.will_retaliate) {
+    const hardHit = r.retaliation.retaliation_kind === "nuclear";
+    mil.tanks = Math.max(0, (mil.tanks || 0) - (hardHit ? 400 : 40));
+    mil.combat_aircraft = Math.max(0, (mil.combat_aircraft || 0) - (hardHit ? 180 : 25));
+    mil.warships = Math.max(0, (mil.warships || 0) - (hardHit ? 12 : 2));
+    mil.foreign_bases = Math.max(0, (mil.foreign_bases || 0) - (hardHit ? 30 : 4));
+    mil.readiness = clamp((mil.readiness || 70) - (hardHit ? 18 : 5), 0, 100);
+    mil.morale = clamp((mil.morale || 70) - (hardHit ? 25 : 8), 0, 100);
+  }
   const newApproval = clamp((Number(c.approval) || 50) + (r.approval_delta || -30), 0, 100);
+
+  // Persisted enemy stockpile devastation — a Hiroshima-class strike erases a real chunk
+  // of the target country's deployable military. Survives across campaigns.
+  try {
+    // Best-guess: if target_type is a country name or matches an actor, use that; else use new_conflict.enemy.
+    const enemyCountry = (r.new_conflict?.enemy && isValidWarCountry(r.new_conflict.enemy))
+      ? r.new_conflict.enemy
+      : ((actors || []).find((a: any) => (a.country || "").toLowerCase() === String(target).toLowerCase())?.country || null);
+    if (enemyCountry) {
+      const persisted = await loadCountryMil(supabase, c.user_id, enemyCountry);
+      const sp = persisted.stockpile || {};
+      const enemyMilKia = Math.max(50000, Math.floor((sp.troops || 100000) * 0.07));
+      const enemyDestroyed: Record<string, number> = {
+        troops: enemyMilKia,
+        tanks: Math.floor((sp.tanks || 0) * 0.08),
+        aircraft: Math.floor((sp.aircraft || 0) * 0.10),
+        ships: Math.floor((sp.ships || 0) * 0.05),
+        submarines: Math.floor((sp.submarines || 0) * 0.03),
+      };
+      await applyCountryMilLosses(supabase, c.user_id, enemyCountry, enemyDestroyed, enemyMilKia, week);
+      // also bump conflict_events log with the destruction
+      // (handled below via conflict creation/update)
+    }
+  } catch (e) { console.error("nuke enemy stockpile:", e); }
+
 
   // Hammer relations for all key actors named, and apply a -8 baseline to every country.
   const { data: actors } = await supabase.from("world_actors").select("id, country, relation").eq("campaign_id", campaign_id).eq("kind", "country");
