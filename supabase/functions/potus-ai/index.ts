@@ -1993,6 +1993,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       updated_at: new Date().toISOString(),
     }).eq("id", cf.id);
     addStock(usEqLost, -1);
+    recordEnemy(cf.enemy, enEqLost, enKia);
     forcedEnemyCasualties += usKia;
     forcedEnemyReadinessDelta += success ? -0.8 : -0.2;
     forcedEnemyMoraleDelta += success ? -1.2 : 0.4;
