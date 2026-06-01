@@ -68,9 +68,9 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
           <div className="relative flex items-center gap-3">
             <Landmark className="w-9 h-9 text-stone-700" strokeWidth={1.2} />
             <div>
-              <div className="text-[10px] uppercase tracking-[0.35em] text-stone-500">United States · 119th</div>
+              <div className="text-[10px] uppercase tracking-[0.35em] text-stone-500">{isUK ? "United Kingdom · Westminster" : "United States · 119th"}</div>
               <DialogHeader>
-                <DialogTitle className="serif text-3xl font-bold text-stone-800">Congress</DialogTitle>
+                <DialogTitle className="serif text-3xl font-bold text-stone-800">{L.legislature}</DialogTitle>
               </DialogHeader>
             </div>
           </div>
@@ -79,8 +79,8 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
         <div className="p-5 space-y-4">
           {/* Chambers — hemicycle SVG */}
           <div className="grid sm:grid-cols-2 gap-3">
-            <ChamberCard name="House of Representatives" majority={218} dem={houseDem} rep={houseRep} totalSeats={435} potusParty={campaign.party} />
-            <ChamberCard name="Senate" majority={51} dem={senateDem} rep={senateRep} totalSeats={100} potusParty={campaign.party} />
+            <ChamberCard name={L.lowerHouse} majority={Math.floor(L.lowerSeats / 2) + 1} dem={houseDem} rep={houseRep} totalSeats={L.lowerSeats} potusParty={campaign.party} />
+            <ChamberCard name={L.upperHouse} majority={Math.floor(L.upperSeats / 2) + 1} dem={senateDem} rep={senateRep} totalSeats={L.upperSeats} potusParty={campaign.party} />
           </div>
 
 
