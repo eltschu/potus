@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Loader2, Mic, Landmark, Gavel, Lock } from "lucide-react";
 import { toast } from "sonner";
+import { getLocale } from "@/lib/locale";
 
 const TONE: Record<string, { label: string; cls: string }> = {
   standing_ovation: { label: "Standing ovation", cls: "bg-emerald-600 text-white" },
