@@ -94,7 +94,7 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
           {/* Leadership */}
           <div className="bg-card border border-border rounded-md">
             <div className="border-b border-border px-4 py-2 text-xs uppercase tracking-wider text-muted-foreground font-semibold flex items-center gap-2">
-              <Gavel className="w-3.5 h-3.5" /> Congressional Leadership
+              <Gavel className="w-3.5 h-3.5" /> {isUK ? "Parliamentary Leadership" : "Congressional Leadership"}
             </div>
             <div className="divide-y divide-border">
               {leaders.length === 0 && <p className="p-4 text-xs text-muted-foreground italic">Leadership not yet seeded.</p>}
