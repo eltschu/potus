@@ -93,7 +93,7 @@ export default function Oval() {
             </button>
             <PresidentialSeal className="w-10 h-10 shrink-0" />
             <div className="min-w-0">
-              <h1 className="serif text-lg sm:text-xl font-bold text-primary-foreground truncate">President {campaign.president_name}</h1>
+              <h1 className="serif text-lg sm:text-xl font-bold text-primary-foreground truncate">{L.leaderTitle} {campaign.president_name}</h1>
               <p className="text-xs text-primary-foreground/60 truncate">{campaign.party} · {campaign.home_state} · Term {campaign.term_number} · Week {campaign.current_week}</p>
             </div>
           </div>
