@@ -201,8 +201,9 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender }: any) => {
                 <Loader2 className="w-4 h-4 animate-spin" /> Assembling your team…
               </div>
             )}
+            {(() => { const CATEGORIES = getLocale(campaign.country).code === "UK" ? CATEGORIES_UK : CATEGORIES_US; return (
             <Tabs defaultValue="cabinet" className="flex-1 overflow-hidden flex flex-col">
-              <TabsList className="mx-4 mt-3 grid grid-cols-3 w-auto">
+              <TabsList className={`mx-4 mt-3 grid w-auto`} style={{ gridTemplateColumns: `repeat(${CATEGORIES.length}, minmax(0, 1fr))` }}>
                 {CATEGORIES.map(c => <TabsTrigger key={c.key} value={c.key}>{c.label}</TabsTrigger>)}
               </TabsList>
               {CATEGORIES.map(cat => (
