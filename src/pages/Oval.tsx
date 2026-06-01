@@ -77,7 +77,8 @@ export default function Oval() {
     }
   };
 
-  if (!campaign) return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Entering Oval Office…</div>;
+  if (!campaign) return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Entering {getLocale(campaign?.country).buildingShort}…</div>;
+  const L = getLocale(campaign.country);
 
   const gameOver = campaign.game_status && campaign.game_status !== "active";
   const lock = (fn: () => void) => () => { if (adminView) { toast.error("Read-only: admin inspection mode"); return; } fn(); };
