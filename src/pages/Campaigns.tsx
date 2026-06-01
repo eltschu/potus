@@ -490,14 +490,14 @@ export default function Campaigns() {
             return (
               <div key={c.id} className="paper p-5 rounded-md hover:shadow-presidential transition-shadow flex items-center justify-between gap-3 group">
                 <button onClick={() => navigate(`/oval/${c.id}`)} className="text-left flex-1 min-w-0 flex items-center gap-3">
-                  <div className="text-2xl">{isSec ? dept?.theme.sealEmoji ?? "🏛️" : "🇺🇸"}</div>
+                  <div className="text-2xl">{isSec ? dept?.theme.sealEmoji ?? "🏛️" : c.country === "UK" ? "🇬🇧" : "🇺🇸"}</div>
                   <div className="min-w-0">
                     <div className="serif text-xl font-bold truncate">
                       {isSec ? c.player_name : c.president_name}
                       {isSec && <span className="ml-2 text-[10px] font-bold uppercase tracking-wider bg-accent text-accent-foreground px-1.5 py-0.5 rounded align-middle">BETA</span>}
                     </div>
                     <div className="text-sm text-muted-foreground">
-                      {isSec ? `${dept?.short ?? c.secretary_role} · serving Pres. ${c.president_name}` : `${c.party} · ${c.home_state}`} · Week {c.current_week} · {Math.round(isSec ? (c.presidential_approval ?? 60) : c.approval)}%
+                      {isSec ? `${dept?.short ?? c.secretary_role} · serving Pres. ${c.president_name}` : `${c.country === "UK" ? "PM · " : ""}${c.party} · ${c.home_state}`} · Week {c.current_week} · {Math.round(isSec ? (c.presidential_approval ?? 60) : c.approval)}%
                     </div>
                   </div>
                 </button>

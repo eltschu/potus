@@ -24,6 +24,7 @@ import { UNDialog } from "@/components/oval/UNDialog";
 import { InboxDialog } from "@/components/oval/InboxDialog";
 import { EventResponseDialog } from "@/components/oval/EventResponseDialog";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { getLocale } from "@/lib/locale";
 
 export default function Oval() {
   const { id } = useParams<{ id: string }>();
@@ -76,7 +77,8 @@ export default function Oval() {
     }
   };
 
-  if (!campaign) return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Entering Oval Office…</div>;
+  if (!campaign) return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Entering {getLocale(campaign?.country).buildingShort}…</div>;
+  const L = getLocale(campaign.country);
 
   const gameOver = campaign.game_status && campaign.game_status !== "active";
   const lock = (fn: () => void) => () => { if (adminView) { toast.error("Read-only: admin inspection mode"); return; } fn(); };
@@ -91,7 +93,7 @@ export default function Oval() {
             </button>
             <PresidentialSeal className="w-10 h-10 shrink-0" />
             <div className="min-w-0">
-              <h1 className="serif text-lg sm:text-xl font-bold text-primary-foreground truncate">President {campaign.president_name}</h1>
+              <h1 className="serif text-lg sm:text-xl font-bold text-primary-foreground truncate">{L.leaderTitle} {campaign.president_name}</h1>
               <p className="text-xs text-primary-foreground/60 truncate">{campaign.party} · {campaign.home_state} · Term {campaign.term_number} · Week {campaign.current_week}</p>
             </div>
           </div>
@@ -127,21 +129,21 @@ export default function Oval() {
         <div className="grid lg:grid-cols-3 gap-6">
           <section className="lg:col-span-2 space-y-4">
             <div>
-              <h2 className="serif text-2xl font-bold mb-1">The Resolute Desk</h2>
+              <h2 className="serif text-2xl font-bold mb-1">{L.code === "UK" ? "The Cabinet Room" : "The Resolute Desk"}</h2>
               <p className="text-sm text-muted-foreground">Make decisions for week {campaign.current_week}, then advance time.</p>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-3">
-              <ActionTile icon={FileText} label="Issue Policy" desc="Sign an executive order or push legislation." onClick={lock(() => setDecisionKind("policy"))} />
-              <ActionTile icon={Megaphone} label="Public Statement" desc="Address the nation or the press corps." onClick={lock(() => setDecisionKind("statement"))} />
+              <ActionTile icon={FileText} label="Issue Policy" desc={L.code === "UK" ? "Sign a directive or push legislation through Parliament." : "Sign an executive order or push legislation."} onClick={lock(() => setDecisionKind("policy"))} />
+              <ActionTile icon={Megaphone} label="Public Statement" desc={L.code === "UK" ? "Address the nation or the lobby press." : "Address the nation or the press corps."} onClick={lock(() => setDecisionKind("statement"))} />
               <ActionTile icon={Twitter} label="Twitter / X" desc="Tweet, read replies, see what they're saying." onClick={() => setOpenDialog("twitter")} highlight />
-              <ActionTile icon={Users} label="Cabinet & Staff" desc="Chat with VP, Sec. of State, Joint Chiefs, more." onClick={() => setOpenDialog("cabinet")} />
-              <ActionTile icon={Landmark} label="Congress" desc="Seats, approval, deliver State of the Union." onClick={() => setOpenDialog("congress")} />
-              <ActionTile icon={BarChart3} label="Economy & Stats" desc="GDP, debt, inflation, polling, congress." onClick={() => setOpenDialog("stats")} />
+              <ActionTile icon={Users} label={`${L.cabinetWord} & ${L.staffWord}`} desc={L.code === "UK" ? "Chat with Deputy PM, Chancellor, Foreign Secretary, CDS, more." : "Chat with VP, Sec. of State, Joint Chiefs, more."} onClick={() => setOpenDialog("cabinet")} />
+              <ActionTile icon={Landmark} label={L.legislature} desc={L.code === "UK" ? `Seats, approval, deliver an address to ${L.legislature}.` : "Seats, approval, deliver State of the Union."} onClick={() => setOpenDialog("congress")} />
+              <ActionTile icon={BarChart3} label="Economy & Stats" desc={`GDP, debt, inflation, polling, ${L.legislature.toLowerCase()}.`} onClick={() => setOpenDialog("stats")} />
               <ActionTile icon={Globe} label="Foreign Relations" desc="Chat with world heads of state — every nation." onClick={() => setOpenDialog("foreign")} />
               <ActionTile icon={Globe2} label="United Nations" desc="Sponsor resolutions, vote, brief your UN Ambassador." onClick={() => setOpenDialog("un")} />
               <ActionTile icon={Mail} label={`Inbox${unreadInbox > 0 ? ` (${unreadInbox})` : ""}`} desc="Messages from officials and world leaders." onClick={() => setOpenDialog("inbox")} highlight={unreadInbox > 0} />
-              <ActionTile icon={Crosshair} label="Situation Room" desc="Order military action. Brief with the brass." onClick={() => setOpenDialog("situation")} highlight />
+              <ActionTile icon={Crosshair} label="Situation Room" desc={L.code === "UK" ? "Order military action. Brief with COBR and the CDS." : "Order military action. Brief with the brass."} onClick={() => setOpenDialog("situation")} highlight />
               {campaign.campaign_mode && (
                 <ActionTile icon={Vote} label="Campaign HQ" desc="Hire staff, hold rallies, run ads. Win re-election." onClick={() => setOpenDialog("campaign")} highlight />
               )}
@@ -167,7 +169,7 @@ export default function Oval() {
 
             <Card className="paper p-5">
               <button onClick={() => setOpenDialog("history")} className="text-sm font-semibold flex items-center gap-2 hover:text-accent">
-                <Building2 className="w-4 h-4" /> Presidential Archive
+                <Building2 className="w-4 h-4" /> {L.code === "UK" ? "No. 10 Archive" : "Presidential Archive"}
               </button>
               <p className="text-xs text-muted-foreground mt-2">Past weeks, scores, and outcomes.</p>
             </Card>

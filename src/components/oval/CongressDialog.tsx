@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Loader2, Mic, Landmark, Gavel, Lock } from "lucide-react";
 import { toast } from "sonner";
+import { getLocale } from "@/lib/locale";
 
 const TONE: Record<string, { label: string; cls: string }> = {
   standing_ovation: { label: "Standing ovation", cls: "bg-emerald-600 text-white" },
@@ -17,6 +18,8 @@ const TONE: Record<string, { label: string; cls: string }> = {
 
 export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
   const cong = campaign.congress_detail || {};
+  const L = getLocale(campaign.country);
+  const isUK = L.code === "UK";
   const lastSotuWeek: number | null = campaign.last_sotu_week ?? null;
   const weeksSince = lastSotuWeek ? campaign.current_week - lastSotuWeek : 999;
   const sotuAvailable = weeksSince >= 52;
@@ -65,9 +68,9 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
           <div className="relative flex items-center gap-3">
             <Landmark className="w-9 h-9 text-stone-700" strokeWidth={1.2} />
             <div>
-              <div className="text-[10px] uppercase tracking-[0.35em] text-stone-500">United States · 119th</div>
+              <div className="text-[10px] uppercase tracking-[0.35em] text-stone-500">{isUK ? "United Kingdom · Westminster" : "United States · 119th"}</div>
               <DialogHeader>
-                <DialogTitle className="serif text-3xl font-bold text-stone-800">Congress</DialogTitle>
+                <DialogTitle className="serif text-3xl font-bold text-stone-800">{L.legislature}</DialogTitle>
               </DialogHeader>
             </div>
           </div>
@@ -76,22 +79,22 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
         <div className="p-5 space-y-4">
           {/* Chambers — hemicycle SVG */}
           <div className="grid sm:grid-cols-2 gap-3">
-            <ChamberCard name="House of Representatives" majority={218} dem={houseDem} rep={houseRep} totalSeats={435} potusParty={campaign.party} />
-            <ChamberCard name="Senate" majority={51} dem={senateDem} rep={senateRep} totalSeats={100} potusParty={campaign.party} />
+            <ChamberCard name={L.lowerHouse} majority={Math.floor(L.lowerSeats / 2) + 1} dem={houseDem} rep={houseRep} totalSeats={L.lowerSeats} potusParty={campaign.party} />
+            <ChamberCard name={L.upperHouse} majority={Math.floor(L.upperSeats / 2) + 1} dem={senateDem} rep={senateRep} totalSeats={L.upperSeats} potusParty={campaign.party} />
           </div>
 
 
           {/* Approval gauges */}
           <div className="grid sm:grid-cols-3 gap-3">
-            <ApprovalCard label="Congressional approval" value={Math.round(cong.congress_approval ?? 22)} />
-            <ApprovalCard label="POTUS approval in Congress" value={Math.round(cong.potus_congress_approval ?? 30)} />
+            <ApprovalCard label={`${L.legislature} approval`} value={Math.round(cong.congress_approval ?? 22)} />
+            <ApprovalCard label={`${L.leaderTitleShort} approval in ${L.legislature}`} value={Math.round(cong.potus_congress_approval ?? 30)} />
             <ApprovalCard label="Party stability" value={Math.round(campaign.party_stability ?? 70)} />
           </div>
 
           {/* Leadership */}
           <div className="bg-card border border-border rounded-md">
             <div className="border-b border-border px-4 py-2 text-xs uppercase tracking-wider text-muted-foreground font-semibold flex items-center gap-2">
-              <Gavel className="w-3.5 h-3.5" /> Congressional Leadership
+              <Gavel className="w-3.5 h-3.5" /> {isUK ? "Parliamentary Leadership" : "Congressional Leadership"}
             </div>
             <div className="divide-y divide-border">
               {leaders.length === 0 && <p className="p-4 text-xs text-muted-foreground italic">Leadership not yet seeded.</p>}
@@ -171,9 +174,9 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
         {open && (
           <Dialog open onOpenChange={() => setOpen(false)}>
             <DialogContent>
-              <DialogHeader><DialogTitle className="serif">Deliver the State of the Union</DialogTitle></DialogHeader>
+              <DialogHeader><DialogTitle className="serif">{isUK ? "Address Parliament" : "Deliver the State of the Union"}</DialogTitle></DialogHeader>
               <p className="text-xs text-muted-foreground">Outline your priorities, accomplishments, and call-outs. The chamber will react in real time.</p>
-              <Textarea rows={6} placeholder="Mr. Speaker, Madam Vice President, members of Congress…" value={address} onChange={e => setAddress(e.target.value)} />
+              <Textarea rows={6} placeholder={isUK ? "Mr. Speaker, Honourable Members of the House…" : "Mr. Speaker, Madam Vice President, members of Congress…"} value={address} onChange={e => setAddress(e.target.value)} />
               <div className="flex gap-2 justify-end">
                 <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
                 <Button onClick={fire} disabled={busy || !address.trim()} className="bg-gradient-gold text-accent-foreground">

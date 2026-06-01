@@ -8,10 +8,19 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Send, ArrowLeft, UserPlus, UserX, Lock, Users } from "lucide-react";
 import { toast } from "sonner";
+import { getLocale } from "@/lib/locale";
 
-const CATEGORIES = [
+const CATEGORIES_US = [
   { key: "cabinet", label: "Cabinet" },
   { key: "wh_staff", label: "WH Staff" },
+  { key: "other", label: "Other" },
+];
+const CATEGORIES_UK = [
+  { key: "cabinet", label: "Cabinet" },
+  { key: "wh_staff", label: "No. 10 Staff" },
+  { key: "military", label: "Defence" },
+  { key: "intel", label: "Intelligence" },
+  { key: "institutional", label: "Institutional" },
   { key: "other", label: "Other" },
 ];
 
@@ -156,7 +165,7 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender }: any) => {
         <DialogHeader className="p-4 border-b">
           <DialogTitle className="serif text-2xl flex items-center gap-2">
             {(active || gcOpen) && <button onClick={() => { setActive(null); setChatting(false); setGcOpen(false); }}><ArrowLeft className="w-5 h-5" /></button>}
-            {gcOpen ? "Cabinet Group Chat" : active ? `${active.name} · ${active.role}` : "Cabinet & Staff"}
+            {gcOpen ? `${getLocale(campaign.country).cabinetWord} Group Chat` : active ? `${active.name} · ${active.role}` : `${getLocale(campaign.country).cabinetWord} & ${getLocale(campaign.country).staffWord}`}
             {!active && !gcOpen && (
               <Button size="sm" variant="outline" className="ml-auto" onClick={openGc}>
                 <Users className="w-4 h-4 mr-1.5" /> Group Chat
@@ -192,8 +201,9 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender }: any) => {
                 <Loader2 className="w-4 h-4 animate-spin" /> Assembling your team…
               </div>
             )}
+            {(() => { const CATEGORIES = getLocale(campaign.country).code === "UK" ? CATEGORIES_UK : CATEGORIES_US; return (
             <Tabs defaultValue="cabinet" className="flex-1 overflow-hidden flex flex-col">
-              <TabsList className="mx-4 mt-3 grid grid-cols-3 w-auto">
+              <TabsList className={`mx-4 mt-3 grid w-auto`} style={{ gridTemplateColumns: `repeat(${CATEGORIES.length}, minmax(0, 1fr))` }}>
                 {CATEGORIES.map(c => <TabsTrigger key={c.key} value={c.key}>{c.label}</TabsTrigger>)}
               </TabsList>
               {CATEGORIES.map(cat => (
@@ -233,6 +243,7 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender }: any) => {
                 </TabsContent>
               ))}
             </Tabs>
+            ); })()}
           </div>
         ) : !chatting ? (
           <div className="flex-1 overflow-y-auto p-5 space-y-4">
