@@ -497,7 +497,7 @@ export default function Campaigns() {
                       {isSec && <span className="ml-2 text-[10px] font-bold uppercase tracking-wider bg-accent text-accent-foreground px-1.5 py-0.5 rounded align-middle">BETA</span>}
                     </div>
                     <div className="text-sm text-muted-foreground">
-                      {isSec ? `${dept?.short ?? c.secretary_role} · serving Pres. ${c.president_name}` : `${c.party} · ${c.home_state}`} · Week {c.current_week} · {Math.round(isSec ? (c.presidential_approval ?? 60) : c.approval)}%
+                      {isSec ? `${dept?.short ?? c.secretary_role} · serving Pres. ${c.president_name}` : `${c.country === "UK" ? "PM · " : ""}${c.party} · ${c.home_state}`} · Week {c.current_week} · {Math.round(isSec ? (c.presidential_approval ?? 60) : c.approval)}%
                     </div>
                   </div>
                 </button>
