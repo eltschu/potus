@@ -490,7 +490,7 @@ export default function Campaigns() {
             return (
               <div key={c.id} className="paper p-5 rounded-md hover:shadow-presidential transition-shadow flex items-center justify-between gap-3 group">
                 <button onClick={() => navigate(`/oval/${c.id}`)} className="text-left flex-1 min-w-0 flex items-center gap-3">
-                  <div className="text-2xl">{isSec ? dept?.theme.sealEmoji ?? "🏛️" : "🇺🇸"}</div>
+                  <div className="text-2xl">{isSec ? dept?.theme.sealEmoji ?? "🏛️" : c.country === "UK" ? "🇬🇧" : "🇺🇸"}</div>
                   <div className="min-w-0">
                     <div className="serif text-xl font-bold truncate">
                       {isSec ? c.player_name : c.president_name}
