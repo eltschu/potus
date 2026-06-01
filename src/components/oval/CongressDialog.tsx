@@ -86,8 +86,8 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
 
           {/* Approval gauges */}
           <div className="grid sm:grid-cols-3 gap-3">
-            <ApprovalCard label="Congressional approval" value={Math.round(cong.congress_approval ?? 22)} />
-            <ApprovalCard label="POTUS approval in Congress" value={Math.round(cong.potus_congress_approval ?? 30)} />
+            <ApprovalCard label={`${L.legislature} approval`} value={Math.round(cong.congress_approval ?? 22)} />
+            <ApprovalCard label={`${L.leaderTitleShort} approval in ${L.legislature}`} value={Math.round(cong.potus_congress_approval ?? 30)} />
             <ApprovalCard label="Party stability" value={Math.round(campaign.party_stability ?? 70)} />
           </div>
 
