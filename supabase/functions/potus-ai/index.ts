@@ -2295,6 +2295,101 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     }
   }
 
+  // Allied initiative: every active war, each US ally and each enemy ally has a
+  // chance to take a real action that turn (inflicts casualties / equipment loss
+  // on the OPPOSING side). This makes coalitions matter.
+  {
+    const { data: liveConflicts2 } = await supabase.from("conflicts")
+      .select("*")
+      .eq("campaign_id", campaignId)
+      .in("status", ["active", "escalated"]);
+    const allyOpKinds = ["airstrike", "ground assault", "naval interdiction", "special-forces raid", "logistics convoy", "intel & ISR support"];
+    const pickName = (a: any) => typeof a === "string" ? a : (a?.country || a?.name || "Ally");
+    const allySummaries: string[] = [];
+    for (const cf of (liveConflicts2 || [])) {
+      const usAllies = Array.isArray(cf.allies) ? cf.allies : [];
+      const enAllies = Array.isArray(cf.enemy_allies) ? cf.enemy_allies : [];
+
+      // US-side allies hurt the enemy
+      for (const ally of usAllies) {
+        if (Math.random() > 0.65) continue;
+        const name = pickName(ally);
+        const op = allyOpKinds[Math.floor(Math.random() * allyOpKinds.length)];
+        const success = Math.random() < 0.6;
+        const enemyTroops = forceNumber(cf.enemy_forces?.troops, 4000);
+        const enKia = Math.max(8, Math.floor(enemyTroops * (success ? 0.0035 : 0.0012) + Math.random() * 90));
+        const enEqLost = forceLosses(cf.enemy_forces, { troops: enKia / Math.max(1, enemyTroops), tanks: success ? 0.006 : 0.002, aircraft: success ? 0.005 : 0.001, ships: 0.001 }, 80);
+        const supDelta = success ? 1 + Math.floor(Math.random() * 3) : 0;
+        const escDelta = success ? 1 : 0;
+        const desc = success
+          ? `${name} forces conducted a ${op} against ${cf.enemy}, inflicting losses and easing pressure on US units.`
+          : `${name} attempted a ${op} against ${cf.enemy} but achieved limited results.`;
+        await supabase.from("conflict_events").insert({
+          campaign_id: campaignId, conflict_id: cf.id, week,
+          kind: "ally_action", title: `${name}: ${op}`,
+          description: desc, us_casualties: 0, enemy_casualties: enKia,
+          enemy_delta: enEqLost, status: "logged",
+        });
+        await supabase.from("conflicts").update({
+          enemy_casualties: forceNumber(cf.enemy_casualties) + enKia,
+          enemy_forces: mergeSub(cf.enemy_forces, enEqLost),
+          escalation: clamp(forceNumber(cf.escalation, 30) + escDelta, 0, 100),
+          public_support: clamp(forceNumber(cf.public_support, 50) + supDelta, 0, 100),
+          updated_at: new Date().toISOString(),
+        }).eq("id", cf.id);
+        cf.enemy_casualties = forceNumber(cf.enemy_casualties) + enKia;
+        cf.enemy_forces = mergeSub(cf.enemy_forces, enEqLost);
+        recordEnemy(cf.enemy, enEqLost, enKia);
+        allySummaries.push(`Ally ${name} ran a ${op} vs ${cf.enemy}: ${success ? "hit" : "limited"}, enemy KIA ${enKia}.`);
+      }
+
+      // Enemy-side allies hurt US forces
+      for (const ally of enAllies) {
+        if (Math.random() > 0.6) continue;
+        const name = pickName(ally);
+        const op = allyOpKinds[Math.floor(Math.random() * allyOpKinds.length)];
+        const success = Math.random() < 0.55;
+        const usTroops = forceNumber(cf.us_deployed?.troops, 5000);
+        const usKia = Math.max(6, Math.floor(usTroops * (success ? 0.003 : 0.001) + Math.random() * 70));
+        const usEqLost = forceLosses(cf.us_deployed, { troops: usKia / Math.max(1, usTroops), tanks: success ? 0.005 : 0.002, aircraft: success ? 0.006 : 0.001, ships: 0.001 }, 80);
+        const civilian = success && Math.random() < 0.25 ? Math.floor(20 + Math.random() * 80) : 0;
+        const escDelta = success ? 3 + Math.floor(Math.random() * 3) : 1;
+        const supDelta = success ? -(2 + Math.floor(Math.random() * 3)) : 0;
+        const desc = success
+          ? `${name} entered the fight on ${cf.enemy}'s side with a ${op}, bloodying US forces.`
+          : `${name} supported ${cf.enemy} with a ${op} but was largely blunted by US defenses.`;
+        await supabase.from("conflict_events").insert({
+          campaign_id: campaignId, conflict_id: cf.id, week,
+          kind: "enemy_action", title: `${name} backs ${cf.enemy}: ${op}`,
+          description: desc, us_casualties: usKia, enemy_casualties: 0,
+          deployed_delta: usEqLost, status: "logged",
+        });
+        await supabase.from("conflicts").update({
+          us_casualties: forceNumber(cf.us_casualties) + usKia,
+          civilian_casualties: forceNumber(cf.civilian_casualties) + civilian,
+          us_deployed: mergeSub(cf.us_deployed, usEqLost),
+          escalation: clamp(forceNumber(cf.escalation, 30) + escDelta, 0, 100),
+          public_support: clamp(forceNumber(cf.public_support, 50) + supDelta, 0, 100),
+          updated_at: new Date().toISOString(),
+        }).eq("id", cf.id);
+        cf.us_casualties = forceNumber(cf.us_casualties) + usKia;
+        cf.us_deployed = mergeSub(cf.us_deployed, usEqLost);
+        addStock(usEqLost, -1);
+        forcedEnemyCasualties += usKia;
+        forcedEnemySupportDelta += supDelta;
+        allySummaries.push(`${name} (with ${cf.enemy}) ran a ${op}: ${success ? "hit" : "limited"}, US KIA ${usKia}.`);
+      }
+    }
+    if (allySummaries.length > 0) {
+      result.military_outcomes = [...(result.military_outcomes || []), ...allySummaries.slice(-12)];
+      await supabase.from("week_results").update({
+        military_outcomes: result.military_outcomes,
+      }).eq("campaign_id", campaignId).eq("week", week);
+    }
+  }
+
+
+
 
   // Campaign action results — guarantee EVERY ordered action gets an outcome
   if (campActs?.length) {
