@@ -18,6 +18,8 @@ const TONE: Record<string, { label: string; cls: string }> = {
 
 export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
   const cong = campaign.congress_detail || {};
+  const L = getLocale(campaign.country);
+  const isUK = L.code === "UK";
   const lastSotuWeek: number | null = campaign.last_sotu_week ?? null;
   const weeksSince = lastSotuWeek ? campaign.current_week - lastSotuWeek : 999;
   const sotuAvailable = weeksSince >= 52;
