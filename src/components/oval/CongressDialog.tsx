@@ -174,9 +174,9 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
         {open && (
           <Dialog open onOpenChange={() => setOpen(false)}>
             <DialogContent>
-              <DialogHeader><DialogTitle className="serif">Deliver the State of the Union</DialogTitle></DialogHeader>
+              <DialogHeader><DialogTitle className="serif">{isUK ? "Address Parliament" : "Deliver the State of the Union"}</DialogTitle></DialogHeader>
               <p className="text-xs text-muted-foreground">Outline your priorities, accomplishments, and call-outs. The chamber will react in real time.</p>
-              <Textarea rows={6} placeholder="Mr. Speaker, Madam Vice President, members of Congress…" value={address} onChange={e => setAddress(e.target.value)} />
+              <Textarea rows={6} placeholder={isUK ? "Mr. Speaker, Honourable Members of the House…" : "Mr. Speaker, Madam Vice President, members of Congress…"} value={address} onChange={e => setAddress(e.target.value)} />
               <div className="flex gap-2 justify-end">
                 <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
                 <Button onClick={fire} disabled={busy || !address.trim()} className="bg-gradient-gold text-accent-foreground">
