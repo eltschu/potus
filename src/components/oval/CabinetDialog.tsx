@@ -243,6 +243,7 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender }: any) => {
                 </TabsContent>
               ))}
             </Tabs>
+            ); })()}
           </div>
         ) : !chatting ? (
           <div className="flex-1 overflow-y-auto p-5 space-y-4">
