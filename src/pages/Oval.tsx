@@ -169,7 +169,7 @@ export default function Oval() {
 
             <Card className="paper p-5">
               <button onClick={() => setOpenDialog("history")} className="text-sm font-semibold flex items-center gap-2 hover:text-accent">
-                <Building2 className="w-4 h-4" /> Presidential Archive
+                <Building2 className="w-4 h-4" /> {L.code === "UK" ? "No. 10 Archive" : "Presidential Archive"}
               </button>
               <p className="text-xs text-muted-foreground mt-2">Past weeks, scores, and outcomes.</p>
             </Card>
