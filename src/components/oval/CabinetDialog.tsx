@@ -165,7 +165,7 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender }: any) => {
         <DialogHeader className="p-4 border-b">
           <DialogTitle className="serif text-2xl flex items-center gap-2">
             {(active || gcOpen) && <button onClick={() => { setActive(null); setChatting(false); setGcOpen(false); }}><ArrowLeft className="w-5 h-5" /></button>}
-            {gcOpen ? "Cabinet Group Chat" : active ? `${active.name} · ${active.role}` : "Cabinet & Staff"}
+            {gcOpen ? `${getLocale(campaign.country).cabinetWord} Group Chat` : active ? `${active.name} · ${active.role}` : `${getLocale(campaign.country).cabinetWord} & ${getLocale(campaign.country).staffWord}`}
             {!active && !gcOpen && (
               <Button size="sm" variant="outline" className="ml-auto" onClick={openGc}>
                 <Users className="w-4 h-4 mr-1.5" /> Group Chat
