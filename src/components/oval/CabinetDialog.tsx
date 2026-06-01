@@ -8,10 +8,19 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Send, ArrowLeft, UserPlus, UserX, Lock, Users } from "lucide-react";
 import { toast } from "sonner";
+import { getLocale } from "@/lib/locale";
 
-const CATEGORIES = [
+const CATEGORIES_US = [
   { key: "cabinet", label: "Cabinet" },
   { key: "wh_staff", label: "WH Staff" },
+  { key: "other", label: "Other" },
+];
+const CATEGORIES_UK = [
+  { key: "cabinet", label: "Cabinet" },
+  { key: "wh_staff", label: "No. 10 Staff" },
+  { key: "military", label: "Defence" },
+  { key: "intel", label: "Intelligence" },
+  { key: "institutional", label: "Institutional" },
   { key: "other", label: "Other" },
 ];
 
