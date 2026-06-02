@@ -1512,6 +1512,7 @@ DO NOT REPEAT — recent headlines (banned): ${bannedHeadlines.join(" | ") || "(
 ENEMY COUNTRIES ALREADY AT WAR (do NOT start a new war against any of these): ${Array.from(conflictCountries).join(", ") || "(none)"}
 WAR CHECKLIST — every country we've ever fought, with current status (war/ceasefire/peace). Do NOT start a new_conflict OR ai_initiated_war against any country whose status is "war" or "ceasefire" — escalate via conflict_update instead, or negotiate peace first: ${warChecklistLine}
 DOUBLE-WAR BLOCK LIST (forbidden new-war targets): ${blockedNewWarCountries.join(", ") || "(none)"}
+TREATIES / PEACE DEALS / CEASEFIRES ON THE RECORD (binding — leaders, cabinet and the world all know these were signed; do NOT have foreign actors act as though the war is still on; honor the terms in inbox/leader reactions; only break a treaty if a clearly described provocation justifies it): ${treatiesDigest}
 
 Voter types (one comment EACH in order):
 ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
