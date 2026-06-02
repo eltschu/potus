@@ -1371,6 +1371,13 @@ async function advanceWeek(supabase: any, campaignId: string) {
   const blockedNewWarCountries = Object.entries(warChecklist)
     .filter(([, v]) => v === "war" || v === "ceasefire")
     .map(([k]) => k);
+  // Treaties / ceasefires / peace deals on the record — AI must respect them.
+  const treatiesDigest = (allConflicts || [])
+    .filter((cf: any) => ["ceasefire","resolved","us_victory","us_defeat"].includes(cf.status))
+    .sort((a: any, b: any) => (b.ended_week || 0) - (a.ended_week || 0))
+    .slice(0, 8)
+    .map((cf: any) => `${cf.status === "resolved" ? "PEACE" : cf.status.toUpperCase()} with ${cf.enemy} (W${cf.ended_week ?? "?"}): ${(cf.summary || "").slice(0, 180)}`)
+    .join(" | ") || "(none)";
 
   // Recent event titles + headlines — DO NOT REPEAT these.
   const recentEventTitles = new Set<string>();
