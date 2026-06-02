@@ -1959,14 +1959,19 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       { title: hasShips ? "Enemy naval harassment" : "Enemy mobilization drive", kind: hasShips ? "naval" : "mobilization" },
     ];
     const op = opPool[Math.floor(Math.random() * opPool.length)];
-    const usKia = op.kind === "propaganda" || op.kind === "mobilization" ? 0 : Math.max(3, Math.floor(usTroops * (success ? 0.0035 : 0.0012) + Math.random() * 45));
-    const enKia = op.kind === "propaganda" || op.kind === "mobilization" ? 0 : Math.max(2, Math.floor(enemyTroops * (success ? 0.0014 : 0.0038) + Math.random() * 35));
+    // Realistic modern combat: a single major operation against a peer force can produce
+    // hundreds to low-thousands KIA on the losing side. Successful enemy push = heavy US loss.
+    const usKia = op.kind === "propaganda" || op.kind === "mobilization" ? 0
+      : Math.max(40, Math.floor(usTroops * (success ? 0.012 : 0.004) + Math.random() * 220));
+    const enKia = op.kind === "propaganda" || op.kind === "mobilization" ? 0
+      : Math.max(25, Math.floor(enemyTroops * (success ? 0.005 : 0.013) + Math.random() * 180));
     const usEqLost = op.kind === "propaganda" || op.kind === "mobilization" ? {} : {
-      ...forceLosses(cf.us_deployed, { troops: usKia / Math.max(1, usTroops), tanks: success ? 0.006 : 0.002, aircraft: op.kind === "strike" ? 0.012 : 0.003, ships: op.kind === "naval" ? 0.018 : 0.001 }, 80),
+      ...forceLosses(cf.us_deployed, { troops: usKia / Math.max(1, usTroops), tanks: success ? 0.022 : 0.008, aircraft: op.kind === "strike" ? 0.035 : 0.012, ships: op.kind === "naval" ? 0.05 : 0.004 }, 600),
     };
     const enEqLost = op.kind === "propaganda" || op.kind === "mobilization" ? {} : {
-      ...forceLosses(cf.enemy_forces, { troops: enKia / Math.max(1, enemyTroops), tanks: success ? 0.002 : 0.008, aircraft: success ? 0.002 : 0.01, ships: op.kind === "naval" && !success ? 0.01 : 0.001 }, 80),
+      ...forceLosses(cf.enemy_forces, { troops: enKia / Math.max(1, enemyTroops), tanks: success ? 0.008 : 0.028, aircraft: success ? 0.008 : 0.032, ships: op.kind === "naval" && !success ? 0.04 : 0.005 }, 600),
     };
+
     const civilian = op.kind === "strike" && success ? Math.floor(10 + Math.random() * 120) : 0;
     const escDelta = op.kind === "propaganda" ? 1 : success ? 3 + Math.floor(Math.random() * 5) : 1 + Math.floor(Math.random() * 3);
     const supDelta = op.kind === "propaganda" ? -(1 + Math.floor(Math.random() * 4)) : success ? -(2 + Math.floor(Math.random() * 5)) : 1;
