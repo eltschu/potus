@@ -2930,8 +2930,9 @@ async function cabinetChat(supabase: any, payload: any) {
     .eq("cabinet_member_id", member_id).order("created_at", { ascending: true }).limit(60);
 
   // Cross-context memory: inbox messages this member sent/received recently,
-  // plus snippets from the full-cabinet group chat where this member spoke.
-  const [{ data: inboxMemory }, { data: gcMemory }] = await Promise.all([
+  // plus snippets from the full-cabinet group chat where this member spoke,
+  // plus a war + treaty digest so cabinet always knows the diplomatic state of play.
+  const [{ data: inboxMemory }, { data: gcMemory }, { data: liveConflicts }, { data: treatyConflicts }] = await Promise.all([
     supabase.from("inbox_messages")
       .select("subject, body, week, sender_kind, related_event_title")
       .eq("campaign_id", campaign_id).eq("sender_id", member_id).eq("sender_kind", "cabinet")
@@ -2940,12 +2941,16 @@ async function cabinetChat(supabase: any, payload: any) {
       .select("role, content, sender_name")
       .eq("campaign_id", campaign_id).eq("scope", "cabinet_group")
       .order("created_at", { ascending: false }).limit(20),
+    supabase.from("conflicts").select("enemy, theater, status, escalation").eq("campaign_id", campaign_id).in("status", ["active","escalated","ceasefire"]),
+    supabase.from("conflicts").select("enemy, status, ended_week, summary").eq("campaign_id", campaign_id).in("status", ["ceasefire","resolved","us_victory","us_defeat"]).order("ended_week", { ascending: false }).limit(6),
   ]);
   const inboxDigest = (inboxMemory || []).reverse()
     .map((m: any) => `W${m.week} INBOX [${m.subject}]: ${String(m.body || "").slice(0, 180)}`).join("\n") || "(no recent letters)";
   const gcDigest = (gcMemory || []).reverse()
     .map((m: any) => `${m.role === "user" ? "POTUS" : (m.sender_name || "Advisor")}: ${String(m.content || "").slice(0, 140)}`)
     .join(" | ") || "(no recent cabinet meeting)";
+  const warsLine = (liveConflicts || []).map((cf: any) => `vs ${cf.enemy} (${cf.status}, esc ${cf.escalation})`).join("; ") || "no active wars";
+  const treatiesLine = (treatyConflicts || []).map((cf: any) => `${cf.status === "resolved" ? "PEACE" : cf.status.toUpperCase()} with ${cf.enemy} (W${cf.ended_week ?? "?"}): ${(cf.summary || "").slice(0, 160)}`).join(" | ") || "(no treaties on record)";
 
   await supabase.from("chat_messages").insert({
     campaign_id, cabinet_member_id: member_id, role: "user", content: message,
