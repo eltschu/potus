@@ -3779,9 +3779,24 @@ async function conflictNegotiate(supabase: any, payload: any) {
         type: "object", properties: {
           accepted: { type: "boolean" },
           new_status: { type: "string", enum: ["active","ceasefire","resolved","escalated"] },
-          summary: { type: "string" },
+          summary: { type: "string", description: "1-3 sentences of the binding terms on the record (or why talks broke down)." },
+          treaty_text: { type: "string", description: "If accepted, the plain-language terms — territorial, military, political, leadership clauses." },
           escalation_delta: { type: "integer", minimum: -50, maximum: 30 },
           public_support_delta: { type: "integer", minimum: -20, maximum: 30 },
+          relation_delta: { type: "integer", minimum: -10, maximum: 40, description: "How much US-enemy relation improves on accept (peace ~+15..+30, ceasefire ~+5..+15)." },
+          regime_change: {
+            type: "object",
+            description: "Populate ONLY if the accepted terms install/replace the enemy's head of state. Otherwise omit.",
+            properties: {
+              new_leader_name: { type: "string" },
+              new_leader_title: { type: "string" },
+              new_persona: { type: "string" },
+              new_relation: { type: "integer", minimum: 0, maximum: 100 },
+              kind: { type: "string", enum: ["us_installed","negotiated_transition","abdication","interim_government"] },
+              announcement: { type: "string" },
+            },
+            required: ["new_leader_name","new_leader_title","new_persona","new_relation","kind","announcement"],
+          },
         }, required: ["accepted","new_status","summary"],
       },
     },
@@ -3793,7 +3808,8 @@ RULES FOR THIS NEGOTIATION:
 - Only return "active" or "escalated" if the terms are insulting enough to make the enemy walk away and resume fighting.
 - Reasonable, generous, or even neutral terms during an existing ceasefire SHOULD be accepted and resolved.`
     : `\nCURRENT STATUS: ${cf.status}. A successful negotiation typically yields "ceasefire"; a full peace ("resolved") requires generous or decisive terms.`;
-  const sys = `You arbitrate a wartime negotiation. The enemy has its own incentives — they may refuse if winning, demand more if US is weak, or accept if exhausted.${ceasefireCtx}`;
+  const sys = `You arbitrate a wartime negotiation. The enemy has its own incentives — they may refuse if winning, demand more if US is weak, or accept if exhausted.${ceasefireCtx}
+LEADERSHIP CLAUSE: If the President's proposed terms explicitly demand a new leader / regime change / interim government / removal of the current head of state — AND the terms are accepted — you MUST populate regime_change with a realistic replacement (name, title, persona, relation toward the US). If terms don't mention leadership, leave regime_change empty.`;
   const userMsg = `War: US vs ${cf.enemy} in ${cf.theater}. Week ${c.current_week}.
 US casualties: ${cf.us_casualties}. Enemy casualties: ${cf.enemy_casualties}. Escalation: ${cf.escalation}. Public support: ${cf.public_support}.
 US deployed: ${JSON.stringify(cf.us_deployed)}. Enemy forces: ${JSON.stringify(cf.enemy_forces)}.
@@ -3802,23 +3818,111 @@ PRESIDENT'S PROPOSED TERMS: ${terms}`;
 
   // Safety net: if accepting from an existing ceasefire, ALWAYS upgrade to "resolved" — never stall.
   let finalStatus = r.new_status;
-  if (cf.status === "ceasefire" && r.accepted) {
-    finalStatus = "resolved";
-  }
+  if (cf.status === "ceasefire" && r.accepted) finalStatus = "resolved";
+
+  const treatyBody = String(r.treaty_text || r.summary || "").trim();
+  const endingNow = (finalStatus === "resolved" || finalStatus === "ceasefire");
+  const week = c.current_week;
 
   await supabase.from("conflicts").update({
     status: finalStatus,
     escalation: clamp(cf.escalation + (r.escalation_delta || 0), 0, 100),
     public_support: clamp(cf.public_support + (r.public_support_delta || 0), 0, 100),
     summary: r.summary,
-    ended_week: (finalStatus === "resolved" || finalStatus === "ceasefire") ? c.current_week : cf.ended_week,
+    ended_week: endingNow ? week : cf.ended_week,
     updated_at: new Date().toISOString(),
   }).eq("id", conflict_id);
+
   await supabase.from("conflict_events").insert({
-    campaign_id, conflict_id, week: c.current_week, kind: "diplomacy",
-    title: r.accepted ? "Negotiated agreement" : "Negotiations broke down",
-    description: r.summary, status: "logged",
+    campaign_id, conflict_id, week, kind: "diplomacy",
+    title: r.accepted
+      ? (finalStatus === "resolved" ? `Peace treaty signed with ${cf.enemy}` : `Ceasefire reached with ${cf.enemy}`)
+      : "Negotiations broke down",
+    description: treatyBody || r.summary, status: "logged",
   });
+
+  // === ON ACCEPT: propagate the treaty so it actually matters ===
+  if (r.accepted && endingNow && cf.enemy) {
+    // 1) Lift relation with the enemy country across the world
+    const relBump = clamp(Number(r.relation_delta ?? (finalStatus === "resolved" ? 25 : 12)), -10, 40);
+    const { data: enemyActors } = await supabase.from("world_actors")
+      .select("id, relation").eq("campaign_id", campaign_id).eq("country", cf.enemy);
+    for (const a of (enemyActors || [])) {
+      const newRel = clamp((a.relation || 50) + relBump, 0, 100);
+      const newStance = newRel >= 60 ? "supportive" : newRel >= 40 ? "neutral" : "alarmed";
+      await supabase.from("world_actors").update({ relation: newRel, stance: newStance }).eq("id", a.id);
+    }
+    const fr = { ...(c.foreign_relations || {}) };
+    fr[cf.enemy] = clamp((fr[cf.enemy] ?? 50) + relBump, 0, 100);
+    await supabase.from("campaigns").update({ foreign_relations: fr }).eq("id", campaign_id);
+
+    // 2) Regime change clause — install new leader for the enemy country
+    const rc = r.regime_change;
+    if (rc && rc.new_leader_name) {
+      await supabase.from("world_actors")
+        .delete()
+        .eq("campaign_id", campaign_id)
+        .eq("kind", "country")
+        .eq("country", cf.enemy);
+      const newRel = clamp(Number(rc.new_relation ?? 55), 0, 100);
+      await supabase.from("world_actors").insert({
+        campaign_id, kind: "country", country: cf.enemy,
+        name: rc.new_leader_name, title: rc.new_leader_title,
+        persona: rc.new_persona, relation: newRel,
+        stance: newRel >= 60 ? "supportive" : newRel >= 40 ? "neutral" : "alarmed",
+        is_key: true,
+      });
+      await supabase.from("conflict_events").insert({
+        campaign_id, conflict_id, week,
+        kind: "diplomacy", title: `New leadership in ${cf.enemy}`,
+        description: rc.announcement || `${rc.new_leader_name} takes power in ${cf.enemy} as part of the treaty.`,
+        status: "logged",
+      });
+    }
+
+    // 3) Broadcast inbox so cabinet + world hear about the treaty
+    const headlineSubj = finalStatus === "resolved"
+      ? `Peace treaty signed with ${cf.enemy}`
+      : `Ceasefire signed with ${cf.enemy}`;
+    const treatyBlock = `${treatyBody}${rc && rc.new_leader_name ? `\n\nLeadership clause: ${rc.new_leader_name} (${rc.new_leader_title}) now leads ${cf.enemy}. ${rc.announcement || ""}` : ""}`;
+    const inboxRows: any[] = [];
+
+    const { data: cabRows } = await supabase.from("cabinet_members")
+      .select("id, name, role").eq("campaign_id", campaign_id).eq("vacant", false);
+    const diplomat = (cabRows || []).find((m: any) => /state|foreign|defence|defense/i.test(m.role || ""))
+      || (cabRows || [])[0];
+    if (diplomat) {
+      inboxRows.push({
+        campaign_id, week,
+        sender_id: diplomat.id, sender_kind: "cabinet",
+        sender_name: diplomat.name, sender_role: diplomat.role,
+        urgency: "urgent", subject: headlineSubj,
+        body: `Mr./Madam President — the agreement with ${cf.enemy} is finalized. On the record:\n\n${treatyBlock}\n\nI've briefed the cabinet and our posts abroad.`,
+        related_event_title: headlineSubj,
+      });
+    }
+
+    const { data: enemyLeader } = await supabase.from("world_actors")
+      .select("id, name, title").eq("campaign_id", campaign_id).eq("country", cf.enemy).eq("kind", "country").limit(1).maybeSingle();
+    if (enemyLeader) {
+      inboxRows.push({
+        campaign_id, week,
+        sender_id: enemyLeader.id, sender_kind: "world_actor",
+        sender_name: enemyLeader.name, sender_role: `${enemyLeader.title} of ${cf.enemy}`,
+        urgency: "normal", subject: `Re: ${headlineSubj}`,
+        body: `President ${c.president_name} — on behalf of ${cf.enemy}, I confirm the agreement. ${treatyBody}`,
+        related_event_title: headlineSubj,
+      });
+      // Seed the chat thread so future world_chat sessions reference it.
+      await supabase.from("chat_messages").insert({
+        campaign_id, world_actor_id: enemyLeader.id, role: "assistant",
+        content: `[OFFICIAL] ${headlineSubj}. ${treatyBody}`,
+      });
+    }
+
+    if (inboxRows.length) await supabase.from("inbox_messages").insert(inboxRows);
+  }
+
   return { ok: true, result: r };
 }
 
