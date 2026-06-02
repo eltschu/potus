@@ -1959,14 +1959,19 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       { title: hasShips ? "Enemy naval harassment" : "Enemy mobilization drive", kind: hasShips ? "naval" : "mobilization" },
     ];
     const op = opPool[Math.floor(Math.random() * opPool.length)];
-    const usKia = op.kind === "propaganda" || op.kind === "mobilization" ? 0 : Math.max(3, Math.floor(usTroops * (success ? 0.0035 : 0.0012) + Math.random() * 45));
-    const enKia = op.kind === "propaganda" || op.kind === "mobilization" ? 0 : Math.max(2, Math.floor(enemyTroops * (success ? 0.0014 : 0.0038) + Math.random() * 35));
+    // Realistic modern combat: a single major operation against a peer force can produce
+    // hundreds to low-thousands KIA on the losing side. Successful enemy push = heavy US loss.
+    const usKia = op.kind === "propaganda" || op.kind === "mobilization" ? 0
+      : Math.max(40, Math.floor(usTroops * (success ? 0.012 : 0.004) + Math.random() * 220));
+    const enKia = op.kind === "propaganda" || op.kind === "mobilization" ? 0
+      : Math.max(25, Math.floor(enemyTroops * (success ? 0.005 : 0.013) + Math.random() * 180));
     const usEqLost = op.kind === "propaganda" || op.kind === "mobilization" ? {} : {
-      ...forceLosses(cf.us_deployed, { troops: usKia / Math.max(1, usTroops), tanks: success ? 0.006 : 0.002, aircraft: op.kind === "strike" ? 0.012 : 0.003, ships: op.kind === "naval" ? 0.018 : 0.001 }, 80),
+      ...forceLosses(cf.us_deployed, { troops: usKia / Math.max(1, usTroops), tanks: success ? 0.022 : 0.008, aircraft: op.kind === "strike" ? 0.035 : 0.012, ships: op.kind === "naval" ? 0.05 : 0.004 }, 600),
     };
     const enEqLost = op.kind === "propaganda" || op.kind === "mobilization" ? {} : {
-      ...forceLosses(cf.enemy_forces, { troops: enKia / Math.max(1, enemyTroops), tanks: success ? 0.002 : 0.008, aircraft: success ? 0.002 : 0.01, ships: op.kind === "naval" && !success ? 0.01 : 0.001 }, 80),
+      ...forceLosses(cf.enemy_forces, { troops: enKia / Math.max(1, enemyTroops), tanks: success ? 0.008 : 0.028, aircraft: success ? 0.008 : 0.032, ships: op.kind === "naval" && !success ? 0.04 : 0.005 }, 600),
     };
+
     const civilian = op.kind === "strike" && success ? Math.floor(10 + Math.random() * 120) : 0;
     const escDelta = op.kind === "propaganda" ? 1 : success ? 3 + Math.floor(Math.random() * 5) : 1 + Math.floor(Math.random() * 3);
     const supDelta = op.kind === "propaganda" ? -(1 + Math.floor(Math.random() * 4)) : success ? -(2 + Math.floor(Math.random() * 5)) : 1;
@@ -2317,8 +2322,9 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
         const op = allyOpKinds[Math.floor(Math.random() * allyOpKinds.length)];
         const success = Math.random() < 0.6;
         const enemyTroops = forceNumber(cf.enemy_forces?.troops, 4000);
-        const enKia = Math.max(8, Math.floor(enemyTroops * (success ? 0.0035 : 0.0012) + Math.random() * 90));
-        const enEqLost = forceLosses(cf.enemy_forces, { troops: enKia / Math.max(1, enemyTroops), tanks: success ? 0.006 : 0.002, aircraft: success ? 0.005 : 0.001, ships: 0.001 }, 80);
+        const enKia = Math.max(80, Math.floor(enemyTroops * (success ? 0.013 : 0.004) + Math.random() * 320));
+        const enEqLost = forceLosses(cf.enemy_forces, { troops: enKia / Math.max(1, enemyTroops), tanks: success ? 0.022 : 0.007, aircraft: success ? 0.02 : 0.005, ships: 0.005 }, 600);
+
         const supDelta = success ? 1 + Math.floor(Math.random() * 3) : 0;
         const escDelta = success ? 1 : 0;
         const desc = success
@@ -2350,9 +2356,10 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
         const op = allyOpKinds[Math.floor(Math.random() * allyOpKinds.length)];
         const success = Math.random() < 0.55;
         const usTroops = forceNumber(cf.us_deployed?.troops, 5000);
-        const usKia = Math.max(6, Math.floor(usTroops * (success ? 0.003 : 0.001) + Math.random() * 70));
-        const usEqLost = forceLosses(cf.us_deployed, { troops: usKia / Math.max(1, usTroops), tanks: success ? 0.005 : 0.002, aircraft: success ? 0.006 : 0.001, ships: 0.001 }, 80);
-        const civilian = success && Math.random() < 0.25 ? Math.floor(20 + Math.random() * 80) : 0;
+        const usKia = Math.max(60, Math.floor(usTroops * (success ? 0.011 : 0.0035) + Math.random() * 260));
+        const usEqLost = forceLosses(cf.us_deployed, { troops: usKia / Math.max(1, usTroops), tanks: success ? 0.018 : 0.006, aircraft: success ? 0.022 : 0.005, ships: 0.005 }, 600);
+        const civilian = success && Math.random() < 0.25 ? Math.floor(40 + Math.random() * 200) : 0;
+
         const escDelta = success ? 3 + Math.floor(Math.random() * 3) : 1;
         const supDelta = success ? -(2 + Math.floor(Math.random() * 3)) : 0;
         const desc = success
@@ -3592,48 +3599,54 @@ Active conflicts: ${JSON.stringify(((c.active_events || []) as any[]).slice(0, 4
   const mil = { ...defaultMilStats(), ...(c.military_stats || {}) };
   mil.nuclear_warheads = Math.max(0, (mil.nuclear_warheads || 0) - 1);
   mil.nuclear_alert = "DEFCON 2";
+  // Yield scaling: 15kt (Hiroshima) ~ baseline; modern warheads 100-800kt produce far more devastation.
+  const ykt = Math.max(1, Number(yield_kt) || 15);
+  const yieldMult = Math.pow(ykt / 15, 0.67); // sub-linear scaling of blast radius -> casualties
   // US KIA from any retaliation + a baseline from the broken nuclear taboo (panic, terror, fallout)
   const retalUsKia = Math.max(0, Number(r.retaliation?.us_casualties) || 0);
-  const baselineUsKia = (r.retaliation?.retaliation_kind === "nuclear") ? 80000 + Math.floor(Math.random() * 60000)
-                       : (r.retaliation?.retaliation_kind === "conventional" ? 1500 + Math.floor(Math.random() * 4000) : 200);
+  const baselineUsKia = (r.retaliation?.retaliation_kind === "nuclear")
+    ? Math.floor((180000 + Math.random() * 220000) * yieldMult) // 400k–1.2M for big yields
+    : (r.retaliation?.retaliation_kind === "conventional" ? 3500 + Math.floor(Math.random() * 9000)
+      : (r.retaliation?.retaliation_kind === "terror" ? 800 + Math.floor(Math.random() * 2500) : 400));
   const totalUsKia = retalUsKia + baselineUsKia;
   mil.casualties_total = (mil.casualties_total || 0) + totalUsKia;
   mil.public_support = clamp((mil.public_support || 50) - 20, 0, 100);
   // Hardware losses on the US side from retaliation (if nuclear/conventional, real bases hit)
   if (r.retaliation?.will_retaliate) {
     const hardHit = r.retaliation.retaliation_kind === "nuclear";
-    mil.tanks = Math.max(0, (mil.tanks || 0) - (hardHit ? 400 : 40));
-    mil.combat_aircraft = Math.max(0, (mil.combat_aircraft || 0) - (hardHit ? 180 : 25));
-    mil.warships = Math.max(0, (mil.warships || 0) - (hardHit ? 12 : 2));
-    mil.foreign_bases = Math.max(0, (mil.foreign_bases || 0) - (hardHit ? 30 : 4));
-    mil.readiness = clamp((mil.readiness || 70) - (hardHit ? 18 : 5), 0, 100);
-    mil.morale = clamp((mil.morale || 70) - (hardHit ? 25 : 8), 0, 100);
+    const m = hardHit ? yieldMult : 1;
+    mil.tanks = Math.max(0, (mil.tanks || 0) - Math.floor((hardHit ? 1200 : 120) * m));
+    mil.combat_aircraft = Math.max(0, (mil.combat_aircraft || 0) - Math.floor((hardHit ? 520 : 60) * m));
+    mil.warships = Math.max(0, (mil.warships || 0) - Math.floor((hardHit ? 38 : 5) * m));
+    mil.foreign_bases = Math.max(0, (mil.foreign_bases || 0) - Math.floor((hardHit ? 85 : 10) * m));
+    mil.readiness = clamp((mil.readiness || 70) - Math.floor((hardHit ? 32 : 9) * m), 0, 100);
+    mil.morale = clamp((mil.morale || 70) - Math.floor((hardHit ? 38 : 14) * m), 0, 100);
   }
   const newApproval = clamp((Number(c.approval) || 50) + (r.approval_delta || -30), 0, 100);
 
-  // Persisted enemy stockpile devastation — a Hiroshima-class strike erases a real chunk
-  // of the target country's deployable military. Survives across campaigns.
+  // Persisted enemy stockpile devastation — scales with yield. A modern 300kt warhead
+  // on a military hub erases entire divisions. Survives across campaigns.
   try {
-    // Best-guess: if target_type is a country name or matches an actor, use that; else use new_conflict.enemy.
     const enemyCountry = (r.new_conflict?.enemy && isValidWarCountry(r.new_conflict.enemy))
       ? r.new_conflict.enemy
       : ((actors || []).find((a: any) => (a.country || "").toLowerCase() === String(target).toLowerCase())?.country || null);
     if (enemyCountry) {
       const persisted = await loadCountryMil(supabase, c.user_id, enemyCountry);
       const sp = persisted.stockpile || {};
-      const enemyMilKia = Math.max(50000, Math.floor((sp.troops || 100000) * 0.07));
+      const tFrac = Math.min(0.45, 0.10 * yieldMult);
+      const eqFrac = Math.min(0.55, 0.14 * yieldMult);
+      const enemyMilKia = Math.max(120000, Math.floor((sp.troops || 200000) * tFrac));
       const enemyDestroyed: Record<string, number> = {
         troops: enemyMilKia,
-        tanks: Math.floor((sp.tanks || 0) * 0.08),
-        aircraft: Math.floor((sp.aircraft || 0) * 0.10),
-        ships: Math.floor((sp.ships || 0) * 0.05),
-        submarines: Math.floor((sp.submarines || 0) * 0.03),
+        tanks: Math.floor((sp.tanks || 0) * eqFrac),
+        aircraft: Math.floor((sp.aircraft || 0) * Math.min(0.6, 0.16 * yieldMult)),
+        ships: Math.floor((sp.ships || 0) * Math.min(0.3, 0.07 * yieldMult)),
+        submarines: Math.floor((sp.submarines || 0) * Math.min(0.2, 0.05 * yieldMult)),
       };
       await applyCountryMilLosses(supabase, c.user_id, enemyCountry, enemyDestroyed, enemyMilKia, week);
-      // also bump conflict_events log with the destruction
-      // (handled below via conflict creation/update)
     }
   } catch (e) { console.error("nuke enemy stockpile:", e); }
+
 
 
   // Hammer relations for all key actors named, and apply a -8 baseline to every country.
