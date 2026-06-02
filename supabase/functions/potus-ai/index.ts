@@ -3092,14 +3092,16 @@ async function worldChat(supabase: any, payload: any) {
     campaign_id, world_actor_id: actor_id, role: "user", content: message,
   });
 
-  // Pull active conflicts, events, recent week summary, last SOTU so leader knows what's going on
-  const [{ data: liveConflicts }, { data: lastWR }, { data: lastSotu }, { data: openRes }] = await Promise.all([
+  // Pull active conflicts, recent treaties, events, recent week summary, last SOTU so leader knows what's going on
+  const [{ data: liveConflicts }, { data: treatyConflicts }, { data: lastWR }, { data: lastSotu }, { data: openRes }] = await Promise.all([
     supabase.from("conflicts").select("enemy, theater, status, escalation, allies, enemy_allies").eq("campaign_id", campaign_id).in("status", ["active","escalated","ceasefire"]),
+    supabase.from("conflicts").select("enemy, status, ended_week, summary").eq("campaign_id", campaign_id).in("status", ["ceasefire","resolved","us_victory","us_defeat"]).order("ended_week", { ascending: false }).limit(6),
     supabase.from("week_results").select("week, summary").eq("campaign_id", campaign_id).order("week", { ascending: false }).limit(1),
     supabase.from("decisions").select("week, details").eq("campaign_id", campaign_id).ilike("title", "%State of the Union%").order("week", { ascending: false }).limit(1),
     supabase.from("un_resolutions").select("title, sponsor, status, body").eq("campaign_id", campaign_id).order("created_at", { ascending: false }).limit(4),
   ]);
   const warsLine = (liveConflicts || []).map((cf: any) => `US vs ${cf.enemy} (${cf.theater || "—"}, ${cf.status}, esc ${cf.escalation})`).join("; ") || "no active US wars";
+  const treatiesLine = (treatyConflicts || []).map((cf: any) => `${cf.status === "resolved" ? "PEACE" : cf.status.toUpperCase()} with ${cf.enemy} (W${cf.ended_week ?? "?"}): ${(cf.summary || "").slice(0, 180)}`).join(" | ") || "(no treaties on record)";
   const evLine = ((c.active_events || []) as any[]).slice(0, 4).map((e: any) => `${e.title}`).join("; ") || "no major active events";
   const sotuLine = (lastSotu || [])[0] ? `(W${lastSotu![0].week}) ${(lastSotu![0].details || "").slice(0, 200)}` : "(none)";
   const resLine = (openRes || []).map((r: any) => `${r.body}/${r.status}: "${r.title}" by ${r.sponsor}`).join(" | ") || "(none)";
@@ -3111,10 +3113,11 @@ You speak with US President ${c.president_name} (${c.party}). Week ${c.current_w
 
 YOU ARE FULLY AWARE OF WORLD EVENTS (the news reaches you):
 - Active US wars/conflicts: ${warsLine}
+- RECENT TREATIES / PEACE DEALS / CEASEFIRES (binding — respect them; if a treaty involves your country you MUST honor it unless explicitly tearing it up): ${treatiesLine}
 - Major active US/world events: ${evLine}
 - Last US State of the Union excerpt: ${sotuLine}
 - Recent UN resolutions in play: ${resLine}
-Reference these when relevant — your country has interests in them. If a war involves your region, an ally, or your bloc, raise it. If POTUS just gave a SOTU mentioning your country, react. If a UN resolution affects you, lobby on it.
+Reference these when relevant — your country has interests in them. If a war involves your region, an ally, or your bloc, raise it. If POTUS just gave a SOTU mentioning your country, react. If a UN resolution affects you, lobby on it. If a treaty was just signed with your country (or your ally), open by acknowledging it.
 
 Stay strictly in character — pursue your nation's/org's interests, not America's. Be diplomatic but firm. 2-5 sentences. Always remember earlier conversations.
 NEVER repeat phrases or arguments you've already used in this conversation. Each reply must bring a new angle, demand, concession, or escalation — not paraphrase what you said before.
