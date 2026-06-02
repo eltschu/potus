@@ -2969,8 +2969,6 @@ ${inboxDigest}
 ${gcDigest}
 - Active wars: ${warsLine}
 - Treaties / ceasefires / peace deals on the books (binding — reference and respect them; never advise restarting a war we just ended without major cause): ${treatiesLine}
-- Recent full-cabinet meeting where you were present:
-${gcDigest}
 Refer to these naturally when relevant ("as I wrote you last week…", "as I told the cabinet…").
 
 The President may PERSUADE or PRESSURE you. React in character based on persona, party, your approval, and how reasonable they sound.
