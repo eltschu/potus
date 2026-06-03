@@ -2354,8 +2354,9 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
         const op = allyOpKinds[Math.floor(Math.random() * allyOpKinds.length)];
         const success = Math.random() < 0.6;
         const enemyTroops = forceNumber(cf.enemy_forces?.troops, 4000);
-        const enKia = Math.max(80, Math.floor(enemyTroops * (success ? 0.013 : 0.004) + Math.random() * 320));
-        const enEqLost = forceLosses(cf.enemy_forces, { troops: enKia / Math.max(1, enemyTroops), tanks: success ? 0.022 : 0.007, aircraft: success ? 0.02 : 0.005, ships: 0.005 }, 600);
+        const aMult = allyIntensity[op] ?? 0.2;
+        const enKia = aMult === 0 ? 0 : Math.floor((enemyTroops * (success ? 0.013 : 0.004) * aMult) + Math.random() * (320 * aMult));
+        const enEqLost = aMult === 0 ? {} : forceLosses(cf.enemy_forces, { troops: enKia / Math.max(1, enemyTroops), tanks: (success ? 0.022 : 0.007) * aMult, aircraft: (success ? 0.02 : 0.005) * aMult, ships: 0.005 * aMult }, 600);
 
         const supDelta = success ? 1 + Math.floor(Math.random() * 3) : 0;
         const escDelta = success ? 1 : 0;
