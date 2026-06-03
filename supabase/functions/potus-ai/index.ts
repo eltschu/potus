@@ -1967,17 +1967,33 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       { title: hasShips ? "Enemy naval harassment" : "Enemy mobilization drive", kind: hasShips ? "naval" : "mobilization" },
     ];
     const op = opPool[Math.floor(Math.random() * opPool.length)];
-    // Realistic modern combat: a single major operation against a peer force can produce
-    // hundreds to low-thousands KIA on the losing side. Successful enemy push = heavy US loss.
-    const usKia = op.kind === "propaganda" || op.kind === "mobilization" ? 0
-      : Math.max(40, Math.floor(usTroops * (success ? 0.012 : 0.004) + Math.random() * 220));
-    const enKia = op.kind === "propaganda" || op.kind === "mobilization" ? 0
-      : Math.max(25, Math.floor(enemyTroops * (success ? 0.005 : 0.013) + Math.random() * 180));
-    const usEqLost = op.kind === "propaganda" || op.kind === "mobilization" ? {} : {
-      ...forceLosses(cf.us_deployed, { troops: usKia / Math.max(1, usTroops), tanks: success ? 0.022 : 0.008, aircraft: op.kind === "strike" ? 0.035 : 0.012, ships: op.kind === "naval" ? 0.05 : 0.004 }, 600),
+    // Realistic modern combat: intensity scales with op kind. Harassment/raids/sabotage
+    // are usually single-digit to low-double-digit KIA. Only true offensives produce
+    // hundreds-plus. Propaganda/mobilization = 0 KIA. Strikes/counteroffensives = heavy.
+    // intensity multiplier — what fraction of "major operation" damage this op produces.
+    const intensity: Record<string, number> = {
+      counteroffensive: 1.0,
+      strike: 0.45,
+      raid: 0.08,
+      naval: 0.06,
+      mobilization: 0,
+      propaganda: 0,
     };
-    const enEqLost = op.kind === "propaganda" || op.kind === "mobilization" ? {} : {
-      ...forceLosses(cf.enemy_forces, { troops: enKia / Math.max(1, enemyTroops), tanks: success ? 0.008 : 0.028, aircraft: success ? 0.008 : 0.032, ships: op.kind === "naval" && !success ? 0.04 : 0.005 }, 600),
+    const mult = intensity[op.kind] ?? 0.2;
+    const noBlood = mult === 0;
+    // Base randoms scaled by intensity. A naval harassment now produces ~0-15 KIA, not 100+.
+    const baseUsKia = noBlood ? 0
+      : Math.floor((usTroops * (success ? 0.012 : 0.004) * mult) + Math.random() * (220 * mult));
+    const baseEnKia = noBlood ? 0
+      : Math.floor((enemyTroops * (success ? 0.005 : 0.013) * mult) + Math.random() * (180 * mult));
+    // Small floor only for high-intensity ops so skirmishes can be ~0 KIA.
+    const usKia = noBlood ? 0 : (mult >= 0.4 ? Math.max(20, baseUsKia) : baseUsKia);
+    const enKia = noBlood ? 0 : (mult >= 0.4 ? Math.max(15, baseEnKia) : baseEnKia);
+    const usEqLost = noBlood ? {} : {
+      ...forceLosses(cf.us_deployed, { troops: usKia / Math.max(1, usTroops), tanks: (success ? 0.022 : 0.008) * mult, aircraft: (op.kind === "strike" ? 0.035 : 0.012) * mult, ships: (op.kind === "naval" ? 0.05 : 0.004) * mult }, 600),
+    };
+    const enEqLost = noBlood ? {} : {
+      ...forceLosses(cf.enemy_forces, { troops: enKia / Math.max(1, enemyTroops), tanks: (success ? 0.008 : 0.028) * mult, aircraft: (success ? 0.008 : 0.032) * mult, ships: (op.kind === "naval" && !success ? 0.04 : 0.005) * mult }, 600),
     };
 
     const civilian = op.kind === "strike" && success ? Math.floor(10 + Math.random() * 120) : 0;
@@ -2317,6 +2333,14 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       .eq("campaign_id", campaignId)
       .in("status", ["active", "escalated"]);
     const allyOpKinds = ["airstrike", "ground assault", "naval interdiction", "special-forces raid", "logistics convoy", "intel & ISR support"];
+    const allyIntensity: Record<string, number> = {
+      "airstrike": 0.5,
+      "ground assault": 1.0,
+      "naval interdiction": 0.08,
+      "special-forces raid": 0.1,
+      "logistics convoy": 0,
+      "intel & ISR support": 0,
+    };
     const pickName = (a: any) => typeof a === "string" ? a : (a?.country || a?.name || "Ally");
     const allySummaries: string[] = [];
     for (const cf of (liveConflicts2 || [])) {
@@ -2330,8 +2354,9 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
         const op = allyOpKinds[Math.floor(Math.random() * allyOpKinds.length)];
         const success = Math.random() < 0.6;
         const enemyTroops = forceNumber(cf.enemy_forces?.troops, 4000);
-        const enKia = Math.max(80, Math.floor(enemyTroops * (success ? 0.013 : 0.004) + Math.random() * 320));
-        const enEqLost = forceLosses(cf.enemy_forces, { troops: enKia / Math.max(1, enemyTroops), tanks: success ? 0.022 : 0.007, aircraft: success ? 0.02 : 0.005, ships: 0.005 }, 600);
+        const aMult = allyIntensity[op] ?? 0.2;
+        const enKia = aMult === 0 ? 0 : Math.floor((enemyTroops * (success ? 0.013 : 0.004) * aMult) + Math.random() * (320 * aMult));
+        const enEqLost = aMult === 0 ? {} : forceLosses(cf.enemy_forces, { troops: enKia / Math.max(1, enemyTroops), tanks: (success ? 0.022 : 0.007) * aMult, aircraft: (success ? 0.02 : 0.005) * aMult, ships: 0.005 * aMult }, 600);
 
         const supDelta = success ? 1 + Math.floor(Math.random() * 3) : 0;
         const escDelta = success ? 1 : 0;
@@ -2364,9 +2389,10 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
         const op = allyOpKinds[Math.floor(Math.random() * allyOpKinds.length)];
         const success = Math.random() < 0.55;
         const usTroops = forceNumber(cf.us_deployed?.troops, 5000);
-        const usKia = Math.max(60, Math.floor(usTroops * (success ? 0.011 : 0.0035) + Math.random() * 260));
-        const usEqLost = forceLosses(cf.us_deployed, { troops: usKia / Math.max(1, usTroops), tanks: success ? 0.018 : 0.006, aircraft: success ? 0.022 : 0.005, ships: 0.005 }, 600);
-        const civilian = success && Math.random() < 0.25 ? Math.floor(40 + Math.random() * 200) : 0;
+        const aMult2 = allyIntensity[op] ?? 0.2;
+        const usKia = aMult2 === 0 ? 0 : Math.floor((usTroops * (success ? 0.011 : 0.0035) * aMult2) + Math.random() * (260 * aMult2));
+        const usEqLost = aMult2 === 0 ? {} : forceLosses(cf.us_deployed, { troops: usKia / Math.max(1, usTroops), tanks: (success ? 0.018 : 0.006) * aMult2, aircraft: (success ? 0.022 : 0.005) * aMult2, ships: 0.005 * aMult2 }, 600);
+        const civilian = success && aMult2 >= 0.4 && Math.random() < 0.25 ? Math.floor(40 + Math.random() * 200) : 0;
 
         const escDelta = success ? 3 + Math.floor(Math.random() * 3) : 1;
         const supDelta = success ? -(2 + Math.floor(Math.random() * 3)) : 0;
