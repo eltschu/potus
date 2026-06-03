@@ -2333,6 +2333,14 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       .eq("campaign_id", campaignId)
       .in("status", ["active", "escalated"]);
     const allyOpKinds = ["airstrike", "ground assault", "naval interdiction", "special-forces raid", "logistics convoy", "intel & ISR support"];
+    const allyIntensity: Record<string, number> = {
+      "airstrike": 0.5,
+      "ground assault": 1.0,
+      "naval interdiction": 0.08,
+      "special-forces raid": 0.1,
+      "logistics convoy": 0,
+      "intel & ISR support": 0,
+    };
     const pickName = (a: any) => typeof a === "string" ? a : (a?.country || a?.name || "Ally");
     const allySummaries: string[] = [];
     for (const cf of (liveConflicts2 || [])) {
