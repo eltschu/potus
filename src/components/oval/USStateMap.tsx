@@ -21,10 +21,27 @@ const NAME_TO_ABBR: Record<string, string> = {
 // Match the existing color buckets used in the old grid.
 function fillFor(v: number | undefined): string {
   if (v === undefined || v === null || Number.isNaN(v)) return "hsl(var(--muted))";
-  if (v >= 60) return "hsl(var(--success))";
-  if (v >= 45) return "hsl(var(--accent))";
-  if (v >= 30) return "hsl(var(--destructive) / 0.6)";
-  return "hsl(var(--destructive))";
+  // Fine-grained shading every ~5% within each legend bucket.
+  // success (>=60): darker as approval climbs
+  if (v >= 85) return "hsl(var(--success) / 1)";
+  if (v >= 80) return "hsl(var(--success) / 0.92)";
+  if (v >= 75) return "hsl(var(--success) / 0.84)";
+  if (v >= 70) return "hsl(var(--success) / 0.76)";
+  if (v >= 65) return "hsl(var(--success) / 0.68)";
+  if (v >= 60) return "hsl(var(--success) / 0.6)";
+  // accent (45–59)
+  if (v >= 55) return "hsl(var(--accent) / 1)";
+  if (v >= 50) return "hsl(var(--accent) / 0.85)";
+  if (v >= 45) return "hsl(var(--accent) / 0.7)";
+  // destructive/0.6 band (30–44)
+  if (v >= 40) return "hsl(var(--destructive) / 0.5)";
+  if (v >= 35) return "hsl(var(--destructive) / 0.6)";
+  if (v >= 30) return "hsl(var(--destructive) / 0.7)";
+  // destructive (<30): deeper red as approval craters
+  if (v >= 25) return "hsl(var(--destructive) / 0.8)";
+  if (v >= 20) return "hsl(var(--destructive) / 0.88)";
+  if (v >= 15) return "hsl(var(--destructive) / 0.94)";
+  return "hsl(var(--destructive) / 1)";
 }
 
 export const USStateMap = ({ stateApproval, fallbackApproval }: { stateApproval: Record<string, number>; fallbackApproval?: number }) => {
