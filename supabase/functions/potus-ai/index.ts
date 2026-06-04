@@ -997,14 +997,30 @@ async function enrichBackstory(
   seed?: string,
 ) {
   try {
-    const r = await callAI([
-      { role: "system", content: `You generate plausible FICTIONAL US officials. Do NOT name real living politicians, celebrities, or other real public figures. Write exactly 2-3 SENTENCES for an appointed official's profile backstory. Include hometown/upbringing, concrete career history, ideology, and one behavioral quirk. Plain prose only — no bullets, no labels, no quotes. The 1-sentence preview the President saw at appointment MUST stay canon and be expanded, not contradicted.` },
-      { role: "user", content: `Role: ${role}\nName: ${name}\nParty context: ${party || "—"}\nPersona tagline: ${persona}\nPreview shown at appointment: ${seed || "(none)"}` },
-    ], { max_tokens: 350 });
-    let text = typeof r === "string" ? r : (r?.backstory || "");
-    text = text.trim().replace(/^Backstory:\s*/i, "").replace(/^["']|["']$/g, "").trim();
-    const m = text.match(/^.*?[.!?](?:\s+.*?[.!?]){0,2}/);
-    if (m) text = m[0];
+    const sys = `You generate plausible FICTIONAL US officials. Do NOT name real living politicians, celebrities, or other real public figures. Write a profile backstory that is EXACTLY 2 OR 3 FULL SENTENCES — never 1, never 4+. Each sentence must end with a period. Include: (1) hometown/upbringing, (2) concrete career history with named institutions/employers, (3) ideology and one behavioral quirk. Plain prose only — no bullets, no labels, no quotes, no headings. The 1-sentence preview the President saw at appointment MUST stay canon and be expanded, not contradicted.`;
+    const usr = `Role: ${role}\nName: ${name}\nParty context: ${party || "—"}\nPersona tagline: ${persona}\nPreview shown at appointment: ${seed || "(none)"}\n\nWrite 2-3 sentences now.`;
+    const countSentences = (s: string) => (s.match(/[.!?](\s|$)/g) || []).length;
+    const clean = (raw: string) => {
+      let t = (raw || "").trim().replace(/^Backstory:\s*/i, "").replace(/^["']|["']$/g, "").trim();
+      // Keep at most 3 sentences.
+      const m = t.match(/^\s*(.+?[.!?])(\s+.+?[.!?])?(\s+.+?[.!?])?/);
+      if (m) t = [m[1], m[2], m[3]].filter(Boolean).join("").trim();
+      return t;
+    };
+
+    let r = await callAI([{ role: "system", content: sys }, { role: "user", content: usr }], { max_tokens: 400 });
+    let text = clean(typeof r === "string" ? r : (r?.backstory || ""));
+
+    // If the model returned fewer than 2 sentences (or too short), retry once with stricter instruction.
+    if (!text || countSentences(text) < 2 || text.length < 90) {
+      const r2 = await callAI([
+        { role: "system", content: sys + " You returned too little last time. You MUST write 2 or 3 complete sentences. Do not stop after one sentence." },
+        { role: "user", content: usr },
+      ], { max_tokens: 400 });
+      const t2 = clean(typeof r2 === "string" ? r2 : (r2?.backstory || ""));
+      if (t2 && countSentences(t2) >= countSentences(text)) text = t2;
+    }
+
     if (!text || text.length < 60) return;
     if (role === "UN Ambassador") {
       const { data: c } = await supabase.from("campaigns").select("un_ambassador").eq("id", campaign_id).single();
