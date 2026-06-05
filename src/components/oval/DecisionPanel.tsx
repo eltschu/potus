@@ -28,28 +28,75 @@ export const DecisionPanel = ({ campaign, kind, onClose, onSaved }: any) => {
   };
 
   if (!isPolicy) {
-    // Statement: keep simple modal
+    // OFFICIAL PRESIDENTIAL STATEMENT look
     return (
       <Dialog open onOpenChange={onClose}>
-        <DialogContent>
-          <h2 className="serif text-2xl mb-2">Public Statement</h2>
-          <form onSubmit={save} className="space-y-4">
-            <div>
-              <Label>Statement headline</Label>
-              <Input required value={title} onChange={e => setTitle(e.target.value)} placeholder="Address on the economy" />
-            </div>
-            <div>
-              <Label>What you're saying</Label>
-              <Textarea rows={6} required value={details} onChange={e => setDetails(e.target.value)}
-                placeholder="Be specific. The AI will react based on what you actually say." />
-            </div>
-            <div className="flex gap-2 justify-end">
-              <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-              <Button type="submit" disabled={busy} className="bg-gradient-presidential text-primary-foreground">
-                {busy ? "Saving…" : "Queue for this week"}
-              </Button>
-            </div>
-          </form>
+        <DialogContent className="max-w-3xl p-0 bg-[hsl(38,32%,96%)] border-2 border-[hsl(220,35%,18%)] overflow-hidden">
+          {/* Document */}
+          <div className="relative p-8 sm:p-10" style={{
+            backgroundImage: "repeating-linear-gradient(0deg, transparent, transparent 27px, hsl(220 35% 12% / 0.08) 27px, hsl(220 35% 12% / 0.08) 28px)",
+          }}>
+            {/* Blue trim border */}
+            <div className="absolute top-3 left-3 right-3 bottom-3 border border-[hsl(220,55%,18%)]/30 pointer-events-none" />
+            <div className="absolute top-4 left-4 right-4 bottom-4 border border-[hsl(220,55%,18%)]/15 pointer-events-none" />
+
+            <form onSubmit={save} className="relative space-y-6">
+              {/* Letterhead */}
+              <div className="text-center space-y-2 border-b-2 border-[hsl(220,35%,18%)]/15 pb-4">
+                <div className="flex justify-center mb-2">
+                  <PresidentialSeal className="w-14 h-14" />
+                </div>
+                <div className="text-[10px] uppercase tracking-[0.4em] text-[hsl(220,35%,12%)]/70 font-semibold">
+                  {campaign.country === "GB" ? "10 Downing Street · London" : "The White House · Washington"}
+                </div>
+                <div className="text-[10px] uppercase tracking-[0.3em] text-[hsl(220,35%,12%)]/50">
+                  {campaign.country === "GB" ? "Office of the Prime Minister's Official Spokesperson" : "Office of the Press Secretary"}
+                </div>
+                <div className="h-[1px] w-full bg-[hsl(220,35%,18%)]/10 mt-2" />
+              </div>
+
+              {/* FOR IMMEDIATE RELEASE banner */}
+              <div className="bg-[hsl(220,55%,18%)] text-[hsl(38,32%,96%)] text-center py-1.5 px-4 -mx-4 sm:-mx-6">
+                <span className="text-[11px] font-bold uppercase tracking-[0.35em]">For Immediate Release</span>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <Label className="serif text-sm uppercase tracking-widest text-[hsl(220,35%,12%)]/70">Statement Subject</Label>
+                  <Input required value={title} onChange={e => setTitle(e.target.value)}
+                    placeholder="Statement by the President on the Economy"
+                    className="bg-transparent border-0 border-b-2 border-[hsl(220,35%,12%)]/30 rounded-none px-0 serif text-lg focus-visible:ring-0 focus-visible:border-[hsl(220,55%,18%)]" />
+                </div>
+
+                <div>
+                  <Label className="serif text-sm uppercase tracking-widest text-[hsl(220,35%,12%)]/70">Statement Text</Label>
+                  <p className="text-[11px] italic text-[hsl(220,35%,12%)]/50 mb-1">
+                    The following is a statement from {campaign.president_name}, {campaign.country === "GB" ? "Prime Minister" : "President of the United States"}:
+                  </p>
+                  <Textarea required value={details} onChange={e => setDetails(e.target.value)} rows={9}
+                    placeholder="My fellow citizens, today I want to address..."
+                    className="bg-white/50 border border-[hsl(220,35%,12%)]/15 serif text-base leading-7 focus-visible:ring-1 focus-visible:ring-[hsl(220,55%,18%)]/40" />
+                </div>
+              </div>
+
+              {/* Signature block */}
+              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pt-4 border-t-2 border-[hsl(220,35%,18%)]/10">
+                <div className="text-xs text-[hsl(220,35%,12%)]/60 space-y-0.5">
+                  <div className="font-semibold text-[hsl(220,35%,12%)]/80">{campaign.president_name}</div>
+                  <div>{campaign.country === "GB" ? "Prime Minister of the United Kingdom" : "President of the United States"}</div>
+                  <div>Week {campaign.current_week}, Term {campaign.term_number}</div>
+                </div>
+                <div className="flex gap-2">
+                  <Button type="button" variant="ghost" onClick={onClose} className="text-[hsl(220,35%,12%)]/70 hover:text-[hsl(220,35%,12%)]">Discard</Button>
+                  <Button type="submit" disabled={busy}
+                    className="bg-[hsl(220,55%,18%)] text-[hsl(38,32%,96%)] hover:bg-[hsl(220,55%,14%)] shadow-lg px-6"
+                    style={{ fontFamily: "'Playfair Display', Georgia, serif", letterSpacing: "0.02em" }}>
+                    {busy ? "Issuing…" : "Issue Statement"}
+                  </Button>
+                </div>
+              </div>
+            </form>
+          </div>
         </DialogContent>
       </Dialog>
     );
