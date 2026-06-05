@@ -52,40 +52,60 @@ export const SecPotusChat = ({ campaign, onClose }: any) => {
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
-        <DialogHeader>
-          <DialogTitle className="serif text-2xl flex items-center gap-2">
-            <Crown className="w-5 h-5 text-accent" />
+      <DialogContent className="max-w-2xl h-[90vh] flex flex-col p-0 overflow-hidden">
+        <DialogHeader className="px-4 py-3 border-b bg-secondary/40 text-center">
+          <DialogTitle className="serif text-lg flex items-center justify-center gap-2">
+            <Crown className="w-4 h-4 text-accent" />
             President {campaign.president_name}
           </DialogTitle>
-          <p className="text-xs text-muted-foreground">{campaign.potus_persona?.short_bio}</p>
+          <p className="text-[10px] text-muted-foreground">{campaign.potus_persona?.short_bio}</p>
         </DialogHeader>
-        <div ref={scrollRef} className="flex-1 overflow-y-auto space-y-3 py-4">
+        <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5 bg-background">
           {messages.length === 0 && (
-            <div className="text-center text-sm text-muted-foreground py-8">
+            <div className="text-center text-xs text-muted-foreground py-8 italic">
               The president is at his desk. Open with a question or briefing.
             </div>
           )}
-          {messages.map((m: any) => (
-            <div key={m.id} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${m.role === "user" ? "bg-accent text-accent-foreground" : "paper"}`}>
-                <div className="text-[10px] uppercase tracking-wider opacity-60 mb-1">
-                  {m.role === "user" ? "You" : `Pres. ${campaign.president_name}`}
+          {messages.map((m: any, i: number) => {
+            const prev = messages[i - 1];
+            const next = messages[i + 1];
+            const isUser = m.role === "user";
+            const firstOfGroup = !prev || prev.role !== m.role;
+            const lastOfGroup = !next || next.role !== m.role;
+            return (
+              <div key={m.id} className={`flex ${isUser ? "justify-end" : "justify-start"} ${firstOfGroup ? "mt-3" : ""}`}>
+                <div
+                  className={`max-w-[78%] px-3 py-2 text-[13px] leading-snug shadow-sm ${
+                    isUser
+                      ? `bg-primary text-primary-foreground rounded-2xl ${lastOfGroup ? "rounded-br-md" : ""}`
+                      : `bg-secondary text-secondary-foreground rounded-2xl ${lastOfGroup ? "rounded-bl-md" : ""}`
+                  }`}
+                >
+                  <div className="whitespace-pre-wrap">{m.content}</div>
                 </div>
-                <div className="whitespace-pre-wrap">{m.content}</div>
+              </div>
+            );
+          })}
+          {sending && (
+            <div className="flex justify-start mt-3">
+              <div className="bg-secondary rounded-2xl rounded-bl-md px-4 py-2.5 flex gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-bounce" style={{ animationDelay: "0ms" }} />
+                <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-bounce" style={{ animationDelay: "150ms" }} />
+                <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-bounce" style={{ animationDelay: "300ms" }} />
               </div>
             </div>
-          ))}
+          )}
         </div>
-        <div className="flex gap-2 pt-2 border-t">
+        <div className="p-2 border-t flex gap-2 bg-secondary/30">
           <Input
             value={input}
             onChange={e => setInput(e.target.value)}
             onKeyDown={e => e.key === "Enter" && send()}
-            placeholder="Mr. President…"
+            placeholder="iMessage"
             disabled={sending}
+            className="rounded-full bg-background"
           />
-          <Button onClick={send} disabled={sending || !input.trim()}>
+          <Button onClick={send} disabled={sending || !input.trim()} size="icon" className="rounded-full shrink-0">
             {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
           </Button>
         </div>
