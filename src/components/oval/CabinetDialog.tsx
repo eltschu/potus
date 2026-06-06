@@ -348,24 +348,49 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender }: any) => {
           </div>
         ) : (
           <>
-            <div className="text-xs text-muted-foreground p-3 border-b italic">{active.persona}</div>
-            <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-3">
-              {messages.length === 0 && <p className="text-sm text-muted-foreground text-center">Press them on policy, ask for intel, give orders.</p>}
-              {messages.map(m => (
-                <div key={m.id} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-                  <div className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${m.role === "user" ? "bg-primary text-primary-foreground" : "bg-secondary"}`}>
-                    {m.content}
+            <div className="px-4 py-2 border-b bg-secondary/40 text-center">
+              <div className="text-xs font-semibold">{active.role}</div>
+              <div className="text-[10px] text-muted-foreground italic line-clamp-1">{active.persona}</div>
+            </div>
+            <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5 bg-background">
+              {messages.length === 0 && <p className="text-xs text-muted-foreground text-center italic mt-6">Press them on policy, ask for intel, give orders.</p>}
+              {messages.map((m, i) => {
+                const prev = messages[i - 1];
+                const next = messages[i + 1];
+                const isUser = m.role === "user";
+                const firstOfGroup = !prev || prev.role !== m.role;
+                const lastOfGroup = !next || next.role !== m.role;
+                return (
+                  <div key={m.id} className={`flex ${isUser ? "justify-end" : "justify-start"} ${firstOfGroup ? "mt-3" : ""}`}>
+                    <div
+                      className={`max-w-[78%] px-3 py-2 text-[13px] leading-snug shadow-sm ${
+                        isUser
+                          ? `bg-primary text-primary-foreground rounded-2xl ${lastOfGroup ? "rounded-br-md" : ""}`
+                          : `bg-secondary text-secondary-foreground rounded-2xl ${lastOfGroup ? "rounded-bl-md" : ""}`
+                      }`}
+                    >
+                      {m.content}
+                    </div>
+                  </div>
+                );
+              })}
+              {busy && (
+                <div className="flex justify-start mt-3">
+                  <div className="bg-secondary rounded-2xl rounded-bl-md px-4 py-2.5 flex gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-bounce" style={{ animationDelay: "0ms" }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-bounce" style={{ animationDelay: "150ms" }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-bounce" style={{ animationDelay: "300ms" }} />
                   </div>
                 </div>
-              ))}
-              {busy && <div className="flex justify-start"><div className="bg-secondary rounded-lg px-3 py-2 text-sm"><Loader2 className="w-4 h-4 animate-spin" /></div></div>}
+              )}
             </div>
-            <div className="p-3 border-t flex gap-2">
+            <div className="p-2 border-t flex gap-2 bg-secondary/30">
               <Input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === "Enter" && !e.shiftKey && send()}
-                placeholder="Try to influence their decision…" disabled={busy} />
-              <Button onClick={send} disabled={busy || !input.trim()}><Send className="w-4 h-4" /></Button>
+                placeholder="iMessage" disabled={busy} className="rounded-full bg-background" />
+              <Button onClick={send} disabled={busy || !input.trim()} size="icon" className="rounded-full shrink-0"><Send className="w-4 h-4" /></Button>
             </div>
           </>
+
         )}
 
         {picker && (
