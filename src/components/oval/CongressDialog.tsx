@@ -61,20 +61,32 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto p-0">
-        {/* Capitol header */}
-        <div className="bg-gradient-to-b from-stone-100 to-stone-50 border-b-4 border-stone-300 px-6 py-5 relative overflow-hidden">
-          <div className="absolute inset-0 opacity-[0.04]" style={{ backgroundImage: "repeating-linear-gradient(90deg, #000 0, #000 2px, transparent 2px, transparent 40px)" }} />
-          <div className="relative flex items-center gap-3">
-            <Landmark className="w-9 h-9 text-stone-700" strokeWidth={1.2} />
+      <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto p-0 bg-[#f5ecd9]">
+        {/* Mahogany rostrum header */}
+        <div
+          className="relative px-6 py-5 border-b-[6px] border-[#3a1d0a] text-[#f6e7c3] overflow-hidden"
+          style={{
+            background:
+              "linear-gradient(180deg, #5a2a13 0%, #4a210e 55%, #3a1907 100%)",
+            backgroundImage:
+              "repeating-linear-gradient(90deg, rgba(0,0,0,0.18) 0 1px, transparent 1px 9px), repeating-linear-gradient(90deg, rgba(255,210,150,0.04) 0 2px, transparent 2px 28px), linear-gradient(180deg, #5a2a13 0%, #3a1907 100%)",
+          }}
+        >
+          <div className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-transparent via-[#d4a84a] to-transparent opacity-80" />
+          <div className="absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#d4a84a] to-transparent opacity-70" />
+          <div className="relative flex items-center gap-4">
+            <div className="w-12 h-12 rounded-full bg-gradient-to-b from-[#f0d27a] to-[#a67a1f] border-2 border-[#3a1d0a] flex items-center justify-center shadow-inner shrink-0">
+              <Landmark className="w-7 h-7 text-[#3a1d0a]" strokeWidth={1.6} />
+            </div>
             <div>
-              <div className="text-[10px] uppercase tracking-[0.35em] text-stone-500">{isUK ? "United Kingdom · Westminster" : "United States · 119th"}</div>
+              <div className="text-[10px] uppercase tracking-[0.4em] text-[#e8c884]/80">{isUK ? "Westminster · House of Commons" : "United States · 119th Congress"}</div>
               <DialogHeader>
-                <DialogTitle className="serif text-3xl font-bold text-stone-800">{L.legislature}</DialogTitle>
+                <DialogTitle className="serif text-3xl font-bold text-[#f6e7c3] drop-shadow-[0_1px_0_rgba(0,0,0,0.5)]">{L.legislature}</DialogTitle>
               </DialogHeader>
             </div>
           </div>
         </div>
+
 
         <div className="p-5 space-y-4">
           {/* Chambers — hemicycle SVG */}

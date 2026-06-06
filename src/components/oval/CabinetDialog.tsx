@@ -176,24 +176,48 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender }: any) => {
 
         {gcOpen ? (
           <>
-            <div ref={gcScrollRef} className="flex-1 overflow-y-auto p-4 space-y-3">
-              {gcMessages.length === 0 && <p className="text-sm text-muted-foreground text-center">Open the floor. Your full cabinet is at the table — they remember your prior chats and letters.</p>}
-              {gcMessages.map(m => (
-                <div key={m.id} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-                  <div className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${m.role === "user" ? "bg-primary text-primary-foreground" : "bg-secondary"}`}>
-                    {m.role !== "user" && <div className="text-[10px] uppercase tracking-wider text-accent font-semibold mb-1">{m.sender_role}: {m.sender_name}</div>}
-                    {m.content}
+            <div ref={gcScrollRef} className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5 bg-background">
+              {gcMessages.length === 0 && <p className="text-xs text-muted-foreground text-center italic mt-6">Open the floor — your full cabinet is at the table.</p>}
+              {gcMessages.map((m, i) => {
+                const prev = gcMessages[i - 1];
+                const next = gcMessages[i + 1];
+                const isUser = m.role === "user";
+                const sameSender = prev && prev.role === m.role && prev.sender_name === m.sender_name;
+                const lastOfGroup = !next || next.role !== m.role || next.sender_name !== m.sender_name;
+                return (
+                  <div key={m.id} className={`flex ${isUser ? "justify-end" : "justify-start"} ${!sameSender ? "mt-3" : ""}`}>
+                    <div
+                      className={`max-w-[78%] px-3 py-2 text-[13px] leading-snug shadow-sm ${
+                        isUser
+                          ? `bg-primary text-primary-foreground rounded-2xl ${lastOfGroup ? "rounded-br-md" : ""}`
+                          : `bg-secondary text-secondary-foreground rounded-2xl ${lastOfGroup ? "rounded-bl-md" : ""}`
+                      }`}
+                    >
+                      {!isUser && !sameSender && (
+                        <div className="text-[10px] uppercase tracking-wider text-accent font-semibold mb-0.5">{m.sender_role} · {m.sender_name}</div>
+                      )}
+                      {m.content}
+                    </div>
+                  </div>
+                );
+              })}
+              {gcBusy && (
+                <div className="flex justify-start mt-3">
+                  <div className="bg-secondary rounded-2xl rounded-bl-md px-4 py-2.5 flex gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-bounce" style={{ animationDelay: "0ms" }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-bounce" style={{ animationDelay: "150ms" }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-bounce" style={{ animationDelay: "300ms" }} />
                   </div>
                 </div>
-              ))}
-              {gcBusy && <div className="flex justify-start"><div className="bg-secondary rounded-lg px-3 py-2 text-sm"><Loader2 className="w-4 h-4 animate-spin" /></div></div>}
+              )}
             </div>
-            <div className="p-3 border-t flex gap-2">
+            <div className="p-2 border-t flex gap-2 bg-secondary/30">
               <Input value={gcInput} onChange={e => setGcInput(e.target.value)} onKeyDown={e => e.key === "Enter" && !e.shiftKey && sendGc()}
-                placeholder="Address the cabinet…" disabled={gcBusy} />
-              <Button onClick={sendGc} disabled={gcBusy || !gcInput.trim()}><Send className="w-4 h-4" /></Button>
+                placeholder="iMessage the cabinet" disabled={gcBusy} className="rounded-full bg-background" />
+              <Button onClick={sendGc} disabled={gcBusy || !gcInput.trim()} size="icon" className="rounded-full shrink-0"><Send className="w-4 h-4" /></Button>
             </div>
           </>
+
         ) : !active ? (
           <div className="flex-1 overflow-hidden flex flex-col">
             {seeding && (
@@ -213,33 +237,45 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender }: any) => {
                   )}
 
                   <div className="grid sm:grid-cols-2 gap-2">
-                    {members.filter(m => m.category === cat.key).map(m => m.vacant ? (
-                      <Card key={m.id} className="paper p-3 border-dashed border-2 border-muted opacity-80">
-                        <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold truncate">{m.role}</div>
-                        <div className="font-bold serif text-muted-foreground italic">VACANT</div>
-                        <p className="text-xs text-muted-foreground my-1.5">Position vacant — appoint a successor.</p>
-                        <Button size="sm" variant="outline" className="w-full mt-1" onClick={() => openPicker(m.role)}>
-                          <UserPlus className="w-3.5 h-3.5 mr-1.5" /> Appoint
-                        </Button>
-                      </Card>
-                    ) : (
-                      <Card key={m.id} className="paper p-3 cursor-pointer hover:shadow-presidential transition-all" onClick={() => openProfile(m)}>
-                        <div className="text-[10px] uppercase tracking-wider text-accent font-semibold truncate">{m.role}</div>
-                        <div className="font-bold serif">{m.name}</div>
-                        <p className="text-xs text-muted-foreground line-clamp-2 my-1.5">{m.persona}</p>
-                        <div className="flex items-center gap-2 mt-2">
-                          <span className="text-[10px] text-muted-foreground shrink-0">Approval</span>
-                          <div className="h-1.5 bg-muted rounded flex-1 overflow-hidden">
-                            <div className={`h-full ${apprColor(Number(m.approval))}`} style={{ width: `${m.approval}%` }} />
+                    {members.filter(m => m.category === cat.key).map(m => {
+                      const initials = (m.name || "?").split(/\s+/).map((x:string)=>x[0]).slice(0,2).join("").toUpperCase();
+                      return m.vacant ? (
+                        <Card key={m.id} className="p-3 border-dashed border-2 border-muted bg-muted/20">
+                          <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground font-bold truncate">{m.role}</div>
+                          <div className="font-bold serif text-muted-foreground italic text-lg mt-0.5">VACANT</div>
+                          <p className="text-xs text-muted-foreground my-2">Position vacant — appoint a successor.</p>
+                          <Button size="sm" variant="outline" className="w-full" onClick={() => openPicker(m.role)}>
+                            <UserPlus className="w-3.5 h-3.5 mr-1.5" /> Appoint
+                          </Button>
+                        </Card>
+                      ) : (
+                        <Card key={m.id} className="relative paper p-3 cursor-pointer hover:shadow-presidential hover:-translate-y-0.5 transition-all overflow-hidden group" onClick={() => openProfile(m)}>
+                          <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-accent via-accent/60 to-transparent" />
+                          <div className="flex items-start gap-2.5">
+                            <div className="w-11 h-11 rounded-full bg-gradient-to-br from-primary to-primary/60 text-primary-foreground flex items-center justify-center font-bold text-sm shrink-0 border-2 border-accent/40 shadow-inner">
+                              {initials}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="text-[9px] uppercase tracking-[0.18em] text-accent font-bold truncate">{m.role}</div>
+                              <div className="font-bold serif text-sm leading-tight truncate">{m.name}</div>
+                              <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5 leading-snug">{m.persona}</p>
+                            </div>
                           </div>
-                          <span className="text-[10px] font-bold">{Math.round(Number(m.approval))}</span>
-                        </div>
-                      </Card>
-                    ))}
+                          <div className="flex items-center gap-2 mt-2 pt-2 border-t border-dashed border-border">
+                            <span className="text-[9px] uppercase tracking-wider text-muted-foreground shrink-0">Approval</span>
+                            <div className="h-1.5 bg-muted rounded flex-1 overflow-hidden">
+                              <div className={`h-full ${apprColor(Number(m.approval))}`} style={{ width: `${m.approval}%` }} />
+                            </div>
+                            <span className="text-[10px] font-bold tabular-nums">{Math.round(Number(m.approval))}</span>
+                          </div>
+                        </Card>
+                      );
+                    })}
                     {members.filter(m => m.category === cat.key).length === 0 && !seeding && (
                       <p className="text-sm text-muted-foreground col-span-full text-center py-6">No one in this category.</p>
                     )}
                   </div>
+
                 </TabsContent>
               ))}
             </Tabs>
@@ -312,24 +348,49 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender }: any) => {
           </div>
         ) : (
           <>
-            <div className="text-xs text-muted-foreground p-3 border-b italic">{active.persona}</div>
-            <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-3">
-              {messages.length === 0 && <p className="text-sm text-muted-foreground text-center">Press them on policy, ask for intel, give orders.</p>}
-              {messages.map(m => (
-                <div key={m.id} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-                  <div className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${m.role === "user" ? "bg-primary text-primary-foreground" : "bg-secondary"}`}>
-                    {m.content}
+            <div className="px-4 py-2 border-b bg-secondary/40 text-center">
+              <div className="text-xs font-semibold">{active.role}</div>
+              <div className="text-[10px] text-muted-foreground italic line-clamp-1">{active.persona}</div>
+            </div>
+            <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5 bg-background">
+              {messages.length === 0 && <p className="text-xs text-muted-foreground text-center italic mt-6">Press them on policy, ask for intel, give orders.</p>}
+              {messages.map((m, i) => {
+                const prev = messages[i - 1];
+                const next = messages[i + 1];
+                const isUser = m.role === "user";
+                const firstOfGroup = !prev || prev.role !== m.role;
+                const lastOfGroup = !next || next.role !== m.role;
+                return (
+                  <div key={m.id} className={`flex ${isUser ? "justify-end" : "justify-start"} ${firstOfGroup ? "mt-3" : ""}`}>
+                    <div
+                      className={`max-w-[78%] px-3 py-2 text-[13px] leading-snug shadow-sm ${
+                        isUser
+                          ? `bg-primary text-primary-foreground rounded-2xl ${lastOfGroup ? "rounded-br-md" : ""}`
+                          : `bg-secondary text-secondary-foreground rounded-2xl ${lastOfGroup ? "rounded-bl-md" : ""}`
+                      }`}
+                    >
+                      {m.content}
+                    </div>
+                  </div>
+                );
+              })}
+              {busy && (
+                <div className="flex justify-start mt-3">
+                  <div className="bg-secondary rounded-2xl rounded-bl-md px-4 py-2.5 flex gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-bounce" style={{ animationDelay: "0ms" }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-bounce" style={{ animationDelay: "150ms" }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-bounce" style={{ animationDelay: "300ms" }} />
                   </div>
                 </div>
-              ))}
-              {busy && <div className="flex justify-start"><div className="bg-secondary rounded-lg px-3 py-2 text-sm"><Loader2 className="w-4 h-4 animate-spin" /></div></div>}
+              )}
             </div>
-            <div className="p-3 border-t flex gap-2">
+            <div className="p-2 border-t flex gap-2 bg-secondary/30">
               <Input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === "Enter" && !e.shiftKey && send()}
-                placeholder="Try to influence their decision…" disabled={busy} />
-              <Button onClick={send} disabled={busy || !input.trim()}><Send className="w-4 h-4" /></Button>
+                placeholder="iMessage" disabled={busy} className="rounded-full bg-background" />
+              <Button onClick={send} disabled={busy || !input.trim()} size="icon" className="rounded-full shrink-0"><Send className="w-4 h-4" /></Button>
             </div>
           </>
+
         )}
 
         {picker && (
