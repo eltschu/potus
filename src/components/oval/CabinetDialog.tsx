@@ -176,24 +176,48 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender }: any) => {
 
         {gcOpen ? (
           <>
-            <div ref={gcScrollRef} className="flex-1 overflow-y-auto p-4 space-y-3">
-              {gcMessages.length === 0 && <p className="text-sm text-muted-foreground text-center">Open the floor. Your full cabinet is at the table — they remember your prior chats and letters.</p>}
-              {gcMessages.map(m => (
-                <div key={m.id} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-                  <div className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${m.role === "user" ? "bg-primary text-primary-foreground" : "bg-secondary"}`}>
-                    {m.role !== "user" && <div className="text-[10px] uppercase tracking-wider text-accent font-semibold mb-1">{m.sender_role}: {m.sender_name}</div>}
-                    {m.content}
+            <div ref={gcScrollRef} className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5 bg-background">
+              {gcMessages.length === 0 && <p className="text-xs text-muted-foreground text-center italic mt-6">Open the floor — your full cabinet is at the table.</p>}
+              {gcMessages.map((m, i) => {
+                const prev = gcMessages[i - 1];
+                const next = gcMessages[i + 1];
+                const isUser = m.role === "user";
+                const sameSender = prev && prev.role === m.role && prev.sender_name === m.sender_name;
+                const lastOfGroup = !next || next.role !== m.role || next.sender_name !== m.sender_name;
+                return (
+                  <div key={m.id} className={`flex ${isUser ? "justify-end" : "justify-start"} ${!sameSender ? "mt-3" : ""}`}>
+                    <div
+                      className={`max-w-[78%] px-3 py-2 text-[13px] leading-snug shadow-sm ${
+                        isUser
+                          ? `bg-primary text-primary-foreground rounded-2xl ${lastOfGroup ? "rounded-br-md" : ""}`
+                          : `bg-secondary text-secondary-foreground rounded-2xl ${lastOfGroup ? "rounded-bl-md" : ""}`
+                      }`}
+                    >
+                      {!isUser && !sameSender && (
+                        <div className="text-[10px] uppercase tracking-wider text-accent font-semibold mb-0.5">{m.sender_role} · {m.sender_name}</div>
+                      )}
+                      {m.content}
+                    </div>
+                  </div>
+                );
+              })}
+              {gcBusy && (
+                <div className="flex justify-start mt-3">
+                  <div className="bg-secondary rounded-2xl rounded-bl-md px-4 py-2.5 flex gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-bounce" style={{ animationDelay: "0ms" }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-bounce" style={{ animationDelay: "150ms" }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-bounce" style={{ animationDelay: "300ms" }} />
                   </div>
                 </div>
-              ))}
-              {gcBusy && <div className="flex justify-start"><div className="bg-secondary rounded-lg px-3 py-2 text-sm"><Loader2 className="w-4 h-4 animate-spin" /></div></div>}
+              )}
             </div>
-            <div className="p-3 border-t flex gap-2">
+            <div className="p-2 border-t flex gap-2 bg-secondary/30">
               <Input value={gcInput} onChange={e => setGcInput(e.target.value)} onKeyDown={e => e.key === "Enter" && !e.shiftKey && sendGc()}
-                placeholder="Address the cabinet…" disabled={gcBusy} />
-              <Button onClick={sendGc} disabled={gcBusy || !gcInput.trim()}><Send className="w-4 h-4" /></Button>
+                placeholder="iMessage the cabinet" disabled={gcBusy} className="rounded-full bg-background" />
+              <Button onClick={sendGc} disabled={gcBusy || !gcInput.trim()} size="icon" className="rounded-full shrink-0"><Send className="w-4 h-4" /></Button>
             </div>
           </>
+
         ) : !active ? (
           <div className="flex-1 overflow-hidden flex flex-col">
             {seeding && (
