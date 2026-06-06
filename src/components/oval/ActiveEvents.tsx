@@ -1,48 +1,59 @@
-import { AlertTriangle, Zap, Globe2, DollarSign, ShieldAlert, CloudRain, MessageSquare } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { AlertTriangle, Zap, Globe2, DollarSign, ShieldAlert, CloudRain, Siren, ChevronRight } from "lucide-react";
 
 const ICONS: Record<string, any> = {
   national: Zap, global: Globe2, economic: DollarSign,
   scandal: AlertTriangle, natural: CloudRain, security: ShieldAlert,
 };
-const COLORS: Record<string, string> = {
-  minor: "border-muted", moderate: "border-accent",
-  major: "border-destructive", crisis: "border-destructive bg-destructive/5",
+
+const SEV: Record<string, { ring: string; pill: string; stripe: string; pulse: boolean; label: string }> = {
+  minor:    { ring: "border-muted-foreground/30",   pill: "bg-muted text-foreground",                stripe: "bg-muted-foreground/60",  pulse: false, label: "ADVISORY" },
+  moderate: { ring: "border-amber-500/60",          pill: "bg-amber-500 text-zinc-900",              stripe: "bg-amber-500",            pulse: false, label: "WATCH" },
+  major:    { ring: "border-orange-600/70",         pill: "bg-orange-600 text-white",                stripe: "bg-orange-600",           pulse: true,  label: "WARNING" },
+  crisis:   { ring: "border-destructive",           pill: "bg-destructive text-destructive-foreground", stripe: "bg-destructive",       pulse: true,  label: "CRISIS" },
 };
 
 export const ActiveEvents = ({ events, onRespond }: { events: any[]; onRespond?: (e: any) => void }) => {
   if (!events?.length) return null;
   return (
-    <Card className="paper p-4">
-      <div className="text-xs uppercase tracking-wider text-muted-foreground mb-3 font-semibold flex items-center justify-between">
-        <span>Active situations</span>
-        <span className="text-[10px] normal-case opacity-70">Click to draft a response →</span>
+    <div className="bg-card border border-border rounded-md overflow-hidden shadow-presidential">
+      <div className="bg-zinc-900 text-zinc-100 px-4 py-2 flex items-center justify-between border-b-2 border-destructive/70">
+        <div className="flex items-center gap-2">
+          <Siren className="w-4 h-4 text-destructive animate-pulse" />
+          <span className="text-xs uppercase tracking-[0.3em] font-bold">Alert Center</span>
+          <span className="text-[10px] text-zinc-400">· {events.length} active</span>
+        </div>
+        <span className="text-[10px] uppercase tracking-wider text-zinc-400">Tap to respond</span>
       </div>
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div className="divide-y divide-border">
         {events.slice(-6).map((e: any, i: number) => {
           const Icon = ICONS[e.category] || AlertTriangle;
+          const s = SEV[e.severity] || SEV.minor;
           return (
             <button
               key={i}
               onClick={() => onRespond?.(e)}
-              className={`text-left p-3 rounded border-l-4 bg-secondary/40 hover:bg-secondary transition-all hover:shadow-presidential group ${COLORS[e.severity] || "border-muted"}`}
+              className={`w-full text-left flex items-stretch group hover:bg-secondary/60 transition-colors ${s.pulse ? "animate-[pulse_3s_ease-in-out_infinite]" : ""}`}
             >
-              <div className="flex items-center gap-2 mb-1">
-                <Icon className="w-4 h-4" />
-                <span className="font-semibold text-sm flex-1">{e.title}</span>
-                {e.expires_week && <span className="text-[9px] text-muted-foreground shrink-0">→ W{e.expires_week}</span>}
-              </div>
-              <p className="text-xs text-muted-foreground">{e.description}</p>
-              <div className="flex items-center justify-between mt-2">
-                <span className="text-[10px] uppercase tracking-wider opacity-60">{e.severity} · {e.category}</span>
-                <span className="text-[10px] text-accent opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1">
-                  <MessageSquare className="w-3 h-3" /> Respond
-                </span>
+              <div className={`w-1.5 ${s.stripe} shrink-0`} />
+              <div className="flex-1 px-3 py-2.5 flex items-start gap-3">
+                <div className={`mt-0.5 w-8 h-8 rounded-full bg-background border-2 ${s.ring} flex items-center justify-center shrink-0`}>
+                  <Icon className="w-4 h-4" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold tracking-wider ${s.pill}`}>{s.label}</span>
+                    <span className="text-[9px] uppercase tracking-wider text-muted-foreground">{e.category}</span>
+                    {e.expires_week && <span className="text-[9px] text-muted-foreground ml-auto">→ W{e.expires_week}</span>}
+                  </div>
+                  <div className="font-semibold text-sm leading-tight mt-0.5">{e.title}</div>
+                  <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{e.description}</p>
+                </div>
+                <ChevronRight className="w-4 h-4 text-muted-foreground opacity-40 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all self-center shrink-0" />
               </div>
             </button>
           );
         })}
       </div>
-    </Card>
+    </div>
   );
 };
