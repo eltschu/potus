@@ -507,7 +507,7 @@ export default function Campaigns() {
             const isSec = c.mode === "secretary";
             const dept = DEPT_LIST.find(d => d.key === c.secretary_role);
             return (
-              <div key={c.id} className="paper p-5 rounded-md hover:shadow-presidential transition-shadow flex items-center justify-between gap-3 group">
+              <div key={c.id} style={{ animationDelay: `${50}ms` }} className="paper p-5 rounded-md hover:shadow-presidential hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-between gap-3 group border-l-4 border-l-transparent hover:border-l-accent animate-fade-in">
                 <button onClick={() => navigate(`/oval/${c.id}`)} className="text-left flex-1 min-w-0 flex items-center gap-3">
                   <div className="text-2xl">{isSec ? dept?.theme.sealEmoji ?? "🏛️" : c.country === "UK" ? "🇬🇧" : "🇺🇸"}</div>
                   <div className="min-w-0">
