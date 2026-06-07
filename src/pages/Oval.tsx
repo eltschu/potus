@@ -7,6 +7,8 @@ import { PresidentialSeal } from "@/components/PresidentialSeal";
 import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2 } from "lucide-react";
 import { toast } from "sonner";
 import { DecisionPanel } from "@/components/oval/DecisionPanel";
+import { PressConferenceDialog } from "@/components/oval/PressConferenceDialog";
+import { StatementChoiceDialog } from "@/components/oval/StatementChoiceDialog";
 import { StatsRibbon } from "@/components/oval/StatsRibbon";
 import { ActiveEvents } from "@/components/oval/ActiveEvents";
 import { PendingDecisions } from "@/components/oval/PendingDecisions";
