@@ -37,6 +37,8 @@ export default function Oval() {
   const [decisions, setDecisions] = useState<any[]>([]);
   const [advancing, setAdvancing] = useState(false);
   const [decisionKind, setDecisionKind] = useState<null | "policy" | "statement">(null);
+  const [statementChooser, setStatementChooser] = useState(false);
+  const [pressConference, setPressConference] = useState(false);
   const [latestResult, setLatestResult] = useState<any>(null);
   const [latestElection, setLatestElection] = useState<any>(null);
   const [showResult, setShowResult] = useState(false);
