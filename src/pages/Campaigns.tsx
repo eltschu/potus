@@ -231,10 +231,20 @@ export default function Campaigns() {
   };
 
   return (
-    <main className="min-h-screen p-6 sm:p-12 max-w-5xl mx-auto">
-      <header className="flex items-center justify-between mb-12">
+    <main className="min-h-screen p-6 sm:p-12 max-w-5xl mx-auto relative">
+      {/* Ambient backdrop */}
+      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <div className="absolute -top-40 -left-40 w-[480px] h-[480px] rounded-full bg-accent/10 blur-3xl" />
+        <div className="absolute -bottom-40 -right-40 w-[520px] h-[520px] rounded-full bg-primary/10 blur-3xl" />
+        <div className="absolute inset-0 opacity-[0.04]" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, hsl(var(--foreground)) 1px, transparent 0)", backgroundSize: "32px 32px" }} />
+      </div>
+
+      <header className="flex items-center justify-between mb-12 animate-fade-in">
         <div className="flex items-center gap-4">
-          <PresidentialSeal className="w-12 h-12" />
+          <div className="relative">
+            <div className="absolute inset-0 bg-accent/30 blur-xl rounded-full" />
+            <PresidentialSeal className="w-12 h-12 relative" />
+          </div>
           <div>
             <h1 className="serif text-3xl font-bold">Your Administrations</h1>
             <p className="text-sm text-muted-foreground">{user?.email}</p>
@@ -242,7 +252,7 @@ export default function Campaigns() {
         </div>
         <div className="flex items-center gap-2">
           {isAdmin && (
-            <Button variant="outline" onClick={() => setShowAdmin(true)} className="border-accent text-accent">
+            <Button variant="outline" onClick={() => setShowAdmin(true)} className="border-accent text-accent hover-scale">
               <Shield className="w-4 h-4 mr-2" />Admin Console
             </Button>
           )}
