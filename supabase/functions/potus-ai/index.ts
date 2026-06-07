@@ -499,6 +499,8 @@ Deno.serve(async (req) => {
       if (action === "nuclear_strike") return json(await nuclearStrike(supabase, payload));
       if (action === "election_minigame_options") return json(await electionMinigameOptions(supabase, payload));
       if (action === "election_minigame_execute") return json(await electionMinigameExecute(supabase, payload));
+      if (action === "press_conference_questions") return json(await pressConferenceQuestions(supabase, payload));
+      if (action === "press_conference_react") return json(await pressConferenceReact(supabase, payload));
 
       return json({ error: "Unknown action" }, 400);
     });
