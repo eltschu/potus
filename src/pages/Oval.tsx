@@ -139,7 +139,7 @@ export default function Oval() {
 
             <div className="grid sm:grid-cols-2 gap-3">
               <ActionTile icon={FileText} label="Issue Policy" desc={L.code === "UK" ? "Sign a directive or push legislation through Parliament." : "Sign an executive order or push legislation."} onClick={lock(() => setDecisionKind("policy"))} />
-              <ActionTile icon={Megaphone} label="Public Statement" desc={L.code === "UK" ? "Address the nation or the lobby press." : "Address the nation or the press corps."} onClick={lock(() => setDecisionKind("statement"))} />
+              <ActionTile icon={Megaphone} label="Address the Nation" desc={L.code === "UK" ? "Issue a statement or face the lobby press." : "Issue a statement or face the press corps."} onClick={lock(() => setStatementChooser(true))} />
               <ActionTile icon={Twitter} label="Twitter / X" desc="Tweet, read replies, see what they're saying." onClick={() => setOpenDialog("twitter")} highlight />
               <ActionTile icon={Users} label={`${L.cabinetWord} & ${L.staffWord}`} desc={L.code === "UK" ? "Chat with Deputy PM, Chancellor, Foreign Secretary, CDS, more." : "Chat with VP, Sec. of State, Joint Chiefs, more."} onClick={() => setOpenDialog("cabinet")} />
               <ActionTile icon={Landmark} label={L.legislature} desc={L.code === "UK" ? `Seats, approval, deliver an address to ${L.legislature}.` : "Seats, approval, deliver State of the Union."} onClick={() => setOpenDialog("congress")} />
