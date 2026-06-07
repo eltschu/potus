@@ -499,6 +499,8 @@ Deno.serve(async (req) => {
       if (action === "nuclear_strike") return json(await nuclearStrike(supabase, payload));
       if (action === "election_minigame_options") return json(await electionMinigameOptions(supabase, payload));
       if (action === "election_minigame_execute") return json(await electionMinigameExecute(supabase, payload));
+      if (action === "press_conference_questions") return json(await pressConferenceQuestions(supabase, payload));
+      if (action === "press_conference_react") return json(await pressConferenceReact(supabase, payload));
 
       return json({ error: "Unknown action" }, 400);
     });
@@ -4597,4 +4599,111 @@ async function processResignations(supabase: any, campaignId: string, week: numb
     await supabase.from("inbox_messages").insert(resignRow);
     await mirrorInboxToChat(supabase, resignRow);
   }
+}
+
+// ============================================================
+// PRESS CONFERENCE
+// ============================================================
+async function pressConferenceQuestions(supabase: any, payload: any) {
+  const { campaign_id } = payload;
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  if (!c) throw new Error("Campaign not found");
+
+  const { data: liveConflicts } = await supabase.from("conflicts")
+    .select("enemy, theater, status, escalation")
+    .eq("campaign_id", campaign_id).in("status", ["active","escalated"]);
+  const eventsLine = ((c.active_events || []) as any[]).slice(0, 6)
+    .map((e: any) => `${e.title} (${e.severity || "?"})`).join("; ") || "no major active events";
+  const warsLine = (liveConflicts || []).length === 0
+    ? "no active wars"
+    : (liveConflicts || []).map((w: any) => `vs ${w.enemy} in ${w.theater} (${w.status})`).join("; ");
+  const isUK = c.country === "UK";
+  const leaderTitle = isUK ? "Prime Minister" : "President";
+
+  const result = await callAI([
+    { role: "system", content: `You are the White House press corps (or No. 10 lobby press if UK). Generate 3 sharp, specific, on-the-record questions for a live televised press conference with the ${leaderTitle}. Mix outlets: a network anchor, a wire service, and an adversarial / specialty press (e.g. NYT, Fox, AP, Reuters, BBC, Guardian, Politico, FT). Each question should be grounded in CURRENT events (active crises, wars, recent decisions). One should be friendly-ish, one neutral/policy, one pointed/gotcha.` },
+    { role: "user", content: `${leaderTitle} ${c.president_name} (${c.party}), approval ${Math.round(c.approval)}%, Week ${c.current_week} of Term ${c.term_number}.
+ACTIVE CRISES: ${eventsLine}.
+WARS: ${warsLine}.
+Generate exactly 3 questions for today's press conference.` },
+  ], {
+    tool: { type: "function", function: { name: "questions", parameters: {
+      type: "object",
+      properties: {
+        questions: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              reporter_name: { type: "string" },
+              outlet: { type: "string" },
+              tone: { type: "string", enum: ["friendly","neutral","pointed"] },
+              question: { type: "string", description: "1-3 sentences. Sharp, specific, real-world flavored." },
+            },
+            required: ["reporter_name","outlet","tone","question"],
+          },
+        },
+      },
+      required: ["questions"],
+    } } },
+  });
+
+  const qs = (result.questions || []).slice(0, 3);
+  return { questions: qs };
+}
+
+async function pressConferenceReact(supabase: any, payload: any) {
+  const { campaign_id, transcript } = payload;
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  if (!c) throw new Error("Campaign not found");
+
+  const isUK = c.country === "UK";
+  const leaderTitle = isUK ? "Prime Minister" : "President";
+
+  // transcript: [{ reporter_name, outlet, tone, question, answer }]
+  const transcriptStr = (transcript || []).map((t: any, i: number) =>
+    `Q${i+1} — ${t.reporter_name} (${t.outlet}) [${t.tone}]: ${t.question}
+A${i+1}: ${t.answer || "(no answer / dodged the question)"}`
+  ).join("\n\n");
+
+  const result = await callAI([
+    { role: "system", content: `You evaluate a presidential press conference. Produce:
+1. A short anchor-style WRAP (2-3 sentences, neutral newsroom tone).
+2. 5 VOTER BLOC reactions — each one a different demographic/region voter (like "Suburban mom from Ohio", "Union steelworker, Pittsburgh", "Tech worker, Bay Area", "Rural farmer, Iowa", "Gen Z college student"). Each reaction 1-2 sentences in their own voice, reacting specifically to what the ${leaderTitle} said.
+3. An approval_delta integer between -5 and +5 reflecting how the conference landed (dodging, vagueness, gaffes hurt; clarity, conviction, specifics help).` },
+    { role: "user", content: `${leaderTitle} ${c.president_name} held a press conference. Transcript:\n\n${transcriptStr}\n\nEvaluate.` },
+  ], {
+    tool: { type: "function", function: { name: "reactions", parameters: {
+      type: "object",
+      properties: {
+        wrap: { type: "string" },
+        reactions: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              voter_label: { type: "string", description: "Demographic + region. e.g. 'Suburban mom, Ohio'." },
+              sentiment: { type: "string", enum: ["positive","mixed","negative"] },
+              quote: { type: "string", description: "1-2 sentences in the voter's voice." },
+            },
+            required: ["voter_label","sentiment","quote"],
+          },
+        },
+        approval_delta: { type: "number" },
+      },
+      required: ["wrap","reactions","approval_delta"],
+    } } },
+  });
+
+  const delta = clamp(Math.round(result.approval_delta || 0), -5, 5);
+  if (delta !== 0) {
+    const newApp = clamp((c.approval || 50) + delta, 0, 100);
+    await supabase.from("campaigns").update({ approval: newApp }).eq("id", campaign_id);
+  }
+
+  return {
+    wrap: result.wrap,
+    reactions: (result.reactions || []).slice(0, 5),
+    approval_delta: delta,
+  };
 }

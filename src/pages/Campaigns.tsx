@@ -231,10 +231,20 @@ export default function Campaigns() {
   };
 
   return (
-    <main className="min-h-screen p-6 sm:p-12 max-w-5xl mx-auto">
-      <header className="flex items-center justify-between mb-12">
+    <main className="min-h-screen p-6 sm:p-12 max-w-5xl mx-auto relative">
+      {/* Ambient backdrop */}
+      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <div className="absolute -top-40 -left-40 w-[480px] h-[480px] rounded-full bg-accent/10 blur-3xl" />
+        <div className="absolute -bottom-40 -right-40 w-[520px] h-[520px] rounded-full bg-primary/10 blur-3xl" />
+        <div className="absolute inset-0 opacity-[0.04]" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, hsl(var(--foreground)) 1px, transparent 0)", backgroundSize: "32px 32px" }} />
+      </div>
+
+      <header className="flex items-center justify-between mb-12 animate-fade-in">
         <div className="flex items-center gap-4">
-          <PresidentialSeal className="w-12 h-12" />
+          <div className="relative">
+            <div className="absolute inset-0 bg-accent/30 blur-xl rounded-full" />
+            <PresidentialSeal className="w-12 h-12 relative" />
+          </div>
           <div>
             <h1 className="serif text-3xl font-bold">Your Administrations</h1>
             <p className="text-sm text-muted-foreground">{user?.email}</p>
@@ -242,7 +252,7 @@ export default function Campaigns() {
         </div>
         <div className="flex items-center gap-2">
           {isAdmin && (
-            <Button variant="outline" onClick={() => setShowAdmin(true)} className="border-accent text-accent">
+            <Button variant="outline" onClick={() => setShowAdmin(true)} className="border-accent text-accent hover-scale">
               <Shield className="w-4 h-4 mr-2" />Admin Console
             </Button>
           )}
@@ -265,39 +275,48 @@ export default function Campaigns() {
       )}
 
       {step === "mode" && (
-        <Card className="paper p-8 mb-8 seal-border">
-          <h2 className="serif text-2xl font-bold mb-2">Choose Your Career</h2>
-          <p className="text-sm text-muted-foreground mb-6">Same simulator, three ways to play.</p>
-          <div className="grid sm:grid-cols-3 gap-4">
-            <button
-              onClick={() => { setMode("potus"); setParty("Democratic"); setState("California"); setStep("form"); }}
-              className="paper p-6 rounded-md text-left hover:shadow-presidential transition-all border-2 border-transparent hover:border-accent"
-            >
-              <Crown className="w-8 h-8 text-accent mb-3" />
-              <h3 className="serif text-xl font-bold mb-1">President of the United States</h3>
-              <p className="text-sm text-muted-foreground">The full POTUS experience. Command the executive branch, run the world.</p>
-            </button>
-            <button
-              onClick={() => { setMode("secretary"); setParty("Democratic"); setState("California"); setStep("dept"); }}
-              className="paper p-6 rounded-md text-left hover:shadow-presidential transition-all border-2 border-transparent hover:border-accent relative"
-            >
-              <span className="absolute top-3 right-3 text-[10px] font-bold uppercase tracking-wider bg-accent text-accent-foreground px-2 py-0.5 rounded">BETA</span>
-              <Briefcase className="w-8 h-8 text-accent mb-3" />
-              <h3 className="serif text-xl font-bold mb-1">Cabinet Secretary</h3>
-              <p className="text-sm text-muted-foreground">Run a department. Serve a president. Survive their agenda — or get sacked.</p>
-            </button>
-            <button
-              onClick={() => { setMode("uk"); setParty("Labour"); setState("London"); setStep("form"); }}
-              className="paper p-6 rounded-md text-left hover:shadow-presidential transition-all border-2 border-transparent hover:border-accent relative"
-            >
-              <span className="absolute top-3 right-3 text-[10px] font-bold uppercase tracking-wider bg-accent text-accent-foreground px-2 py-0.5 rounded">NEW</span>
-              <div className="text-3xl mb-2">🇬🇧</div>
-              <h3 className="serif text-xl font-bold mb-1">Prime Minister (UK)</h3>
-              <p className="text-sm text-muted-foreground">Lead His Majesty's Government from No. 10. Cabinet, Commons, Crown.</p>
-            </button>
+        <div className="mb-8 animate-fade-in">
+          <div className="text-center mb-8">
+            <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.3em] text-accent mb-2">
+              <Sparkles className="w-3 h-3" /> Choose Your Path <Sparkles className="w-3 h-3" />
+            </div>
+            <h2 className="serif text-4xl sm:text-5xl font-black bg-gradient-to-br from-foreground to-foreground/60 bg-clip-text text-transparent">
+              One Simulator. Three Careers.
+            </h2>
+            <p className="text-sm text-muted-foreground mt-2">Pick the seat of power you'll occupy.</p>
           </div>
-          <div className="mt-6"><Button variant="ghost" onClick={reset}>Cancel</Button></div>
-        </Card>
+          <div className="grid sm:grid-cols-3 gap-4">
+            {[
+              { key: "potus", icon: Crown, title: "President", subtitle: "of the United States", desc: "Command the executive branch. Run the world. Win re-election or get crushed.", color: "from-blue-600/20 to-red-600/20", accent: "🇺🇸", badge: null,
+                onClick: () => { setMode("potus"); setParty("Democratic"); setState("California"); setStep("form"); } },
+              { key: "sec", icon: Briefcase, title: "Cabinet Secretary", subtitle: "serve the president", desc: "Run a department. Survive your boss's agenda — or get sacked on national TV.", color: "from-slate-500/20 to-amber-500/20", accent: "🏛️", badge: "BETA",
+                onClick: () => { setMode("secretary"); setParty("Democratic"); setState("California"); setStep("dept"); } },
+              { key: "uk", icon: Crown, title: "Prime Minister", subtitle: "of the United Kingdom", desc: "Lead His Majesty's Government from No. 10. Cabinet, Commons, Crown.", color: "from-blue-700/20 to-rose-600/20", accent: "🇬🇧", badge: "NEW",
+                onClick: () => { setMode("uk"); setParty("Labour"); setState("London"); setStep("form"); } },
+            ].map((opt, i) => (
+              <button
+                key={opt.key}
+                onClick={opt.onClick}
+                style={{ animationDelay: `${i * 80}ms` }}
+                className={`group relative paper p-6 rounded-xl text-left transition-all duration-300 hover:-translate-y-1 hover:shadow-presidential border-2 border-transparent hover:border-accent overflow-hidden animate-fade-in`}
+              >
+                <div className={`absolute inset-0 bg-gradient-to-br ${opt.color} opacity-0 group-hover:opacity-100 transition-opacity duration-300`} />
+                <div className="absolute -top-6 -right-6 text-7xl opacity-10 group-hover:opacity-30 group-hover:rotate-12 transition-all duration-500">{opt.accent}</div>
+                {opt.badge && (
+                  <span className="absolute top-3 right-3 text-[10px] font-bold uppercase tracking-widest bg-accent text-accent-foreground px-2 py-0.5 rounded shadow z-10">{opt.badge}</span>
+                )}
+                <div className="relative z-10">
+                  <opt.icon className="w-9 h-9 text-accent mb-3 group-hover:scale-110 transition-transform" />
+                  <h3 className="serif text-xl font-bold leading-tight">{opt.title}</h3>
+                  <div className="text-[11px] uppercase tracking-wider text-accent/80 font-semibold mb-3">{opt.subtitle}</div>
+                  <p className="text-sm text-muted-foreground">{opt.desc}</p>
+                </div>
+                <ChevronRight className="absolute bottom-4 right-4 w-5 h-5 text-muted-foreground group-hover:text-accent group-hover:translate-x-1 transition-all" />
+              </button>
+            ))}
+          </div>
+          <div className="mt-6 text-center"><Button variant="ghost" onClick={reset}>← Cancel</Button></div>
+        </div>
       )}
 
       {step === "dept" && (
@@ -488,7 +507,7 @@ export default function Campaigns() {
             const isSec = c.mode === "secretary";
             const dept = DEPT_LIST.find(d => d.key === c.secretary_role);
             return (
-              <div key={c.id} className="paper p-5 rounded-md hover:shadow-presidential transition-shadow flex items-center justify-between gap-3 group">
+              <div key={c.id} style={{ animationDelay: `${50}ms` }} className="paper p-5 rounded-md hover:shadow-presidential hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-between gap-3 group border-l-4 border-l-transparent hover:border-l-accent animate-fade-in">
                 <button onClick={() => navigate(`/oval/${c.id}`)} className="text-left flex-1 min-w-0 flex items-center gap-3">
                   <div className="text-2xl">{isSec ? dept?.theme.sealEmoji ?? "🏛️" : c.country === "UK" ? "🇬🇧" : "🇺🇸"}</div>
                   <div className="min-w-0">

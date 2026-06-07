@@ -7,6 +7,8 @@ import { PresidentialSeal } from "@/components/PresidentialSeal";
 import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2 } from "lucide-react";
 import { toast } from "sonner";
 import { DecisionPanel } from "@/components/oval/DecisionPanel";
+import { PressConferenceDialog } from "@/components/oval/PressConferenceDialog";
+import { StatementChoiceDialog } from "@/components/oval/StatementChoiceDialog";
 import { StatsRibbon } from "@/components/oval/StatsRibbon";
 import { ActiveEvents } from "@/components/oval/ActiveEvents";
 import { PendingDecisions } from "@/components/oval/PendingDecisions";
@@ -35,6 +37,8 @@ export default function Oval() {
   const [decisions, setDecisions] = useState<any[]>([]);
   const [advancing, setAdvancing] = useState(false);
   const [decisionKind, setDecisionKind] = useState<null | "policy" | "statement">(null);
+  const [statementChooser, setStatementChooser] = useState(false);
+  const [pressConference, setPressConference] = useState(false);
   const [latestResult, setLatestResult] = useState<any>(null);
   const [latestElection, setLatestElection] = useState<any>(null);
   const [showResult, setShowResult] = useState(false);
@@ -135,7 +139,7 @@ export default function Oval() {
 
             <div className="grid sm:grid-cols-2 gap-3">
               <ActionTile icon={FileText} label="Issue Policy" desc={L.code === "UK" ? "Sign a directive or push legislation through Parliament." : "Sign an executive order or push legislation."} onClick={lock(() => setDecisionKind("policy"))} />
-              <ActionTile icon={Megaphone} label="Public Statement" desc={L.code === "UK" ? "Address the nation or the lobby press." : "Address the nation or the press corps."} onClick={lock(() => setDecisionKind("statement"))} />
+              <ActionTile icon={Megaphone} label="Address the Nation" desc={L.code === "UK" ? "Issue a statement or face the lobby press." : "Issue a statement or face the press corps."} onClick={lock(() => setStatementChooser(true))} />
               <ActionTile icon={Twitter} label="Twitter / X" desc="Tweet, read replies, see what they're saying." onClick={() => setOpenDialog("twitter")} highlight />
               <ActionTile icon={Users} label={`${L.cabinetWord} & ${L.staffWord}`} desc={L.code === "UK" ? "Chat with Deputy PM, Chancellor, Foreign Secretary, CDS, more." : "Chat with VP, Sec. of State, Joint Chiefs, more."} onClick={() => setOpenDialog("cabinet")} />
               <ActionTile icon={Landmark} label={L.legislature} desc={L.code === "UK" ? `Seats, approval, deliver an address to ${L.legislature}.` : "Seats, approval, deliver State of the Union."} onClick={() => setOpenDialog("congress")} />
@@ -179,6 +183,20 @@ export default function Oval() {
 
       {decisionKind && (
         <DecisionPanel campaign={campaign} kind={decisionKind} onClose={() => setDecisionKind(null)} onSaved={() => { setDecisionKind(null); load(); }} />
+      )}
+      {statementChooser && (
+        <StatementChoiceDialog
+          country={campaign.country}
+          onClose={() => setStatementChooser(false)}
+          onPick={(k: string) => {
+            setStatementChooser(false);
+            if (k === "press_conference") setPressConference(true);
+            else setDecisionKind("statement");
+          }}
+        />
+      )}
+      {pressConference && (
+        <PressConferenceDialog campaign={campaign} onClose={() => setPressConference(false)} onSaved={load} />
       )}
       {showResult && latestResult && (
         <WeekResultDialog
