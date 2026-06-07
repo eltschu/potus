@@ -1,9 +1,9 @@
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { Trash2, FileText, Megaphone, Twitter } from "lucide-react";
+import { Trash2, FileText, Megaphone, Twitter, Mic } from "lucide-react";
 
-const ICONS: Record<string, any> = { policy: FileText, statement: Megaphone, tweet: Twitter };
+const ICONS: Record<string, any> = { policy: FileText, statement: Megaphone, tweet: Twitter, press_conference: Mic };
 
 export const PendingDecisions = ({ decisions, onChange }: any) => {
   if (!decisions?.length) return null;
