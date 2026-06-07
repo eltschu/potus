@@ -184,6 +184,20 @@ export default function Oval() {
       {decisionKind && (
         <DecisionPanel campaign={campaign} kind={decisionKind} onClose={() => setDecisionKind(null)} onSaved={() => { setDecisionKind(null); load(); }} />
       )}
+      {statementChooser && (
+        <StatementChoiceDialog
+          country={campaign.country}
+          onClose={() => setStatementChooser(false)}
+          onPick={(k: string) => {
+            setStatementChooser(false);
+            if (k === "press_conference") setPressConference(true);
+            else setDecisionKind("statement");
+          }}
+        />
+      )}
+      {pressConference && (
+        <PressConferenceDialog campaign={campaign} onClose={() => setPressConference(false)} onSaved={load} />
+      )}
       {showResult && latestResult && (
         <WeekResultDialog
           result={latestResult}
