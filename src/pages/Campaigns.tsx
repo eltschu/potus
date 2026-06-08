@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PresidentialSeal } from "@/components/PresidentialSeal";
+import { IntroSplash } from "@/components/IntroSplash";
 import { Plus, LogOut, ChevronRight, Shield, Trash2, Crown, Briefcase, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -137,6 +138,8 @@ export default function Campaigns() {
   const [values, setValues] = useState<Record<string, Stance>>(() => Object.fromEntries(ISSUES.map(i => [i.key, "neutral" as Stance])));
   const [archetype, setArchetype] = useState<string>("mixed");
   const [scenarioKey, setScenarioKey] = useState<string>("peacetime");
+  const [showIntro, setShowIntro] = useState(() => typeof window !== "undefined" && sessionStorage.getItem("potus-intro") === "1");
+  useEffect(() => { if (showIntro) sessionStorage.removeItem("potus-intro"); }, [showIntro]);
 
   const atCap = !isAdmin && campaigns.length >= CAMPAIGN_CAP;
 
@@ -232,17 +235,19 @@ export default function Campaigns() {
 
   return (
     <main className="min-h-screen p-6 sm:p-12 max-w-5xl mx-auto relative">
+      {showIntro && <IntroSplash onDone={() => setShowIntro(false)} />}
+
       {/* Ambient backdrop */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute -top-40 -left-40 w-[480px] h-[480px] rounded-full bg-accent/10 blur-3xl" />
-        <div className="absolute -bottom-40 -right-40 w-[520px] h-[520px] rounded-full bg-primary/10 blur-3xl" />
+        <div className="absolute -top-40 -left-40 w-[480px] h-[480px] rounded-full bg-accent/10 blur-3xl animate-glow-pulse" />
+        <div className="absolute -bottom-40 -right-40 w-[520px] h-[520px] rounded-full bg-primary/10 blur-3xl animate-glow-pulse" style={{ animationDelay: "2s" }} />
         <div className="absolute inset-0 opacity-[0.04]" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, hsl(var(--foreground)) 1px, transparent 0)", backgroundSize: "32px 32px" }} />
       </div>
 
       <header className="flex items-center justify-between mb-12 animate-fade-in">
         <div className="flex items-center gap-4">
-          <div className="relative">
-            <div className="absolute inset-0 bg-accent/30 blur-xl rounded-full" />
+          <div className="relative animate-float">
+            <div className="absolute inset-0 bg-accent/30 blur-xl rounded-full animate-glow-pulse" />
             <PresidentialSeal className="w-12 h-12 relative" />
           </div>
           <div>
@@ -276,14 +281,31 @@ export default function Campaigns() {
 
       {step === "mode" && (
         <div className="mb-8 animate-fade-in">
-          <div className="text-center mb-8">
-            <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.3em] text-accent mb-2">
-              <Sparkles className="w-3 h-3" /> Choose Your Path <Sparkles className="w-3 h-3" />
+          <div className="text-center mb-12 relative">
+            {/* Halo behind title */}
+            <div className="pointer-events-none absolute inset-0 -top-10 flex justify-center">
+              <div className="w-[420px] h-[180px] bg-accent/20 blur-3xl rounded-full animate-glow-pulse" />
             </div>
-            <h2 className="serif text-4xl sm:text-5xl font-black bg-gradient-to-br from-foreground to-foreground/60 bg-clip-text text-transparent">
-              One Simulator. Three Careers.
+            <div className="relative inline-flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.4em] text-accent mb-4">
+              <span className="h-px w-10 bg-accent/60" />
+              <Sparkles className="w-3 h-3 animate-glow-pulse" />
+              Choose Your Path
+              <Sparkles className="w-3 h-3 animate-glow-pulse" />
+              <span className="h-px w-10 bg-accent/60" />
+            </div>
+            <h2 className="relative serif text-5xl sm:text-7xl font-black leading-[0.95] tracking-tight animate-slide-up">
+              <span className="block bg-[linear-gradient(90deg,hsl(var(--foreground)),hsl(var(--accent)),hsl(var(--foreground)))] bg-[length:200%_100%] bg-clip-text text-transparent animate-shimmer drop-shadow-sm">
+                One Simulator.
+              </span>
+              <span className="block bg-[linear-gradient(90deg,hsl(var(--accent)),hsl(var(--primary)),hsl(var(--accent)))] bg-[length:200%_100%] bg-clip-text text-transparent animate-shimmer italic" style={{ animationDelay: "1s" }}>
+                Three Careers.
+              </span>
             </h2>
-            <p className="text-sm text-muted-foreground mt-2">Pick the seat of power you'll occupy.</p>
+            <div className="flex items-center justify-center gap-3 mt-5 animate-fade-in" style={{ animationDelay: "200ms" }}>
+              <div className="h-px w-12 bg-gradient-to-r from-transparent to-accent/60" />
+              <p className="text-sm text-muted-foreground italic serif">Pick the seat of power you'll occupy.</p>
+              <div className="h-px w-12 bg-gradient-to-l from-transparent to-accent/60" />
+            </div>
           </div>
           <div className="grid sm:grid-cols-3 gap-4">
             {[
