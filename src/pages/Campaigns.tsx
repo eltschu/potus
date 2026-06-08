@@ -235,17 +235,19 @@ export default function Campaigns() {
 
   return (
     <main className="min-h-screen p-6 sm:p-12 max-w-5xl mx-auto relative">
+      {showIntro && <IntroSplash onDone={() => setShowIntro(false)} />}
+
       {/* Ambient backdrop */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute -top-40 -left-40 w-[480px] h-[480px] rounded-full bg-accent/10 blur-3xl" />
-        <div className="absolute -bottom-40 -right-40 w-[520px] h-[520px] rounded-full bg-primary/10 blur-3xl" />
+        <div className="absolute -top-40 -left-40 w-[480px] h-[480px] rounded-full bg-accent/10 blur-3xl animate-glow-pulse" />
+        <div className="absolute -bottom-40 -right-40 w-[520px] h-[520px] rounded-full bg-primary/10 blur-3xl animate-glow-pulse" style={{ animationDelay: "2s" }} />
         <div className="absolute inset-0 opacity-[0.04]" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, hsl(var(--foreground)) 1px, transparent 0)", backgroundSize: "32px 32px" }} />
       </div>
 
       <header className="flex items-center justify-between mb-12 animate-fade-in">
         <div className="flex items-center gap-4">
-          <div className="relative">
-            <div className="absolute inset-0 bg-accent/30 blur-xl rounded-full" />
+          <div className="relative animate-float">
+            <div className="absolute inset-0 bg-accent/30 blur-xl rounded-full animate-glow-pulse" />
             <PresidentialSeal className="w-12 h-12 relative" />
           </div>
           <div>
