@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PresidentialSeal } from "@/components/PresidentialSeal";
+import { IntroSplash } from "@/components/IntroSplash";
 import { Plus, LogOut, ChevronRight, Shield, Trash2, Crown, Briefcase, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
