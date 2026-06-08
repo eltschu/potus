@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -9,6 +9,19 @@ import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
 import { PresidentialSeal } from "@/components/PresidentialSeal";
 
+const QUOTES: { text: string; author: string }[] = [
+  { text: "The buck stops here.", author: "Harry S. Truman" },
+  { text: "Ask not what your country can do for you — ask what you can do for your country.", author: "John F. Kennedy" },
+  { text: "Speak softly and carry a big stick.", author: "Theodore Roosevelt" },
+  { text: "Government of the people, by the people, for the people, shall not perish from the earth.", author: "Abraham Lincoln" },
+  { text: "The only thing we have to fear is fear itself.", author: "Franklin D. Roosevelt" },
+  { text: "Mr. Gorbachev, tear down this wall!", author: "Ronald Reagan" },
+  { text: "Yes we can.", author: "Barack Obama" },
+  { text: "A house divided against itself cannot stand.", author: "Abraham Lincoln" },
+  { text: "Peace cannot be kept by force; it can only be achieved by understanding.", author: "Dwight D. Eisenhower" },
+  { text: "I am not a crook.", author: "Richard Nixon" },
+];
+
 export default function Auth() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
@@ -17,6 +30,12 @@ export default function Auth() {
   const [password, setPassword] = useState("");
   const [accessCode, setAccessCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [quoteIdx, setQuoteIdx] = useState(() => Math.floor(Math.random() * QUOTES.length));
+
+  useEffect(() => {
+    const t = setInterval(() => setQuoteIdx(i => (i + 1) % QUOTES.length), 6000);
+    return () => clearInterval(t);
+  }, []);
 
   if (loading) return null;
   if (user) return <Navigate to="/" replace />;
@@ -28,21 +47,16 @@ export default function Auth() {
       if (mode === "signup") {
         const code = accessCode.trim().toUpperCase();
         if (!code) throw new Error("Access code required.");
-        // Pre-validate
         const { data: valid, error: vErr } = await supabase.rpc("validate_access_code", { _code: code });
         if (vErr) throw vErr;
         if (!valid) throw new Error("Invalid or already-used access code.");
-
         const { error } = await supabase.auth.signUp({
           email, password,
           options: { emailRedirectTo: `${window.location.origin}/` },
         });
         if (error) throw error;
-
-        // Redeem (requires session; works if email confirmation disabled)
         const { data: redeemed, error: rErr } = await supabase.rpc("redeem_access_code", { _code: code });
         if (rErr || !redeemed) {
-          // Sign out and warn — code couldn't be tied to this account (likely email confirmation pending)
           await supabase.auth.signOut();
           throw new Error("Account created but code could not be redeemed. Confirm your email then sign in, or ask the admin for a new code.");
         }
@@ -51,6 +65,8 @@ export default function Auth() {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
       }
+      // Trigger the intro splash on /
+      sessionStorage.setItem("potus-intro", "1");
       navigate("/");
     } catch (e: any) {
       toast.error(e.message ?? "Authentication failed");
@@ -59,32 +75,76 @@ export default function Auth() {
     }
   };
 
+  const q = QUOTES[quoteIdx];
+
   return (
-    <main className="min-h-screen grid lg:grid-cols-2">
+    <main className="min-h-screen grid lg:grid-cols-2 relative overflow-hidden">
+      {/* Animated background — ambient orbs + grid */}
+      <div className="pointer-events-none absolute inset-0 -z-10">
+        <div className="absolute -top-40 -left-40 w-[600px] h-[600px] rounded-full bg-accent/20 blur-3xl animate-glow-pulse" />
+        <div className="absolute top-1/3 -right-40 w-[500px] h-[500px] rounded-full bg-primary/20 blur-3xl animate-glow-pulse" style={{ animationDelay: "2s" }} />
+        <div className="absolute bottom-0 left-1/3 w-[400px] h-[400px] rounded-full bg-destructive/10 blur-3xl animate-drift" />
+        <div className="absolute inset-0 opacity-[0.05]" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, hsl(var(--foreground)) 1px, transparent 0)", backgroundSize: "32px 32px" }} />
+      </div>
+
+      {/* Hero panel */}
       <section className="hidden lg:flex presidential-bg flex-col justify-between p-12 relative overflow-hidden">
         <div className="absolute inset-0 opacity-10" aria-hidden>
-          <div className="absolute -top-20 -right-20 w-96 h-96 rounded-full bg-accent blur-3xl" />
-          <div className="absolute bottom-0 -left-20 w-96 h-96 rounded-full bg-primary-foreground blur-3xl" />
+          <div className="absolute -top-20 -right-20 w-96 h-96 rounded-full bg-accent blur-3xl animate-glow-pulse" />
+          <div className="absolute bottom-0 -left-20 w-96 h-96 rounded-full bg-primary-foreground blur-3xl animate-glow-pulse" style={{ animationDelay: "1.5s" }} />
         </div>
-        <div className="relative">
-          <PresidentialSeal className="w-20 h-20" />
+        {/* Faint rotating seal in background */}
+        <div className="absolute inset-0 flex items-center justify-center opacity-[0.06] pointer-events-none">
+          <PresidentialSeal className="w-[520px] h-[520px] animate-spin-slow" />
+        </div>
+
+        <div className="relative animate-slide-up">
+          <div className="animate-float inline-block">
+            <PresidentialSeal className="w-20 h-20 drop-shadow-[0_0_24px_hsl(42_90%_60%/0.4)]" />
+          </div>
           <h1 className="serif text-5xl font-bold mt-8 text-primary-foreground leading-tight">
-            The Oval<br />Office
+            <span className="bg-[linear-gradient(90deg,hsl(38_32%_96%),hsl(42_90%_70%),hsl(38_32%_96%))] bg-[length:200%_100%] bg-clip-text text-transparent animate-shimmer">
+              The Oval
+            </span>
+            <br />Office
           </h1>
           <p className="text-primary-foreground/70 mt-4 max-w-md">
             An AI-driven simulation of the American presidency. Govern. Tweet. Survive.
           </p>
         </div>
-        <blockquote className="relative serif text-xl italic text-primary-foreground/80 max-w-md">
-          "The buck stops here."
-          <footer className="text-sm not-italic mt-2 text-primary-foreground/60">— Harry S. Truman</footer>
-        </blockquote>
+
+        {/* Rotating presidential quote */}
+        <div className="relative max-w-md min-h-[140px]">
+          <div key={quoteIdx} className="animate-quote-in">
+            <div className="text-accent/70 text-3xl serif leading-none mb-2">“</div>
+            <blockquote className="serif text-xl italic text-primary-foreground/85">
+              {q.text}
+            </blockquote>
+            <footer className="text-sm not-italic mt-3 text-primary-foreground/60 flex items-center gap-2">
+              <span className="h-px w-8 bg-accent/50" />
+              {q.author}
+            </footer>
+          </div>
+          <div className="flex gap-1.5 mt-6">
+            {QUOTES.map((_, i) => (
+              <button
+                key={i}
+                onClick={() => setQuoteIdx(i)}
+                className={`h-1 rounded-full transition-all ${i === quoteIdx ? "w-8 bg-accent" : "w-1.5 bg-primary-foreground/30 hover:bg-primary-foreground/60"}`}
+                aria-label={`Quote ${i + 1}`}
+              />
+            ))}
+          </div>
+        </div>
       </section>
 
-      <section className="flex items-center justify-center p-6 sm:p-12">
-        <Card className="w-full max-w-md p-8 paper">
+      {/* Form panel */}
+      <section className="flex items-center justify-center p-6 sm:p-12 relative">
+        <Card className="w-full max-w-md p-8 paper relative seal-border animate-scale-in">
           <div className="lg:hidden flex justify-center mb-4">
-            <PresidentialSeal className="w-14 h-14" />
+            <div className="animate-float">
+              <PresidentialSeal className="w-14 h-14" />
+            </div>
           </div>
           <h2 className="serif text-3xl font-bold text-center">
             {mode === "signup" ? "Take the Oath" : "Return to the West Wing"}
@@ -102,7 +162,7 @@ export default function Auth() {
               <Input id="password" type="password" required minLength={6} value={password} onChange={e => setPassword(e.target.value)} />
             </div>
             {mode === "signup" && (
-              <div>
+              <div className="animate-fade-in">
                 <Label htmlFor="accessCode">Access Code</Label>
                 <Input
                   id="accessCode"
@@ -115,7 +175,7 @@ export default function Auth() {
                 <p className="text-[11px] text-muted-foreground mt-1">Required. Issued by an administrator.</p>
               </div>
             )}
-            <Button type="submit" disabled={busy} className="w-full bg-gradient-presidential text-primary-foreground shadow-presidential">
+            <Button type="submit" disabled={busy} className="w-full bg-gradient-presidential text-primary-foreground shadow-presidential hover:shadow-gold transition-shadow">
               {busy ? "Working..." : mode === "signup" ? "Create account" : "Sign in"}
             </Button>
           </form>
@@ -125,6 +185,14 @@ export default function Auth() {
               {mode === "signup" ? "Sign in" : "Create account"}
             </button>
           </p>
+
+          {/* Mobile quote */}
+          <div className="lg:hidden mt-6 pt-6 border-t text-center min-h-[80px]">
+            <div key={`m-${quoteIdx}`} className="animate-quote-in">
+              <p className="serif italic text-sm text-muted-foreground">"{q.text}"</p>
+              <p className="text-[11px] uppercase tracking-wider text-accent/80 mt-1">— {q.author}</p>
+            </div>
+          </div>
         </Card>
       </section>
     </main>
