@@ -1065,6 +1065,10 @@ async function appointFromPool(supabase: any, payload: any) {
     member_tweets: [],
   };
   if (existing?.id) {
+    // Wipe the previous officeholder's chat history so the new appointee starts
+    // with a clean slate — old staff can't be chatted with and won't take actions.
+    await supabase.from("chat_messages").delete()
+      .eq("campaign_id", campaign_id).eq("cabinet_member_id", existing.id);
     await supabase.from("cabinet_members").update(payloadRow).eq("id", existing.id);
   } else {
     await supabase.from("cabinet_members").insert({ campaign_id, role: cand.role, ...payloadRow });
