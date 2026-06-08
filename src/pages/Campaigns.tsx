@@ -281,14 +281,31 @@ export default function Campaigns() {
 
       {step === "mode" && (
         <div className="mb-8 animate-fade-in">
-          <div className="text-center mb-8">
-            <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.3em] text-accent mb-2">
-              <Sparkles className="w-3 h-3" /> Choose Your Path <Sparkles className="w-3 h-3" />
+          <div className="text-center mb-12 relative">
+            {/* Halo behind title */}
+            <div className="pointer-events-none absolute inset-0 -top-10 flex justify-center">
+              <div className="w-[420px] h-[180px] bg-accent/20 blur-3xl rounded-full animate-glow-pulse" />
             </div>
-            <h2 className="serif text-4xl sm:text-5xl font-black bg-gradient-to-br from-foreground to-foreground/60 bg-clip-text text-transparent">
-              One Simulator. Three Careers.
+            <div className="relative inline-flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.4em] text-accent mb-4">
+              <span className="h-px w-10 bg-accent/60" />
+              <Sparkles className="w-3 h-3 animate-glow-pulse" />
+              Choose Your Path
+              <Sparkles className="w-3 h-3 animate-glow-pulse" />
+              <span className="h-px w-10 bg-accent/60" />
+            </div>
+            <h2 className="relative serif text-5xl sm:text-7xl font-black leading-[0.95] tracking-tight animate-slide-up">
+              <span className="block bg-[linear-gradient(90deg,hsl(var(--foreground)),hsl(var(--accent)),hsl(var(--foreground)))] bg-[length:200%_100%] bg-clip-text text-transparent animate-shimmer drop-shadow-sm">
+                One Simulator.
+              </span>
+              <span className="block bg-[linear-gradient(90deg,hsl(var(--accent)),hsl(var(--primary)),hsl(var(--accent)))] bg-[length:200%_100%] bg-clip-text text-transparent animate-shimmer italic" style={{ animationDelay: "1s" }}>
+                Three Careers.
+              </span>
             </h2>
-            <p className="text-sm text-muted-foreground mt-2">Pick the seat of power you'll occupy.</p>
+            <div className="flex items-center justify-center gap-3 mt-5 animate-fade-in" style={{ animationDelay: "200ms" }}>
+              <div className="h-px w-12 bg-gradient-to-r from-transparent to-accent/60" />
+              <p className="text-sm text-muted-foreground italic serif">Pick the seat of power you'll occupy.</p>
+              <div className="h-px w-12 bg-gradient-to-l from-transparent to-accent/60" />
+            </div>
           </div>
           <div className="grid sm:grid-cols-3 gap-4">
             {[
