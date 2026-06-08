@@ -138,6 +138,8 @@ export default function Campaigns() {
   const [values, setValues] = useState<Record<string, Stance>>(() => Object.fromEntries(ISSUES.map(i => [i.key, "neutral" as Stance])));
   const [archetype, setArchetype] = useState<string>("mixed");
   const [scenarioKey, setScenarioKey] = useState<string>("peacetime");
+  const [showIntro, setShowIntro] = useState(() => typeof window !== "undefined" && sessionStorage.getItem("potus-intro") === "1");
+  useEffect(() => { if (showIntro) sessionStorage.removeItem("potus-intro"); }, [showIntro]);
 
   const atCap = !isAdmin && campaigns.length >= CAMPAIGN_CAP;
 
