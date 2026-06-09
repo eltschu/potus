@@ -11,6 +11,8 @@ import Demo from "./pages/Demo";
 import Campaigns from "./pages/Campaigns";
 import CampaignRouter from "./pages/CampaignRouter";
 import NotFound from "./pages/NotFound.tsx";
+import { PremiumSkin } from "@/components/PremiumSkin";
+
 
 const queryClient = new QueryClient();
 
@@ -21,7 +23,9 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
+          <PremiumSkin />
           <Routes>
+
             <Route path="/" element={<Landing />} />
             <Route path="/demo" element={<Demo />} />
             <Route path="/auth" element={<Auth />} />

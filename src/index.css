@@ -111,3 +111,25 @@
     color: hsl(var(--primary-foreground));
   }
 }
+
+/* Premium skin — gold UI accents applied site-wide when user has Premium. */
+.premium-skin {
+  --accent: 45 95% 55%;
+  --accent-glow: 48 100% 70%;
+  --ring: 45 95% 55%;
+}
+.premium-skin .seal-border {
+  background:
+    linear-gradient(hsl(var(--card)), hsl(var(--card))) padding-box,
+    linear-gradient(135deg, hsl(48 100% 65%), hsl(42 90% 50%), hsl(48 100% 65%)) border-box;
+  box-shadow: 0 0 0 1px hsl(48 100% 65% / 0.15), 0 8px 24px -8px hsl(48 100% 50% / 0.35);
+}
+.premium-skin .presidential-bg {
+  background: linear-gradient(135deg, hsl(220 55% 14%) 0%, hsl(220 60% 22%) 50%, hsl(42 75% 28%) 100%);
+}
+.premium-skin button[class*="bg-gradient-gold"],
+.premium-skin .bg-gradient-gold {
+  box-shadow: 0 0 0 1px hsl(48 100% 60% / 0.4), 0 8px 26px -6px hsl(48 100% 50% / 0.55);
+}
+
+

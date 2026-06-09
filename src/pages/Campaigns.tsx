@@ -7,6 +7,11 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PresidentialSeal } from "@/components/PresidentialSeal";
+import flagUS from "@/assets/flag-us.png";
+import flagUK from "@/assets/flag-uk.png";
+import sealCabinet from "@/assets/seal-cabinet.png";
+
+
 
 import { Plus, LogOut, ChevronRight, Shield, Trash2, Crown, Briefcase, Sparkles, Lock, Calendar, Wand2, Settings2, Star } from "lucide-react";
 import { toast } from "sonner";
@@ -431,11 +436,11 @@ export default function Campaigns() {
           </div>
           <div className="grid sm:grid-cols-3 gap-4">
             {[
-              { key: "potus", icon: Crown, title: "President", subtitle: "of the United States", desc: "Command the executive branch. Run the world. Win re-election or get crushed.", color: "from-blue-600/20 to-red-600/20", accent: "🇺🇸", badge: null,
+              { key: "potus", icon: Crown, title: "President", subtitle: "of the United States", desc: "Command the executive branch. Run the world. Win re-election or get crushed.", flag: flagUS, ring: "ring-blue-600/40", badge: null,
                 onClick: () => { setMode("potus"); setParty("Democratic"); setState("California"); setStep("preset"); } },
-              { key: "sec", icon: Briefcase, title: "Cabinet Secretary", subtitle: "serve the president", desc: "Run a department. Survive your boss's agenda — or get sacked on national TV.", color: "from-slate-500/20 to-amber-500/20", accent: "🏛️", badge: "BETA",
+              { key: "sec", icon: Briefcase, title: "Cabinet Secretary", subtitle: "serve the president", desc: "Run a department. Survive your boss's agenda — or get sacked on national TV.", flag: sealCabinet, ring: "ring-amber-500/50", badge: "BETA",
                 onClick: () => { setMode("secretary"); setParty("Democratic"); setState("California"); setStep("dept"); } },
-              { key: "uk", icon: Crown, title: "Prime Minister", subtitle: "of the United Kingdom", desc: "Lead His Majesty's Government from No. 10. Cabinet, Commons, Crown.", color: "from-blue-700/20 to-rose-600/20", accent: "🇬🇧", badge: "NEW",
+              { key: "uk", icon: Crown, title: "Prime Minister", subtitle: "of the United Kingdom", desc: "Lead His Majesty's Government from No. 10. Cabinet, Commons, Crown.", flag: flagUK, ring: "ring-rose-700/40", badge: "NEW",
                 onClick: () => { setMode("uk"); setParty("Labour"); setState("London"); setStep("form"); } },
             ].map((opt, i) => (
               <button
@@ -444,21 +449,30 @@ export default function Campaigns() {
                 style={{ animationDelay: `${i * 80}ms` }}
                 className={`group relative paper p-6 rounded-xl text-left transition-all duration-300 hover:-translate-y-1 hover:shadow-presidential border-2 border-transparent hover:border-accent overflow-hidden animate-fade-in`}
               >
-                <div className={`absolute inset-0 bg-gradient-to-br ${opt.color} opacity-0 group-hover:opacity-100 transition-opacity duration-300`} />
-                <div className="absolute -top-6 -right-6 text-7xl opacity-10 group-hover:opacity-30 group-hover:rotate-12 transition-all duration-500">{opt.accent}</div>
+                {/* Faint flag-fill on hover */}
+                <div
+                  className="absolute inset-0 opacity-0 group-hover:opacity-25 transition-opacity duration-500 bg-cover bg-center"
+                  style={{ backgroundImage: `url(${opt.flag})`, filter: "saturate(1.1)" }}
+                />
+                <div className="absolute inset-0 opacity-0 group-hover:opacity-100 bg-gradient-to-t from-card via-card/70 to-transparent transition-opacity duration-500" />
                 {opt.badge && (
                   <span className="absolute top-3 right-3 text-[10px] font-bold uppercase tracking-widest bg-accent text-accent-foreground px-2 py-0.5 rounded shadow z-10">{opt.badge}</span>
                 )}
                 <div className="relative z-10">
-                  <opt.icon className="w-9 h-9 text-accent mb-3 group-hover:scale-110 transition-transform" />
-                  <h3 className="serif text-xl font-bold leading-tight">{opt.title}</h3>
+                  <div className={`w-14 h-10 rounded-md overflow-hidden ring-2 ${opt.ring} shadow-md mb-3 group-hover:scale-110 transition-transform bg-white`}>
+                    <img src={opt.flag} alt={`${opt.title} flag`} loading="lazy" width={1024} height={1024} className="w-full h-full object-cover" />
+                  </div>
+                  <h3 className="serif text-xl font-bold leading-tight flex items-center gap-2">
+                    <opt.icon className="w-5 h-5 text-accent" /> {opt.title}
+                  </h3>
                   <div className="text-[11px] uppercase tracking-wider text-accent/80 font-semibold mb-3">{opt.subtitle}</div>
                   <p className="text-sm text-muted-foreground">{opt.desc}</p>
                 </div>
-                <ChevronRight className="absolute bottom-4 right-4 w-5 h-5 text-muted-foreground group-hover:text-accent group-hover:translate-x-1 transition-all" />
+                <ChevronRight className="absolute bottom-4 right-4 w-5 h-5 text-muted-foreground group-hover:text-accent group-hover:translate-x-1 transition-all z-10" />
               </button>
             ))}
           </div>
+
           <div className="mt-6 text-center"><Button variant="ghost" onClick={reset}>← Cancel</Button></div>
         </div>
       )}
