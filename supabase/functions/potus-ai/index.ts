@@ -898,13 +898,18 @@ async function mirrorInboxToChat(supabase: any, inboxRow: any) {
 }
 
 
-async function seedWorld(supabase: any, campaignId: string, _historicalContext?: string, _presetKey?: string | null, customScenarioPrompt?: string) {
+async function seedWorld(supabase: any, campaignId: string, _historicalContext?: string, _presetKey?: string | null, customScenarioPrompt?: string, startYear?: number) {
   // IDEMPOTENT: never re-seed if any actors exist for this campaign.
   const { count } = await supabase.from("world_actors").select("id", { count: "exact", head: true }).eq("campaign_id", campaignId);
   if ((count ?? 0) > 0) return { ok: true, count, note: "already seeded" };
 
   const country = await loadCountry(supabase, campaignId);
-  const heads = country === "UK" ? ukHeadsOfState() : HEADS_OF_STATE;
+  // Era-accurate heads of state (US mode only). UK mode keeps its modern set.
+  let heads: any[] = country === "UK" ? ukHeadsOfState() : HEADS_OF_STATE;
+  if (country !== "UK" && typeof startYear === "number" && startYear < 2024) {
+    const era = headsOfStateForYear(startYear);
+    if (era && era.length) heads = era;
+  }
 
   const rows: any[] = [];
   for (const h of heads) {
