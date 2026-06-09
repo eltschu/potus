@@ -8,12 +8,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PresidentialSeal } from "@/components/PresidentialSeal";
 
-import { Plus, LogOut, ChevronRight, Shield, Trash2, Crown, Briefcase, Sparkles } from "lucide-react";
+import { Plus, LogOut, ChevronRight, Shield, Trash2, Crown, Briefcase, Sparkles, Lock, Calendar, Wand2, Settings2, Star } from "lucide-react";
 import { toast } from "sonner";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { useIsPremium } from "@/hooks/useIsPremium";
 import { AdminPanel } from "@/components/AdminPanel";
+import { PremiumLockDialog } from "@/components/PremiumLockDialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DEPT_LIST, DeptKey } from "@/lib/departments";
+import { POTUS_PRESETS, ERA_YEARS, type PotusPreset } from "@/lib/eras";
 
 const CAMPAIGN_CAP = 3;
 const PARTIES_US = ["Democratic", "Republican", "Independent"];
@@ -21,9 +24,18 @@ const PARTIES_UK = ["Labour", "Conservative", "Liberal Democrat", "Reform UK", "
 const STATES = ["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","Florida","Georgia","Hawaii","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada","New Hampshire","New Jersey","New Mexico","New York","North Carolina","North Dakota","Ohio","Oklahoma","Oregon","Pennsylvania","Rhode Island","South Carolina","South Dakota","Tennessee","Texas","Utah","Vermont","Virginia","Washington","West Virginia","Wisconsin","Wyoming"];
 const UK_REGIONS = ["London","South East","South West","East of England","East Midlands","West Midlands","Yorkshire & Humber","North East","North West","Scotland","Wales","Northern Ireland"];
 
-type Step = "list" | "mode" | "dept" | "country" | "form" | "values" | "cabinet" | "scenario";
+type Step = "list" | "mode" | "dept" | "preset" | "country" | "form" | "values" | "cabinet" | "scenario" | "year" | "mods";
 type Mode = "potus" | "secretary" | "uk";
 type Stance = "agree" | "neutral" | "disagree";
+
+type ModFlags = {
+  lucky_streak?: boolean;
+  god_mode?: boolean;
+  iron_will?: boolean;
+  speedrun?: boolean;
+  election_minigame?: boolean;
+  admin_mode?: boolean;
+};
 
 const ISSUES: { key: string; label: string; agree: string; disagree: string }[] = [
   { key: "abortion", label: "Abortion rights", agree: "Pro-choice", disagree: "Pro-life" },
