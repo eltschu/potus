@@ -13,11 +13,11 @@ export function useIsPremium() {
     if (loading) return;
     if (!user) { setIsPremium(false); setChecked(true); return; }
     if (isAdmin) { setIsPremium(true); setChecked(true); return; }
-    supabase.from("premium_users")
+    (supabase as any).from("premium_users")
       .select("user_id, expires_at")
       .eq("user_id", user.id)
       .maybeSingle()
-      .then(({ data }) => {
+      .then(({ data }: any) => {
         const ok = !!data && (!data.expires_at || new Date(data.expires_at) > new Date());
         setIsPremium(ok);
         setChecked(true);
