@@ -65,6 +65,7 @@ type Scenario = {
   relationOverrides?: Record<string, number>;
   approval?: number;
   premium?: boolean;
+  years?: number[]; // if set, only available when startYear is one of these
   events: { title: string; description: string; severity: string }[];
 };
 
