@@ -378,6 +378,40 @@ export default function Campaigns() {
         </div>
       </header>
       <HighlightSettingsDialog open={showSettings} onClose={() => setShowSettings(false)} />
+
+      {/* Custom scenario dialog (Ultimate) */}
+      <AlertDialog open={customScenarioOpen} onOpenChange={setCustomScenarioOpen}>
+        <AlertDialogContent className="max-w-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="serif text-2xl flex items-center gap-2">
+              ✍️ Write Your Own Scenario
+              <span className="text-[9px] font-black uppercase tracking-[0.2em] px-1.5 py-0.5 rounded-full bg-gradient-to-r from-[hsl(280_90%_60%)] to-[hsl(220_85%_55%)] text-white">✦ Ultimate</span>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Describe the world you inherit. The AI will seed starting events, foreign relations, economy and active crises to match. Be specific — names, dates, factions, threats.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <textarea
+            value={customScenario}
+            onChange={(e) => setCustomScenario(e.target.value)}
+            placeholder="e.g. It's day one. A rogue AI in Geneva has hijacked the EU power grid. Markets are crashing. Russia mobilizes near Estonia. Congress is split 50-50 and demands action…"
+            maxLength={1200}
+            rows={7}
+            className="w-full p-3 rounded-md border bg-background text-sm font-mono resize-none"
+          />
+          <div className="text-[10px] text-right text-muted-foreground">{customScenario.length} / 1200</div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={customScenario.trim().length < 30}
+              onClick={() => { setScenarioKey("__custom__"); setCustomScenarioOpen(false); toast.success("Custom scenario locked in — AI will apply it on creation."); }}
+              className="bg-gradient-to-r from-[hsl(280_85%_55%)] to-[hsl(220_85%_55%)] text-white"
+            >
+              Apply Scenario
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {showAdmin && <AdminPanel onClose={() => setShowAdmin(false)} />}
       {premiumLock && <PremiumLockDialog feature={premiumLock.feature} tier={premiumLock.tier} onClose={() => setPremiumLock(null)} />}
 
