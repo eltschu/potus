@@ -178,7 +178,17 @@ export default function Campaigns() {
     load();
   };
 
-  const reset = () => { setStep("list"); setMode("potus"); setDeptKey(null); setName(""); setArchetype("mixed"); setScenarioKey("peacetime"); setValues(Object.fromEntries(ISSUES.map(i => [i.key, "neutral" as Stance]))); };
+  const reset = () => { setStep("list"); setMode("potus"); setDeptKey(null); setName(""); setArchetype("mixed"); setScenarioKey("peacetime"); setStartYear(2026); setPresetKey(null); setMods({ election_minigame: true }); setValues(Object.fromEntries(ISSUES.map(i => [i.key, "neutral" as Stance]))); };
+
+  const applyPreset = (p: PotusPreset) => {
+    setPresetKey(p.key);
+    setName(p.name);
+    setParty(p.party);
+    setState(p.state);
+    setStartYear(p.year);
+    setArchetype(p.cabinetArchetype);
+    setScenarioKey(p.scenarioKey);
+  };
 
   const isUK = mode === "uk";
   const PARTIES = isUK ? PARTIES_UK : PARTIES_US;
