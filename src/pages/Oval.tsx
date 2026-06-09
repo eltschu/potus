@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PresidentialSeal } from "@/components/PresidentialSeal";
-import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2 } from "lucide-react";
+import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2, Plane, Tent, BookLock, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { DecisionPanel } from "@/components/oval/DecisionPanel";
 import { PressConferenceDialog } from "@/components/oval/PressConferenceDialog";
@@ -25,10 +25,14 @@ import { GameOverDialog } from "@/components/oval/GameOverDialog";
 import { UNDialog } from "@/components/oval/UNDialog";
 import { InboxDialog } from "@/components/oval/InboxDialog";
 import { EventResponseDialog } from "@/components/oval/EventResponseDialog";
+import { ElectionMinigame } from "@/components/oval/ElectionMinigame";
+import { CheatConsole } from "@/components/oval/CheatConsole";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { PremiumLockDialog } from "@/components/PremiumLockDialog";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { useIsPremium } from "@/hooks/useIsPremium";
 import { getLocale } from "@/lib/locale";
+import { yearOf } from "@/lib/eras";
 
 export default function Oval() {
   const { id } = useParams<{ id: string }>();
@@ -50,7 +54,10 @@ export default function Oval() {
   const [unreadInbox, setUnreadInbox] = useState(0);
   const [rateLimited, setRateLimited] = useState(false);
   const [premiumLock, setPremiumLock] = useState<string | null>(null);
+  const [electionGame, setElectionGame] = useState(false);
+  const [cheatOpen, setCheatOpen] = useState(false);
   const { isAdmin } = useIsAdmin();
+  const { isPremium } = useIsPremium();
 
   const load = async () => {
     if (!id) return;
@@ -92,9 +99,18 @@ export default function Oval() {
   const lock = (fn: () => void) => () => { if (adminView) { toast.error("Read-only: admin inspection mode"); return; } fn(); };
   const premiumGate = (feature: string, fn: () => void) => () => {
     if (adminView) { toast.error("Read-only: admin inspection mode"); return; }
-    if (!isAdmin) { setPremiumLock(feature); return; }
+    if (!isPremium) { setPremiumLock(feature); return; }
     fn();
   };
+  const mods = (campaign.mods || {}) as Record<string, boolean>;
+  const godOrAdmin = !!mods.god_mode || !!mods.admin_mode;
+  const electionEligible =
+    !campaign.election_minigame_played &&
+    mods.election_minigame !== false &&
+    campaign.country !== "UK" &&
+    campaign.current_week >= (campaign.term_length || 208) - 26 &&
+    campaign.current_week <= (campaign.term_length || 208);
+  const displayYear = yearOf(campaign.start_year || 2026, campaign.current_week);
 
   return (
     <main className="min-h-screen pb-24">
@@ -107,7 +123,7 @@ export default function Oval() {
             <PresidentialSeal className="w-10 h-10 shrink-0" />
             <div className="min-w-0">
               <h1 className="serif text-lg sm:text-xl font-bold text-primary-foreground truncate">{L.leaderTitle} {campaign.president_name}</h1>
-              <p className="text-xs text-primary-foreground/60 truncate">{campaign.party} · {campaign.home_state} · Term {campaign.term_number} · Week {campaign.current_week}</p>
+              <p className="text-xs text-primary-foreground/60 truncate">{campaign.party} · {campaign.home_state} · Term {campaign.term_number} · Week {campaign.current_week}, {displayYear}{isPremium && <span className="ml-2 px-1 py-0.5 rounded bg-accent/20 text-accent text-[9px] font-bold uppercase tracking-wider">Premium</span>}</p>
             </div>
           </div>
           <div className="text-right shrink-0">
@@ -150,16 +166,25 @@ export default function Oval() {
               <ActionTile icon={FileText} label="Issue Policy" desc={L.code === "UK" ? "Sign a directive or push legislation through Parliament." : "Sign an executive order or push legislation."} onClick={lock(() => setDecisionKind("policy"))} />
               <ActionTile icon={Megaphone} label="Address the Nation" desc={L.code === "UK" ? "Issue a statement or face the lobby press." : "Issue a statement or face the press corps."} onClick={lock(() => setStatementChooser(true))} />
               <ActionTile icon={Twitter} label="Twitter / X" desc="Tweet, read replies, see what they're saying." onClick={() => setOpenDialog("twitter")} highlight />
-              <ActionTile icon={Users} label={`${L.cabinetWord} & ${L.staffWord}`} desc={L.code === "UK" ? "Chat with Deputy PM, Chancellor, Foreign Secretary, CDS, more." : "Chat with VP, Sec. of State, Joint Chiefs, more."} onClick={premiumGate("Cabinet & Staff", () => setOpenDialog("cabinet"))} premium={!isAdmin} />
+              <ActionTile icon={Users} label={`${L.cabinetWord} & ${L.staffWord}`} desc={L.code === "UK" ? "Chat with Deputy PM, Chancellor, Foreign Secretary, CDS, more." : "Chat with VP, Sec. of State, Joint Chiefs, more."} onClick={lock(() => setOpenDialog("cabinet"))} />
               <ActionTile icon={Landmark} label={L.legislature} desc={L.code === "UK" ? `Seats, approval, deliver an address to ${L.legislature}.` : "Seats, approval, deliver State of the Union."} onClick={() => setOpenDialog("congress")} />
               <ActionTile icon={BarChart3} label="Economy & Stats" desc={`GDP, debt, inflation, polling, ${L.legislature.toLowerCase()}.`} onClick={() => setOpenDialog("stats")} />
               <ActionTile icon={Globe} label="Foreign Relations" desc="Chat with world heads of state — every nation." onClick={() => setOpenDialog("foreign")} />
               <ActionTile icon={Globe2} label="United Nations" desc="Sponsor resolutions, vote, brief your UN Ambassador." onClick={() => setOpenDialog("un")} />
               <ActionTile icon={Mail} label={`Inbox${unreadInbox > 0 ? ` (${unreadInbox})` : ""}`} desc="Messages from officials and world leaders." onClick={() => setOpenDialog("inbox")} highlight={unreadInbox > 0} />
-              <ActionTile icon={Crosshair} label="Situation Room" desc={L.code === "UK" ? "Order military action. Brief with COBR and the CDS." : "Order military action. Brief with the brass."} onClick={premiumGate("The Situation Room", () => setOpenDialog("situation"))} highlight premium={!isAdmin} />
+              <ActionTile icon={Crosshair} label="Situation Room" desc={L.code === "UK" ? "Order military action. Brief with COBR and the CDS." : "Order military action. Brief with the brass."} onClick={lock(() => setOpenDialog("situation"))} highlight />
               {campaign.campaign_mode && (
                 <ActionTile icon={Vote} label="Campaign HQ" desc="Hire staff, hold rallies, run ads. Win re-election." onClick={() => setOpenDialog("campaign")} highlight />
               )}
+              {electionEligible && (
+                <ActionTile icon={Vote} label="Swing-State Sprint" desc="The election is weeks away. Run the final tour." onClick={lock(() => setElectionGame(true))} highlight />
+              )}
+              {godOrAdmin && (
+                <ActionTile icon={Sparkles} label={mods.admin_mode ? "Admin Console" : "God Mode"} desc="Edit your stats. Bend the simulation." onClick={lock(() => setCheatOpen(true))} highlight />
+              )}
+              <ActionTile icon={Plane} label="Air Force One Diplomacy" desc="Fly to foreign capitals for one-on-one summits." onClick={premiumGate("Air Force One Diplomacy", () => toast.info("Coming soon."))} premium={!isPremium} />
+              <ActionTile icon={Tent} label="Camp David Retreats" desc="Private weekend summits with allied heads of state." onClick={premiumGate("Camp David Retreats", () => toast.info("Coming soon."))} premium={!isPremium} />
+              <ActionTile icon={BookLock} label="Classified PDB" desc="Receive the President's Daily Brief every morning." onClick={premiumGate("Classified PDB", () => toast.info("Coming soon."))} premium={!isPremium} />
             </div>
 
             <PendingDecisions decisions={decisions} onChange={load} />
@@ -168,7 +193,7 @@ export default function Oval() {
           <aside className="space-y-4">
             <Card className="paper p-5">
               <div className="flex items-center gap-2 text-sm font-semibold mb-2">
-                <Calendar className="w-4 h-4 text-accent" /> Week {campaign.current_week}
+                <Calendar className="w-4 h-4 text-accent" /> Week {campaign.current_week}, {displayYear}
               </div>
               <p className="text-xs text-muted-foreground mb-4">
                 {decisions.length === 0
@@ -178,6 +203,9 @@ export default function Oval() {
               <Button onClick={advanceWeek} disabled={advancing || gameOver || adminView} className="w-full bg-gradient-gold text-accent-foreground shadow-gold">
                 {advancing ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Simulating…</> : <><FastForward className="w-4 h-4 mr-2" /> {adminView ? "Locked (admin view)" : "Advance 1 Week"}</>}
               </Button>
+              {isPremium && (
+                <p className="text-[10px] text-accent mt-2 text-center uppercase tracking-wider">★ Premium — 15 advances / 24h</p>
+              )}
             </Card>
 
             <Card className="paper p-5">
@@ -230,13 +258,15 @@ export default function Oval() {
 
       {gameOver && !showResult && <GameOverDialog status={campaign.game_status} election={latestElection} />}
       {premiumLock && <PremiumLockDialog feature={premiumLock} onClose={() => setPremiumLock(null)} />}
+      {electionGame && <ElectionMinigame campaign={campaign} onClose={() => setElectionGame(false)} onChange={load} />}
+      {cheatOpen && <CheatConsole campaign={campaign} isAdmin={!!mods.admin_mode} onClose={() => setCheatOpen(false)} onChange={load} />}
 
       <AlertDialog open={rateLimited} onOpenChange={setRateLimited}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Weekly limit reached</AlertDialogTitle>
             <AlertDialogDescription>
-              You've used all 5 week advances in the last 24 hours. The limit resets on a rolling 24-hour window, or an admin can grant you bonus weeks.
+              You've used all {isPremium ? 15 : 5} week advances in the last 24 hours.{isPremium ? "" : " Premium raises this to 15 / day."} The limit resets on a rolling 24-hour window, or an admin can grant you bonus weeks.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

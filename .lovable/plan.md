@@ -1,58 +1,87 @@
-# Speed up weekly recap
+# Plan: Premium Tier, Career Creation Overhaul, Mods & Polish
 
-Target: cut `advance_week` from 60s+ to ~20–30s. No gameplay/feature changes — same data is produced, same UI, same balance.
+## 1. Premium account tier (DB + hook)
+- Migration: new table `premium_users (user_id uuid PK, source text [purchase|admin_gift], granted_at, expires_at nullable)` + GRANTs + RLS (user reads own; service_role all; admin manages via SECURITY DEFINER fn).
+- Functions: `is_premium(_uid)`, `admin_grant_premium(_uid)`, `admin_revoke_premium(_uid)`.
+- Update `try_consume_week_advance`: premium → 15/24h cap (instead of 5); admin still unlimited.
+- New `useIsPremium()` hook (mirrors `useIsAdmin`).
 
-## Where the time goes today
+## 2. Remove paywall on Cabinet & Situation Room
+- `Oval.tsx`: drop `premiumGate` from those two tiles — fully open to all.
+- New gates **always visible** with 🔒 Premium tag and click → `PremiumLockDialog`:
+  - "Air Force One Diplomacy" tile (placeholder — opens dialog)
+  - "Camp David Retreats" tile (placeholder)
+  - "Classified PDB" tile (placeholder)
+  - "Historical Mode" inside Campaigns creation (locked years)
+  - "Real President presets" in creation (locked)
+  - Premium scenarios in event picker
+- All premium-locked items render with badge; non-premium clicks → upsell.
 
-Confirmed from `supabase/functions/potus-ai/index.ts`:
+## 3. Wire actually-functional premium perks
+- **Unlimited week advances**: handled by step 1 (15 vs 5, admin unlimited).
+- **Premium AI model on decisions**: edge function reads `is_premium` and switches `model` to a stronger one for that user's calls (flag in body, validated server-side via service-role lookup).
+- **Third-term unlock**: campaign creation/election logic allows `term_number > 2` only if premium.
+- **Premium-only achievements + end-of-term legacy report**: badge in `GameOverDialog` for premium.
+- **Press conference transcript download**: button in archive entry (premium gated).
+- **Custom presidential seal accents (gold)**: CSS class toggled when premium.
+- **15 rounds/week** (already covered).
+- Leave Air Force One, Camp David, PDB, multi-language ambassador chats as "coming soon" upsell tiles per user instruction.
 
-1. **One huge LLM call** generates the entire recap (summary, narrative, headlines, state approval for all 50 states, leader reactions, voter comments, staff actions for every cabinet member, stat deltas, situation report, global rankings, events, ai_resolutions, conflict updates…). Massive prompt + massive output schema → high token count → slow.
-2. **Groq key #1 always 401s** on every request before rotating to key #2 (~0.5–1s wasted every call). Seen repeatedly in logs.
-3. **Sequential follow-up AI calls inside `advance_week**`: each AI-sponsored UN resolution calls `tallyResolution` (another AI call) one after another, plus optional war-spec and other helpers — all awaited serially.
-4. **Lovable AI fallback only triggers after all 6 Groq keys are exhausted**, with 1.5s+3.5s+7s backoff rounds in between. When Groq is degraded this alone adds 10s+.
-5. Prompt carries lots of context the model doesn't strictly need each week (full foreign-chat digest, cabinet-chat digest, full world-actor list trim, etc.).
+## 4. Career creation overhaul (POTUS mode)
+New multi-step flow `src/pages/CreatePotus.tsx` (replaces inline creation in Campaigns for POTUS path):
 
-## Changes (all server-side, no UI/gameplay impact)
+```
+Step 1: Preset vs Custom
+  ┌─ Real President (PREMIUM)
+  │   Trump '17, Obama '09, Bush '01, Reagan '81, FDR '45, JFK '61, Clinton '93
+  │   Each prewires: name, party, state, year, era leaders/maps
+  └─ Build Your Own
+Step 2 (custom only): Profile (name, party, state) — existing UI, polished
+Step 3: Starting Year
+  • 2026 (free)
+  • 1945, 1963, 1991, 2001 (PREMIUM, locked tiles open upsell)
+  • Year writes `campaign.start_year` and seeds era-appropriate world_actors snapshot
+Step 4: Starting Event/Situation (existing scenario picker, polished)
+Step 5: Mods
+  • Lucky Streak — all decisions auto-succeed (geeky)
+  • God Mode — edit your own stats (premium)
+  • Iron Will — no approval drops from negative events
+  • Speedrun — 2x week advances
+  • Election Minigame Enabled (default ON, toggleable)
+  • Admin Mode — visible only if isAdmin; unlocks god + week-skip + stat edits
+  Stored in `campaign.mods jsonb`.
+```
+Each step: animated gradient bg, framer-style transitions via tailwind classes, "majestic" title.
 
-### B. Parallelize follow-up AI calls in `advanceWeek`
+## 5. Year display
+- Add `start_year` (int default 2026) + `mods jsonb default '{}'` columns to `campaigns`.
+- Display computed year in header: `Week {w}, {start_year + floor((w-1)/52)}`.
+- Helper `getCampaignYear(c)`.
 
-- `tallyResolution` for each AI-sponsored resolution → run with `Promise.all` instead of `for … await`.
-- Run independent post-processing blocks (resolution tally, conflict order resolution where it calls AI, any optional war-spec call) concurrently with each other once the main recap result is in hand.
-- No behavior change — same writes, just unordered.
+## 6. Election minigame
+- New `src/components/oval/ElectionMinigame.tsx`.
+- Trigger condition: `campaign.mods.election_minigame !== false` AND within last 26 weeks of term (term_length 208) AND not yet played.
+- Mini-game: 5 rapid swing-state decisions (debate clip, ad buy, rally pick, gaffe response, October surprise). Each affects 3 swing states (PA, MI, WI, GA, AZ). Result feeds into election outcome.
+- New `electionMinigame` button surfaces on Oval when eligible.
 
-### C. Trim the main recap prompt/schema (same outputs)
+## 7. UI polish — Cabinet / Opinions / Events
+- `CabinetDialog`: card grid with avatar gradient rings, status pills, hover lift, animated empty states. Group by Cabinet / Staff / Replacements.
+- `ActiveEvents`: pulsing severity dot, gradient border by severity, count-up animation, "Respond" CTA accent.
+- Public Opinion (StatsDialog approval block + voter bloc reactions): new "Opinions" card with animated bars, sparkline, demographic chips.
 
-- Keep all fields the UI consumes; drop fields nothing reads (verify by grep against `WeekResultDialog`, `week_results` selects).
-- Cap `state_approval` request: ask the model to return ONLY states whose approval changed meaningfully this week (≥3pt swing). Server fills the rest by carrying previous values forward + tiny jitter (already done as backstop — make it the default path). Removes ~50 numeric fields from output.
-- Get rid of the voter bloc and foreign reaction prompts. Only foreign reaction needed is the ones they might send to inbox
-- Expected: ~30–50% fewer output tokens, which is the dominant latency factor.
+## 8. Campaigns screen redesign
+- Bigger animated gradient hero title ("Choose Your Path to Power") with shimmer + sparkles + ornament rule.
+- New ambient bg: layered radial gradients, dot-grid, slow drifting orbs.
+- Path cards: tall hero cards with gradient border, hover tilt, country flag wash.
 
-### D. Faster model tier for the main recap
+## Technical Section
+- Migration adds: `campaigns.start_year int`, `campaigns.mods jsonb`, table `premium_users`, fns `is_premium`, `admin_grant_premium`, `admin_revoke_premium`. Updates `try_consume_week_advance` (15 cap when premium).
+- Files new: `src/hooks/useIsPremium.ts`, `src/pages/CreatePotus.tsx`, `src/components/oval/ElectionMinigame.tsx`, `src/lib/eras.ts` (preset POTUSes + era worldActor seeds).
+- Files edited: `src/pages/Oval.tsx`, `src/pages/Campaigns.tsx`, `src/components/oval/CabinetDialog.tsx`, `src/components/oval/ActiveEvents.tsx`, `src/components/oval/StatsDialog.tsx`, `src/components/PremiumLockDialog.tsx` (route Admin gift hint), `src/components/AdminPanel.tsx` (gift premium button), `supabase/functions/potus-ai/index.ts` (premium model switch + minigame action).
+- Era seeding: when `start_year` is historical, on first advance edge function seeds `world_actors` & leaders for that era (Brezhnev '63, Gorbachev '91, etc.).
 
-- Switch the primary recap call to a faster Groq model (e.g. `llama-3.1-8b-instant` or current "fast" path) **only if** the trimmed schema fits its tool-calling reliability. Keep llama-3.3-70b as automatic retry on parse failure.
-- If reliability is a concern we skip D and keep just A–C, which alone should hit the target.
-- I want reliability, speed and not token eating, you firgure
-
-### E. Faster Lovable AI fallback when Groq is degraded
-
-- Detect Groq-wide failure earlier: if 2 consecutive keys return 5xx/429, jump straight to Lovable AI Gateway instead of trying all 6 keys + 3 backoff rounds.
-- Use `gemini-2.5-flash` for the recap on fallback (already wired).
-
-### F. Pre-warm in parallel with the main call
-
-- Kick off `generateWeeklyAgenda` (secretary mode only) and the next-week seeding side-effects in parallel with the main recap, not after it.
-
-## Out of scope
-
-- No changes to what events/stats/headlines look like to the player.
-- No streaming/partial-render UX changes (could be a follow-up).
-- No DB schema changes.
-
-## Files touched
-
-- `supabase/functions/potus-ai/index.ts` — `callAI`, `advanceWeek`, prompt/tool schema, fallback logic.
-
-## How we'll verify
-
-- Run `advance_week` 3× before/after via `supabase--curl_edge_functions`, log wall time.
-- Confirm `WeekResultDialog` still renders: stat deltas, events, headlines, state map, top/bottom states, newspapers, leader reactions, inbox.
+## Questions before I build
+1. **Election minigame trigger** — last 26 weeks of a 208-week term sound right (4-year US term)? UK uses different cycle — should I skip minigame for UK?
+2. **Preset real POTUSes** — keep my 7 above, or do you want more/fewer? (Bush Sr, Carter, Nixon, LBJ, Eisenhower available)
+3. **God Mode UX** — a "Cheat Console" button in Oval header when mod enabled, letting you set approval/economy/military sliders directly. Sound good?
+4. **Premium price stays $5.99/mo** and "Go Premium" still toasts "coming soon" since Stripe isn't enabled yet — or should I enable Stripe payments now?

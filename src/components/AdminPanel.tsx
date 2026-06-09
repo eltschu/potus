@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Shield, Ban, CheckCircle2, Trash2, Eye, ChevronDown, ChevronRight, Loader2, KeyRound, Plus, Copy, Clock } from "lucide-react";
+import { Shield, Ban, CheckCircle2, Trash2, Eye, ChevronDown, ChevronRight, Loader2, KeyRound, Plus, Copy, Clock, Crown, X } from "lucide-react";
 import { toast } from "sonner";
 
 type AdminUser = {
@@ -18,6 +18,7 @@ type AdminUser = {
   is_banned: boolean;
   is_admin: boolean;
   campaign_count: number;
+  is_premium?: boolean;
 };
 
 type AccessCode = {
@@ -38,12 +39,15 @@ export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
 
   const load = async () => {
     setLoading(true);
-    const [{ data: u, error: uErr }, { data: cd }] = await Promise.all([
+    const [{ data: u, error: uErr }, { data: cd }, { data: prem }] = await Promise.all([
       supabase.rpc("admin_list_users"),
       supabase.rpc("admin_list_access_codes"),
+      (supabase as any).from("premium_users").select("user_id"),
     ]);
     if (uErr) toast.error(uErr.message);
-    setUsers((u as AdminUser[]) || []);
+    const premSet = new Set((prem || []).map((r: any) => r.user_id));
+    const users = ((u as AdminUser[]) || []).map(x => ({ ...x, is_premium: premSet.has(x.user_id) }));
+    setUsers(users);
     setCodes((cd as AccessCode[]) || []);
     setLoading(false);
   };
@@ -83,6 +87,14 @@ export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
     if (error) return toast.error(error.message);
     toast.success(`Granted ${amt} bonus weeks.`);
     setGrantInput(g => ({ ...g, [uid]: "" }));
+  };
+
+  const togglePremium = async (u: AdminUser) => {
+    const fn = u.is_premium ? "admin_revoke_premium" : "admin_grant_premium";
+    const { error } = await (supabase.rpc as any)(fn, { _user_id: u.user_id });
+    if (error) return toast.error(error.message);
+    toast.success(u.is_premium ? "Premium revoked." : "Premium gifted.");
+    load();
   };
 
   const generateCode = async () => {
@@ -132,9 +144,15 @@ export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
                           </div>
                         </div>
                       </button>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         {u.is_admin && <Badge className="bg-accent text-accent-foreground text-[10px]"><Shield className="w-3 h-3 mr-1" />Admin</Badge>}
+                        {u.is_premium && !u.is_admin && <Badge className="bg-gradient-to-r from-[hsl(220_85%_30%)] via-white to-[hsl(0_75%_45%)] text-[hsl(220_85%_15%)] text-[10px] border border-white/40"><Crown className="w-3 h-3 mr-1" />Premium</Badge>}
                         {u.is_banned && <Badge className="bg-destructive text-destructive-foreground text-[10px]">Banned</Badge>}
+                        {!u.is_admin && (
+                          <Button size="sm" variant="outline" onClick={() => togglePremium(u)} title={u.is_premium ? "Revoke Premium" : "Gift Premium"}>
+                            {u.is_premium ? <><X className="w-3 h-3 mr-1" />Revoke ★</> : <><Crown className="w-3 h-3 mr-1" />Gift Premium</>}
+                          </Button>
+                        )}
                         {!u.is_admin && (
                           <Button size="sm" variant={u.is_banned ? "outline" : "destructive"} onClick={() => toggleBan(u)}>
                             {u.is_banned ? <><CheckCircle2 className="w-3 h-3 mr-1" />Unban</> : <><Ban className="w-3 h-3 mr-1" />Revoke</>}
