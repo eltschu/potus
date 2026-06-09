@@ -30,6 +30,7 @@ interface Props {
   actors: Actor[];
   conflicts: Conflict[];
   onSelect: (country: string, actor: Actor | undefined) => void;
+  year?: number;
 }
 
 function tone(actor: Actor | undefined, inWar: boolean, isSelf: boolean): { fill: string; stroke: string } {
@@ -43,7 +44,7 @@ function tone(actor: Actor | undefined, inWar: boolean, isSelf: boolean): { fill
   return { fill: "hsl(220 8% 22%)", stroke: "hsl(45 80% 50% / 0.4)" };
 }
 
-export const WorldCountryMap = ({ actors, conflicts, onSelect }: Props) => {
+export const WorldCountryMap = ({ actors, conflicts, onSelect, year }: Props) => {
   const actorByCountry: Record<string, Actor> = {};
   for (const a of actors) actorByCountry[(a.country || "").toLowerCase()] = a;
   const warSet = new Set(
