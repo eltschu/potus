@@ -23,6 +23,7 @@ export const POTUS_PRESETS: PotusPreset[] = [
   { key: "bush_01", name: "George W. Bush", shortName: "Bush '01", party: "Republican", state: "Texas", year: 2001, era: "War on Terror", emoji: "🦅", blurb: "Inherited peace. Three months later, the towers fell.", approval: 57, cabinetArchetype: "experienced", scenarioKey: "terror" },
   { key: "obama_09", name: "Barack Obama", shortName: "Obama '09", party: "Democratic", state: "Illinois", year: 2009, era: "Hope & Change", emoji: "🇺🇸", blurb: "Great Recession. Wall Street on fire. Hope for sale.", approval: 68, cabinetArchetype: "mixed", scenarioKey: "recession" },
   { key: "trump_17", name: "Donald Trump", shortName: "Trump '17", party: "Republican", state: "Florida", year: 2017, era: "America First", emoji: "🇺🇸", blurb: "Drain the swamp. Trade wars. Twitter at 3am.", approval: 46, cabinetArchetype: "populist", scenarioKey: "america_first" },
+  { key: "trump_24", name: "Donald Trump", shortName: "Trump '25", party: "Republican", state: "Florida", year: 2025, era: "Retribution", emoji: "🦅", blurb: "Second term. Mass deportations, tariffs, MAGA cabinet, the gloves are off.", approval: 49, cabinetArchetype: "loyalists", scenarioKey: "america_first" },
 ];
 
 export type EraYear = {

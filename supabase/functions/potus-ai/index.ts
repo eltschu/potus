@@ -1,6 +1,7 @@
 // POTUS Simulator AI brain.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { cabinetForPreset, headsOfStateForYear } from "./historical.ts";
 
 // Per-request locale context — set once in the dispatcher (when we know which
 // campaign is being acted on) and read inside callAI so every AI call in this
@@ -469,7 +470,7 @@ Deno.serve(async (req) => {
 
     return await localeStore.run({ country }, async () => {
       if (action === "seed_cabinet") return json(await seedCabinet(supabase, payload.campaign_id, payload.archetype, payload.values_positions, payload.historical_context, payload.preset_key));
-      if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id, payload.historical_context, payload.preset_key, payload.custom_scenario_prompt));
+      if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id, payload.historical_context, payload.preset_key, payload.custom_scenario_prompt, payload.start_year));
       if (action === "advance_week") return json(await advanceWeek(supabase, payload.campaign_id, payload.extra_context));
       if (action === "tweet_reactions") return json(await tweetReactions(supabase, payload));
       if (action === "cabinet_chat") return json(await cabinetChat(supabase, payload));
@@ -737,6 +738,36 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
   const { data: existing } = await supabase.from("cabinet_members")
     .select("role").eq("campaign_id", campaignId);
   const haveRoles = new Set((existing || []).map((r: any) => (r.role || "").toLowerCase()));
+
+  // ===== HARDCODED HISTORICAL CABINET =====
+  // If preset_key matches a real-president preset (and country is US), insert
+  // the real cabinet rows first and skip AI for those roles.
+  if (presetKey && !isUK) {
+    const hist = cabinetForPreset(presetKey);
+    if (hist && hist.length) {
+      const histRows = hist
+        .filter(h => !haveRoles.has(h.role.toLowerCase()))
+        .map(h => {
+          const meta = STAFF_LIST.find(r => r.role.toLowerCase() === h.role.toLowerCase());
+          if (!meta) return null;
+          return {
+            campaign_id: campaignId, role: meta.role, name: h.name,
+            persona: h.persona, backstory: h.backstory,
+            category: meta.category ?? "other",
+            appointable: meta.appointable ?? true,
+            appointed: !h.vacant,
+            approval: h.vacant ? 0 : 55 + Math.floor(Math.random() * 20),
+            vacant: !!h.vacant,
+          };
+        })
+        .filter(Boolean);
+      if (histRows.length) {
+        await supabase.from("cabinet_members").upsert(histRows, { onConflict: "campaign_id,role", ignoreDuplicates: true });
+        for (const r of histRows as any[]) haveRoles.add(r.role.toLowerCase());
+      }
+    }
+  }
+
   const missing = STAFF_LIST.filter(r => !haveRoles.has(r.role.toLowerCase()));
 
   if (missing.length === 0) {
@@ -867,13 +898,18 @@ async function mirrorInboxToChat(supabase: any, inboxRow: any) {
 }
 
 
-async function seedWorld(supabase: any, campaignId: string, _historicalContext?: string, _presetKey?: string | null, customScenarioPrompt?: string) {
+async function seedWorld(supabase: any, campaignId: string, _historicalContext?: string, _presetKey?: string | null, customScenarioPrompt?: string, startYear?: number) {
   // IDEMPOTENT: never re-seed if any actors exist for this campaign.
   const { count } = await supabase.from("world_actors").select("id", { count: "exact", head: true }).eq("campaign_id", campaignId);
   if ((count ?? 0) > 0) return { ok: true, count, note: "already seeded" };
 
   const country = await loadCountry(supabase, campaignId);
-  const heads = country === "UK" ? ukHeadsOfState() : HEADS_OF_STATE;
+  // Era-accurate heads of state (US mode only). UK mode keeps its modern set.
+  let heads: any[] = country === "UK" ? ukHeadsOfState() : HEADS_OF_STATE;
+  if (country !== "UK" && typeof startYear === "number" && startYear < 2024) {
+    const era = headsOfStateForYear(startYear);
+    if (era && era.length) heads = era;
+  }
 
   const rows: any[] = [];
   for (const h of heads) {
