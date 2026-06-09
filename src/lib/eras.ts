@@ -42,3 +42,41 @@ export const ERA_YEARS: EraYear[] = [
 
 export const yearOf = (startYear: number, currentWeek: number) =>
   startYear + Math.floor(Math.max(0, currentWeek - 1) / 52);
+
+/** Map modern country names → era-appropriate name for a given year.
+ *  Borders we can't reshape from topojson, but we can rename + merge labels. */
+export function countryAliasesForYear(year: number): Record<string, string> {
+  const a: Record<string, string> = {};
+  // USSR existed 1922–1991: render Russia + most ex-Soviet states as "Soviet Union"
+  if (year < 1992) {
+    for (const c of ["Russia", "Ukraine", "Belarus", "Kazakhstan", "Uzbekistan",
+      "Turkmenistan", "Tajikistan", "Kyrgyzstan", "Armenia", "Azerbaijan",
+      "Georgia", "Moldova", "Latvia", "Lithuania", "Estonia"]) a[c] = "Soviet Union";
+  }
+  // Divided Germany 1949–1990
+  if (year >= 1949 && year < 1990) a["Germany"] = "West Germany";
+  // Czechoslovakia until 1993
+  if (year < 1993) { a["Czechia"] = "Czechoslovakia"; a["Slovakia"] = "Czechoslovakia"; }
+  // Yugoslavia until 1992
+  if (year < 1992) {
+    for (const c of ["Serbia","Croatia","Slovenia","Bosnia and Herz.","Bosnia and Herzegovina",
+      "Montenegro","North Macedonia","Kosovo"]) a[c] = "Yugoslavia";
+  }
+  // Vietnam split 1954–1975
+  if (year >= 1954 && year < 1976) a["Vietnam"] = "South Vietnam";
+  // British Empire era — keep UK label (modern), nothing to do
+  return a;
+}
+
+/** True if the in-game year supports a serious space program. */
+export const spaceProgramAvailable = (year: number) => year >= 1958;
+
+/** Realistic starting NASA-equivalent budget in $B (nominal) by year. */
+export function defaultSpaceBudgetBillions(year: number): number {
+  if (year < 1958) return 0;
+  if (year < 1962) return 0.5;
+  if (year < 1970) return 5.0;  // Apollo peak
+  if (year < 1990) return 9.0;
+  if (year < 2010) return 16.0;
+  return 25.0; // modern NASA + Space Force adjacent
+}

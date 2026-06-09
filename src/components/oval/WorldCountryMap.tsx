@@ -1,8 +1,8 @@
 import { ComposableMap, Geographies, Geography } from "react-simple-maps";
+import { countryAliasesForYear } from "@/lib/eras";
 
 const GEO_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json";
 
-// Common topojson name → in-game actor.country normalization.
 const ALIASES: Record<string, string> = {
   "United States of America": "United States",
   "USA": "United States",
