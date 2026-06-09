@@ -818,9 +818,6 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
   };
 
   const launchNuke = async () => {
-    if (!campaign.is_premium_user_view) {
-      // gated below — check happens at click via window flag
-    }
     const warheads = mil.nuclear_warheads ?? 0;
     if (warheads <= 0) { toast.error("No nuclear warheads in arsenal."); return; }
     const justification = prompt(
@@ -1010,6 +1007,38 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function NuclearOption({ conflict, mil, nukeBusy, launchNuke }: any) {
+  const { isPremium } = useIsPremium();
+  const [lock, setLock] = useState(false);
+  const onClick = () => { if (!isPremium) { setLock(true); return; } launchNuke(); };
+  return (
+    <div className="bg-zinc-950 border-2 border-red-700 rounded p-3 space-y-2 ring-2 ring-red-900/40">
+      <div className="text-[10px] uppercase tracking-widest text-red-400 font-bold flex items-center gap-2">
+        <Atom className="w-3.5 h-3.5" /> ☢ nuclear option — first-use authorization
+        {!isPremium && (
+          <span className="ml-auto inline-flex items-center gap-1 text-[9px] font-black px-1.5 py-0.5 rounded bg-gradient-to-r from-[hsl(220_85%_30%)] via-white to-[hsl(0_75%_45%)] text-[hsl(220_85%_15%)] border border-white/40">
+            <Lock className="w-2.5 h-2.5" /> PREMIUM
+          </span>
+        )}
+      </div>
+      <p className="text-[11px] text-zinc-400 leading-relaxed">
+        Authorize a strategic nuclear strike on <span className="text-red-300 font-bold">{conflict.enemy}</span>.
+        Warheads available: <span className="text-amber-300 font-bold">{(mil.nuclear_warheads ?? 0).toLocaleString()}</span>.
+        Allies will recoil. Retaliation is probable. Approval will crater.
+      </p>
+      <Button
+        onClick={onClick}
+        disabled={nukeBusy || (mil.nuclear_warheads ?? 0) <= 0}
+        className="w-full bg-red-800 hover:bg-red-700 text-white font-bold tracking-widest"
+      >
+        {nukeBusy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Atom className="w-4 h-4 mr-2" />}
+        {isPremium ? "LAUNCH NUCLEAR STRIKE" : "🔒 LAUNCH NUCLEAR STRIKE (PREMIUM)"}
+      </Button>
+      {lock && <PremiumLockDialog feature="Nuclear Strike Authorization" onClose={() => setLock(false)} />}
     </div>
   );
 }
