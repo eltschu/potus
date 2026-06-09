@@ -223,6 +223,8 @@ export default function Campaigns() {
   const [values, setValues] = useState<Record<string, Stance>>(() => Object.fromEntries(ISSUES.map(i => [i.key, "neutral" as Stance])));
   const [archetype, setArchetype] = useState<string>("mixed");
   const [scenarioKey, setScenarioKey] = useState<string>("peacetime");
+  const [customScenario, setCustomScenario] = useState<string>("");
+  const [customScenarioOpen, setCustomScenarioOpen] = useState(false);
   const [startYear, setStartYear] = useState<number>(2026);
   const [presetKey, setPresetKey] = useState<string | null>(null);
   const [mods, setMods] = useState<ModFlags>({ election_minigame: true });
@@ -273,7 +275,10 @@ export default function Campaigns() {
     if (mode === "secretary" && !deptKey) { toast.error("Pick a department first."); return; }
     setBusy(true);
     try {
-      const scenario = SCENARIOS.find(s => s.key === scenarioKey) || SCENARIOS[0];
+      const isCustom = scenarioKey === "__custom__";
+      const scenario = isCustom
+        ? { key: "custom", label: "Custom (Ultimate)", emoji: "✦", desc: customScenario, events: [], approval: 50 } as Scenario
+        : (SCENARIOS.find(s => s.key === scenarioKey) || SCENARIOS[0]);
       const baseStatsUS = {
         gdp_growth: 2.1, unemployment: 4.0, inflation: 3.0,
         national_debt_trillion: 34.5, consumer_confidence: 65,
@@ -327,7 +332,7 @@ export default function Campaigns() {
           ? `HISTORICAL CAMPAIGN — accuracy critical. The player is ${preset.name} (${preset.shortName}), ${preset.party}, taking office in ${preset.year} (${preset.era}). Cabinet picks, world leaders, foreign relations, military posture, and active crises MUST match ${preset.year} reality. Use the actual people who served under ${preset.name} (real VP, SecState, SecDef, Chief of Staff, etc.) and the actual heads of state who governed other nations in ${preset.year}. Nuclear posture, tech level, and economic numbers should reflect ${preset.year}, not present day.`
           : `Custom campaign starting in ${startYear}. World leaders, cabinet pool, relations, military tech and economic baseline MUST match ${startYear} reality — not present day.`;
         supabase.functions.invoke("potus-ai", { body: { action: "seed_cabinet", campaign_id: data.id, archetype, values_positions: values, historical_context: historicalContext, start_year: startYear, preset_key: presetKey } });
-        supabase.functions.invoke("potus-ai", { body: { action: "seed_world", campaign_id: data.id, scenario: scenario.key, scenario_label: scenario.label, historical_context: historicalContext, start_year: startYear, preset_key: presetKey } });
+        supabase.functions.invoke("potus-ai", { body: { action: "seed_world", campaign_id: data.id, scenario: scenario.key, scenario_label: scenario.label, custom_scenario_prompt: isCustom ? customScenario : undefined, historical_context: historicalContext, start_year: startYear, preset_key: presetKey } });
         toast.success(isUK ? `${name} takes office as Prime Minister` : `${name} sworn in as President`);
       } else {
         await supabase.functions.invoke("potus-ai", {
