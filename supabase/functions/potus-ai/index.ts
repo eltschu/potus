@@ -470,7 +470,7 @@ Deno.serve(async (req) => {
 
     return await localeStore.run({ country }, async () => {
       if (action === "seed_cabinet") return json(await seedCabinet(supabase, payload.campaign_id, payload.archetype, payload.values_positions, payload.historical_context, payload.preset_key));
-      if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id, payload.historical_context, payload.preset_key, payload.custom_scenario_prompt));
+      if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id, payload.historical_context, payload.preset_key, payload.custom_scenario_prompt, payload.start_year));
       if (action === "advance_week") return json(await advanceWeek(supabase, payload.campaign_id, payload.extra_context));
       if (action === "tweet_reactions") return json(await tweetReactions(supabase, payload));
       if (action === "cabinet_chat") return json(await cabinetChat(supabase, payload));
