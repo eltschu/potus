@@ -127,9 +127,12 @@ export default function Oval() {
               <p className="text-xs text-primary-foreground/60 truncate">{campaign.party} · {campaign.home_state} · Term {campaign.term_number} · Week {campaign.current_week}, {displayYear}{isPremium && <span className="ml-2 px-1 py-0.5 rounded bg-accent/20 text-accent text-[9px] font-bold uppercase tracking-wider">Premium</span>}</p>
             </div>
           </div>
-          <div className="text-right shrink-0">
-            <div className="text-2xl sm:text-3xl serif font-bold text-accent">{Math.round(campaign.approval)}%</div>
-            <div className="text-[10px] uppercase tracking-wider text-primary-foreground/60">Approval</div>
+          <div className="flex items-center gap-3 shrink-0">
+            <ViewModeSwitcher compact />
+            <div className="text-right">
+              <div className="text-2xl sm:text-3xl serif font-bold text-accent">{Math.round(campaign.approval)}%</div>
+              <div className="text-[10px] uppercase tracking-wider text-primary-foreground/60">Approval</div>
+            </div>
           </div>
         </div>
         <StatsRibbon campaign={campaign} />
