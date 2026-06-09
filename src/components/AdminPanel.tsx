@@ -18,6 +18,7 @@ type AdminUser = {
   is_banned: boolean;
   is_admin: boolean;
   campaign_count: number;
+  is_premium?: boolean;
 };
 
 type AccessCode = {
