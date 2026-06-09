@@ -84,6 +84,16 @@ export default function Oval() {
   };
   useEffect(() => { load(); }, [id]);
 
+  // After recap closes, auto-open AF1 meeting if one is in session.
+  useEffect(() => {
+    if (!campaign || showResult) return;
+    if (!hasAf1Mod(campaign)) return;
+    const s = loadAf1(campaign.id);
+    if (s.in_session && !af1Meeting) {
+      setAf1Meeting({ actor_id: s.in_session.actor_id, mode: s.in_session.mode });
+    }
+  }, [campaign, showResult, af1Meeting]);
+
   const buildSpaceContext = (): string | undefined => {
     try {
       const projects = JSON.parse(localStorage.getItem(`space_projects_${id}`) || "[]");
