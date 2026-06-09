@@ -867,7 +867,7 @@ async function mirrorInboxToChat(supabase: any, inboxRow: any) {
 }
 
 
-async function seedWorld(supabase: any, campaignId: string) {
+async function seedWorld(supabase: any, campaignId: string, _historicalContext?: string, _presetKey?: string | null) {
   // IDEMPOTENT: never re-seed if any actors exist for this campaign.
   const { count } = await supabase.from("world_actors").select("id", { count: "exact", head: true }).eq("campaign_id", campaignId);
   if ((count ?? 0) > 0) return { ok: true, count, note: "already seeded" };
