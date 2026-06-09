@@ -45,6 +45,7 @@ type ModFlags = {
   election_minigame?: boolean;
   admin_mode?: boolean;
   air_force_one?: boolean;
+  hardcore?: boolean;
 };
 
 const ISSUES: { key: string; label: string; agree: string; disagree: string }[] = [
@@ -490,10 +491,16 @@ export default function Campaigns() {
             {[
               { key: "potus", icon: Crown, title: "President", subtitle: "of the United States", desc: "Command the executive branch. Run the world. Win re-election or get crushed.", flag: flagUS, ring: "ring-blue-600/40", badge: null,
                 onClick: () => { setMode("potus"); setParty("Democratic"); setState("California"); setStep("preset"); } },
-              { key: "sec", icon: Briefcase, title: "Cabinet Secretary", subtitle: "serve the president", desc: "Run a department. Survive your boss's agenda — or get sacked on national TV.", flag: sealCabinet, ring: "ring-amber-500/50", badge: "BETA",
-                onClick: () => { setMode("secretary"); setParty("Democratic"); setState("California"); setStep("dept"); } },
-              { key: "uk", icon: Crown, title: "Prime Minister", subtitle: "of the United Kingdom", desc: "Lead His Majesty's Government from No. 10. Cabinet, Commons, Crown.", flag: flagUK, ring: "ring-rose-700/40", badge: "NEW",
-                onClick: () => { setMode("uk"); setParty("Labour"); setState("London"); setStep("form"); } },
+              { key: "sec", icon: Briefcase, title: "Cabinet Secretary", subtitle: "serve the president", desc: "Run a department. Survive your boss's agenda — or get sacked on national TV.", flag: sealCabinet, ring: "ring-amber-500/50", badge: !isPremium ? "🔒 PREMIUM" : "SOON",
+                onClick: () => {
+                  if (!isPremium && !isUltimate) { setPremiumLock({ feature: "Cabinet Secretary mode" }); return; }
+                  toast.info("Cabinet Secretary mode coming soon", { description: "This career path is not playable yet — stay tuned." });
+                } },
+              { key: "uk", icon: Crown, title: "Prime Minister", subtitle: "of the United Kingdom", desc: "Lead His Majesty's Government from No. 10. Cabinet, Commons, Crown.", flag: flagUK, ring: "ring-rose-700/40", badge: !isUltimate ? "🔒 ULTIMATE" : "SOON",
+                onClick: () => {
+                  if (!isUltimate) { setPremiumLock({ feature: "Prime Minister mode", tier: "ultimate" }); return; }
+                  toast.info("Prime Minister mode coming soon", { description: "Whitehall isn't ready yet — stay tuned." });
+                } },
             ].map((opt, i) => (
               <button
                 key={opt.key}
@@ -935,6 +942,7 @@ export default function Campaigns() {
               { key: "election_minigame", label: "Election Minigame", desc: "Last 6 months before the election trigger a swing-state sprint.", emoji: "🗳️", premium: false, ultimate: false },
               { key: "lucky_streak", label: "Lucky Streak", desc: "Every decision works out exactly as you'd hope. Geeky / chill mode.", emoji: "🍀", premium: false, ultimate: false },
               { key: "iron_will", label: "Iron Will", desc: "No approval losses from negative events. The country can't quit you.", emoji: "🛡️", premium: true, ultimate: false },
+              { key: "hardcore", label: "Hardcore", desc: "All negative effects are multiplied ×10. One bad week can ruin you.", emoji: "💀", premium: true, ultimate: false },
               { key: "speedrun", label: "Speedrun", desc: "AI is faster and snappier. Less reading, more deciding.", emoji: "⚡", premium: true, ultimate: false },
               { key: "god_mode", label: "God Mode", desc: "Cheat console in the Oval — edit your own stats live. Ultimate only.", emoji: "✨", premium: false, ultimate: true },
               { key: "air_force_one", label: "Air Force One", desc: "Talk to foreign leaders only in person — fly there on AF1, or invite them over. One leader per week.", emoji: "✈️", premium: true, ultimate: false },
