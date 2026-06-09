@@ -373,8 +373,12 @@ export default function Oval() {
 
 function ActionTile({ icon: Icon, label, desc, onClick, highlight = true, premium }: any) {
   const { settings } = useHighlightSettings();
-  const on = highlight && settings.enabled;
-  const style = on ? { boxShadow: `0 0 0 1.5px hsl(${settings.color} / 0.55), 0 4px 14px -6px hsl(${settings.color} / 0.45)`, borderColor: `hsl(${settings.color})` } : undefined;
+  const { isPremium } = useIsPremium();
+  const { isUltimate } = useIsUltimate();
+  const tierUnlocked = isPremium || isUltimate;
+  const color = isUltimate ? settings.color : isPremium ? "45 95% 55%" : null;
+  const on = highlight && settings.enabled && tierUnlocked && !!color;
+  const style = on ? { boxShadow: `0 0 0 1.5px hsl(${color} / 0.55), 0 4px 14px -6px hsl(${color} / 0.45)`, borderColor: `hsl(${color})` } : undefined;
   return (
     <button onClick={onClick} style={style}
       className={`relative text-left paper p-4 rounded-md hover:shadow-presidential transition-all hover:-translate-y-0.5 group ${on ? "border" : ""}`}>
@@ -383,7 +387,7 @@ function ActionTile({ icon: Icon, label, desc, onClick, highlight = true, premiu
           🔒 Premium
         </span>
       )}
-      <Icon className="w-5 h-5 mb-2" style={on ? { color: `hsl(${settings.color})` } : undefined} />
+      <Icon className="w-5 h-5 mb-2" style={on ? { color: `hsl(${color})` } : undefined} />
       <div className="font-semibold text-sm">{label}</div>
       <div className="text-xs text-muted-foreground mt-1">{desc}</div>
     </button>
