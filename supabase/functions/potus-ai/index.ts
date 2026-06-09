@@ -470,7 +470,7 @@ Deno.serve(async (req) => {
     return await localeStore.run({ country }, async () => {
       if (action === "seed_cabinet") return json(await seedCabinet(supabase, payload.campaign_id, payload.archetype, payload.values_positions, payload.historical_context, payload.preset_key));
       if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id, payload.historical_context, payload.preset_key, payload.custom_scenario_prompt));
-      if (action === "advance_week") return json(await advanceWeek(supabase, payload.campaign_id));
+      if (action === "advance_week") return json(await advanceWeek(supabase, payload.campaign_id, payload.extra_context));
       if (action === "tweet_reactions") return json(await tweetReactions(supabase, payload));
       if (action === "cabinet_chat") return json(await cabinetChat(supabase, payload));
       if (action === "cabinet_group_chat") return json(await cabinetGroupChat(supabase, payload));
@@ -1371,7 +1371,7 @@ ${includePlayer && r.player_vote ? `\nPlayer (United States) voted: ${r.player_v
 }
 
 // ============ ADVANCE WEEK ============
-async function advanceWeek(supabase: any, campaignId: string) {
+async function advanceWeek(supabase: any, campaignId: string, extraContext?: string) {
   // Quota check (admin bypass handled inside SQL function)
   const { data: gate, error: gateErr } = await supabase.rpc("try_consume_week_advance", { _campaign_id: campaignId });
   if (gateErr) throw new Error(gateErr.message);
@@ -1546,6 +1546,7 @@ MIL: ${JSON.stringify(c.military_stats || defaultMilStats())}
 CONGRESS: ${JSON.stringify(c.congress_detail || defaultCongress())}
 ACTIVE EVENTS: ${JSON.stringify((c.active_events || []).slice(0, 6))}
 CAMPAIGN MODE: ${c.campaign_mode ? "ON" : "off"}
+${extraContext ? `\n${extraContext}\n` : ""}
 
 DECISIONS:
 ${(decisions || []).map((d: any) => `- [${d.kind}] ${d.title}${d.details ? `: ${d.details.slice(0, 120)}` : ""}`).join("\n") || "(none)"}
