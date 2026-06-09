@@ -130,4 +130,6 @@
 .premium-skin button[class*="bg-gradient-gold"],
 .premium-skin .bg-gradient-gold {
   box-shadow: 0 0 0 1px hsl(48 100% 60% / 0.4), 0 8px 26px -6px hsl(48 100% 50% / 0.55);
+}
+
 
