@@ -124,6 +124,15 @@ export default function Oval() {
         setShowResult(true);
       }
       await load();
+
+      // AF1: if a meeting was scheduled, promote pending → in_session so the meeting dialog opens after recap.
+      if (campaign && hasAf1Mod(campaign)) {
+        const s = loadAf1(id!);
+        if (s.pending) {
+          const next = { ...s, in_session: { actor_id: s.pending.actor_id, mode: s.pending.mode, started_week: (campaign.current_week || 1) + 1 }, pending: null };
+          saveAf1(id!, next);
+        }
+      }
     } catch (e: any) {
       toast.error(e.message ?? "Failed to advance week");
     } finally {
