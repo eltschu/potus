@@ -217,7 +217,11 @@ export const SpaceAgencyDialog = ({ campaign, onClose }: any) => {
               <h2 className="text-lg font-bold tracking-wider bg-gradient-to-r from-[hsl(280_90%_80%)] via-white to-[hsl(220_90%_75%)] bg-clip-text text-transparent">SPACE AGENCY COMMAND</h2>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="px-3 py-1.5 rounded ring-1 ring-[hsl(270_60%_45%)] bg-[hsl(260_40%_14%)]">
+              <div className="text-[9px] uppercase tracking-widest text-[hsl(270_50%_70%)]">FY{currentYear} Budget</div>
+              <div className="text-xs font-bold text-[hsl(280_100%_88%)]">${budget}B <span className="text-[9px] text-zinc-400">· ${(budget - annualCommitted).toFixed(1)}B free</span></div>
+            </div>
             <div className="px-3 py-1.5 rounded ring-1 ring-[hsl(270_60%_45%)] bg-[hsl(260_40%_14%)]">
               <div className="text-[9px] uppercase tracking-widest text-[hsl(270_50%_70%)]">Admin</div>
               <div className="text-xs font-bold text-[hsl(280_100%_88%)]">{admin?.name || "— VACANT —"}</div>
@@ -226,6 +230,21 @@ export const SpaceAgencyDialog = ({ campaign, onClose }: any) => {
               <UserCog className="w-3 h-3 mr-1" />{admin ? "Replace" : "Appoint"}
             </Button>
           </div>
+        </div>
+
+        {/* Budget control bar */}
+        <div className="mx-4 mt-2 p-2 rounded border border-[hsl(270_50%_25%)] bg-[hsl(260_40%_11%)] flex items-center gap-2 flex-wrap text-xs">
+          <DollarSign className="w-3 h-3 text-[hsl(280_90%_75%)]" />
+          <span className="text-[10px] uppercase tracking-widest text-[hsl(270_50%_70%)]">FY{currentYear + 1} budget request ($B):</span>
+          <Input value={budgetDraft} onChange={e => setBudgetDraft(e.target.value)}
+            className="w-24 h-7 bg-[hsl(260_40%_14%)] border-[hsl(270_50%_30%)] text-zinc-100" />
+          <Button size="sm" onClick={setNextYearBudget} className="h-7 bg-gradient-to-br from-[hsl(270_70%_45%)] to-[hsl(220_80%_45%)] text-white">
+            Queue for FY{currentYear + 1}
+          </Button>
+          {pendingBudget && (
+            <span className="text-[10px] text-[hsl(280_90%_75%)]">⏱ ${pendingBudget.amount}B queued · effective {pendingBudget.effectiveYear}</span>
+          )}
+          <span className="ml-auto text-[10px] text-zinc-500 italic">Budget can only change for next fiscal year.</span>
         </div>
 
         <Tabs defaultValue="programs" className="flex-1 overflow-hidden flex flex-col">
