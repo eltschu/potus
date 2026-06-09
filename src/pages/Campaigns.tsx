@@ -136,6 +136,7 @@ export default function Campaigns() {
   const { signOut, user } = useAuth();
   const navigate = useNavigate();
   const { isAdmin } = useIsAdmin();
+  const { isPremium } = useIsPremium();
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -150,6 +151,10 @@ export default function Campaigns() {
   const [values, setValues] = useState<Record<string, Stance>>(() => Object.fromEntries(ISSUES.map(i => [i.key, "neutral" as Stance])));
   const [archetype, setArchetype] = useState<string>("mixed");
   const [scenarioKey, setScenarioKey] = useState<string>("peacetime");
+  const [startYear, setStartYear] = useState<number>(2026);
+  const [presetKey, setPresetKey] = useState<string | null>(null);
+  const [mods, setMods] = useState<ModFlags>({ election_minigame: true });
+  const [premiumLock, setPremiumLock] = useState<string | null>(null);
   useEffect(() => { sessionStorage.removeItem("potus-intro"); }, []);
   const [hoverState, setHoverState] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<string | null>(null);
