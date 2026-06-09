@@ -29,6 +29,9 @@ import { EventResponseDialog } from "@/components/oval/EventResponseDialog";
 import { ElectionMinigame } from "@/components/oval/ElectionMinigame";
 import { CheatConsole } from "@/components/oval/CheatConsole";
 import { SpaceAgencyDialog } from "@/components/oval/SpaceAgencyDialog";
+import { GroupChatsDialog } from "@/components/oval/GroupChatsDialog";
+import { Af1MeetingDialog } from "@/components/oval/Af1MeetingDialog";
+import { loadAf1, saveAf1, hasAf1Mod } from "@/lib/af1";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { PremiumLockDialog } from "@/components/PremiumLockDialog";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -61,6 +64,8 @@ export default function Oval() {
   const [electionGame, setElectionGame] = useState(false);
   const [cheatOpen, setCheatOpen] = useState(false);
   const [spaceOpen, setSpaceOpen] = useState(false);
+  const [groupChatsOpen, setGroupChatsOpen] = useState(false);
+  const [af1Meeting, setAf1Meeting] = useState<{ actor_id: string; mode: "visit" | "invite" } | null>(null);
   const { isAdmin, realAdmin } = useIsAdmin();
   const [skipWeeks, setSkipWeeks] = useState<number>(1);
   const { isPremium } = useIsPremium();
