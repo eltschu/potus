@@ -1834,6 +1834,21 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
   ensureDelta("consumer_confidence", -3, 3);
   ensureDelta("market_index", -2, 3);
 
+  // HARDCORE MOD: amplify every negative stat delta by 10×.
+  if ((c.mods as any)?.hardcore) {
+    for (const k of Object.keys(sd)) {
+      const n = Number(sd[k]);
+      if (Number.isFinite(n) && n < 0) {
+        // unemployment/inflation/debt: higher = worse, so positive values there are "negative" effects too
+        sd[k] = Number((n * 10).toFixed(2));
+      }
+    }
+    for (const badKey of ["unemployment", "inflation", "national_debt_trillion"]) {
+      const n = Number(sd[badKey]);
+      if (Number.isFinite(n) && n > 0) sd[badKey] = Number((n * 10).toFixed(2));
+    }
+  }
+
   // BACKSTOP: guarantee at least one new event when active situations are thin.
   const activeCountBackstop = ((c.active_events || []) as any[]).length;
   if ((!Array.isArray(result.events) || result.events.length === 0) && activeCountBackstop < 2) {
