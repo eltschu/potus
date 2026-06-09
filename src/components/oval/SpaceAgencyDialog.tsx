@@ -1,12 +1,13 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Rocket, Satellite, Radio, Send, Loader2, Sparkles, Orbit, Telescope, Atom, UserCog, FlaskConical, CheckCircle2, Clock, Plus, X } from "lucide-react";
+import { Rocket, Satellite, Radio, Send, Loader2, Sparkles, Orbit, Telescope, Atom, UserCog, FlaskConical, CheckCircle2, Clock, Plus, X, DollarSign } from "lucide-react";
 import { toast } from "sonner";
 import { UltimateTag } from "@/components/UltimateTag";
+import { yearOf, defaultSpaceBudgetBillions } from "@/lib/eras";
 
 type Project = {
   id: string;
@@ -44,6 +45,8 @@ const ADMIN_CANDIDATES = [
 
 const projectsKey = (cid: string) => `space_projects_${cid}`;
 const adminKey = (cid: string) => `space_admin_${cid}`;
+const budgetKey = (cid: string) => `space_budget_${cid}`;
+const pendingBudgetKey = (cid: string) => `space_pending_budget_${cid}`;
 
 function loadProjects(cid: string): Project[] {
   try { return JSON.parse(localStorage.getItem(projectsKey(cid)) || "[]"); } catch { return []; }
@@ -56,6 +59,18 @@ function loadAdmin(cid: string): AdminPick {
 }
 function saveAdmin(cid: string, a: AdminPick) {
   localStorage.setItem(adminKey(cid), JSON.stringify(a));
+}
+function loadBudget(cid: string, fallback: number): number {
+  const v = Number(localStorage.getItem(budgetKey(cid)));
+  return Number.isFinite(v) && v > 0 ? v : fallback;
+}
+function saveBudget(cid: string, b: number) { localStorage.setItem(budgetKey(cid), String(b)); }
+function loadPendingBudget(cid: string): { amount: number; effectiveYear: number } | null {
+  try { return JSON.parse(localStorage.getItem(pendingBudgetKey(cid)) || "null"); } catch { return null; }
+}
+function savePendingBudget(cid: string, p: { amount: number; effectiveYear: number } | null) {
+  if (!p) localStorage.removeItem(pendingBudgetKey(cid));
+  else localStorage.setItem(pendingBudgetKey(cid), JSON.stringify(p));
 }
 
 export const SpaceAgencyDialog = ({ campaign, onClose }: any) => {
