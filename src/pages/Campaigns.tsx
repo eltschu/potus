@@ -340,7 +340,7 @@ export default function Campaigns() {
           <div className="grid sm:grid-cols-3 gap-4">
             {[
               { key: "potus", icon: Crown, title: "President", subtitle: "of the United States", desc: "Command the executive branch. Run the world. Win re-election or get crushed.", color: "from-blue-600/20 to-red-600/20", accent: "🇺🇸", badge: null,
-                onClick: () => { setMode("potus"); setParty("Democratic"); setState("California"); setStep("form"); } },
+                onClick: () => { setMode("potus"); setParty("Democratic"); setState("California"); setStep("preset"); } },
               { key: "sec", icon: Briefcase, title: "Cabinet Secretary", subtitle: "serve the president", desc: "Run a department. Survive your boss's agenda — or get sacked on national TV.", color: "from-slate-500/20 to-amber-500/20", accent: "🏛️", badge: "BETA",
                 onClick: () => { setMode("secretary"); setParty("Democratic"); setState("California"); setStep("dept"); } },
               { key: "uk", icon: Crown, title: "Prime Minister", subtitle: "of the United Kingdom", desc: "Lead His Majesty's Government from No. 10. Cabinet, Commons, Crown.", color: "from-blue-700/20 to-rose-600/20", accent: "🇬🇧", badge: "NEW",
