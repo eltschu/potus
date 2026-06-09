@@ -42,7 +42,7 @@ export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
     const [{ data: u, error: uErr }, { data: cd }, { data: prem }] = await Promise.all([
       supabase.rpc("admin_list_users"),
       supabase.rpc("admin_list_access_codes"),
-      supabase.from("premium_users").select("user_id"),
+      (supabase as any).from("premium_users").select("user_id"),
     ]);
     if (uErr) toast.error(uErr.message);
     const premSet = new Set((prem || []).map((r: any) => r.user_id));
