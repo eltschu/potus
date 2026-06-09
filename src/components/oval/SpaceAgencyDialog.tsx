@@ -80,11 +80,17 @@ export const SpaceAgencyDialog = ({ campaign, onClose }: any) => {
   const [chatBusy, setChatBusy] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  const currentYear = useMemo(() => yearOf(campaign.start_year || 2026, campaign.current_week), [campaign.start_year, campaign.current_week]);
+  const defaultBudget = useMemo(() => defaultSpaceBudgetBillions(currentYear), [currentYear]);
+
   const [projects, setProjects] = useState<Project[]>(() => loadProjects(campaign.id));
   const [admin, setAdmin] = useState<AdminPick>(() => loadAdmin(campaign.id));
+  const [budget, setBudget] = useState<number>(() => loadBudget(campaign.id, defaultBudget));
+  const [pendingBudget, setPendingBudget] = useState<{ amount: number; effectiveYear: number } | null>(() => loadPendingBudget(campaign.id));
+  const [budgetDraft, setBudgetDraft] = useState<string>(String(budget));
   const [showAdminPicker, setShowAdminPicker] = useState(false);
 
-  // Auto-advance project progress to match current week
+  // Auto-advance project progress + apply pending budget on Jan 1 of effective year.
   useEffect(() => {
     setProjects(prev => {
       const updated = prev.map(p => {
@@ -96,7 +102,15 @@ export const SpaceAgencyDialog = ({ campaign, onClose }: any) => {
       saveProjects(campaign.id, updated);
       return updated;
     });
-  }, [campaign.current_week, campaign.id]);
+    if (pendingBudget && currentYear >= pendingBudget.effectiveYear) {
+      setBudget(pendingBudget.amount);
+      saveBudget(campaign.id, pendingBudget.amount);
+      setBudgetDraft(String(pendingBudget.amount));
+      savePendingBudget(campaign.id, null);
+      setPendingBudget(null);
+      toast.success(`Space budget for ${currentYear} set to $${pendingBudget.amount}B`);
+    }
+  }, [campaign.current_week, campaign.id, currentYear, pendingBudget]);
 
   useEffect(() => {
     supabase.from("chat_messages").select("*")
@@ -105,8 +119,27 @@ export const SpaceAgencyDialog = ({ campaign, onClose }: any) => {
       .then(({ data }: any) => setChat(data || []));
   }, [campaign.id]);
 
+  // Annual program cost commitment vs available budget
+  const annualCommitted = useMemo(() => {
+    return projects.filter(p => p.status === "active")
+      .reduce((sum, p) => sum + (p.budget_billions / Math.max(1, p.total_weeks / 52)), 0);
+  }, [projects]);
+
+  const setNextYearBudget = () => {
+    const amt = Math.max(0, Number(budgetDraft) || 0);
+    const next = { amount: amt, effectiveYear: currentYear + 1 };
+    savePendingBudget(campaign.id, next);
+    setPendingBudget(next);
+    toast.success(`$${amt}B queued for FY${currentYear + 1}. Takes effect Jan 1.`);
+  };
+
   const startProject = (tpl: typeof PROJECT_TEMPLATES[number]) => {
     if (!admin) { toast.error("Appoint a NASA Administrator first."); return; }
+    const annualCost = tpl.budget / Math.max(1, tpl.weeks / 52);
+    if (annualCommitted + annualCost > budget) {
+      toast.error(`Insufficient budget. ${tpl.label} needs ~$${annualCost.toFixed(1)}B/yr; you have $${(budget - annualCommitted).toFixed(1)}B free.`);
+      return;
+    }
     setBusy(tpl.key);
     const newProject: Project = {
       id: crypto.randomUUID(),
@@ -127,7 +160,7 @@ export const SpaceAgencyDialog = ({ campaign, onClose }: any) => {
       week: campaign.current_week,
       kind: "policy",
       title: `Space Program: Initiate ${tpl.label}`,
-      body: `${tpl.desc} Director: ${admin.name}. Est ${tpl.weeks} weeks, $${tpl.budget}B.`,
+      body: `${tpl.desc} Director: ${admin.name}. Est ${tpl.weeks} weeks, $${tpl.budget}B total (~$${annualCost.toFixed(1)}B/yr).`,
       category: "Space",
     } as any).then(() => {
       toast.success(`${tpl.label} initiated — ${tpl.weeks}wk program begun`);
