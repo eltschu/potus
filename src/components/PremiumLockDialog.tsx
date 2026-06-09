@@ -109,16 +109,38 @@ export const PremiumLockDialog = ({ feature, onClose }: { feature: string; onClo
                 </div>
                 <ul className="grid sm:grid-cols-2 gap-1.5 text-xs">
                   {[
+                    "♾️ Unlimited active careers (Premium: 5)",
+                    "25 week advances per 24h (Premium: 15)",
                     "Space Agency command center — satellites, Moon base, Mars",
                     "God Mode mod always unlocked",
-                    "Early-access features the week they ship",
-                    "Custom UI color (top bar, accents, your seal)",
+                    "Custom UI color — top bar, accents, your seal",
                     "Purple-gradient ULTIMATE skin",
                     "Priority everything",
                   ].map((p, i) => (
                     <li key={i} className="flex items-start gap-2"><Check className="w-3.5 h-3.5 text-[hsl(280_100%_80%)] shrink-0 mt-0.5" />{p}</li>
                   ))}
                 </ul>
+
+                {/* Early-access feature list — exclusive preview */}
+                <div className="mt-4 p-3 rounded-lg bg-black/30 border border-[hsl(280_90%_65%)]/30">
+                  <div className="text-[10px] uppercase tracking-[0.3em] text-[hsl(280_100%_85%)] mb-2 flex items-center gap-1.5">
+                    <Sparkles className="w-3 h-3" /> Early Access — shipping next for Ultimate
+                  </div>
+                  <ul className="grid sm:grid-cols-2 gap-1 text-[11px] text-white/85">
+                    {[
+                      "Lunar Base sim & Mars colony arc",
+                      "Custom presidential anthem on intro",
+                      "Multi-language ambassador chats",
+                      "AI press-conference replays + transcripts",
+                      "Third-term constitutional amendment",
+                      "Hidden archetypes: Defector, Mole, Whistleblower",
+                      "Live world-leader voice notes",
+                      "Cabinet ‘leak’ system & burn-book",
+                    ].map((p, i) => (
+                      <li key={i} className="flex items-start gap-1.5"><span className="text-[hsl(280_100%_75%)]">▸</span>{p}</li>
+                    ))}
+                  </ul>
+                </div>
                 <div className="flex items-center justify-between mt-4 gap-3 flex-wrap">
                   <div>
                     <div className="serif text-3xl font-black">$14.99<span className="text-sm font-normal opacity-80">/mo</span></div>
