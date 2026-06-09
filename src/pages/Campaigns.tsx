@@ -367,43 +367,96 @@ export default function Campaigns() {
       )}
 
       {step === "form" && (
-        <Card className="paper p-8 mb-8 seal-border">
-          <h2 className="serif text-2xl font-bold mb-2">
-            {mode === "uk" ? "Kiss Hands with the Monarch" : mode === "potus" ? "Take the Oath of Office" : `Confirmation Hearing — ${DEPT_LIST.find(d => d.key === deptKey)?.short}`}
-          </h2>
-          {mode === "secretary" && (
-            <p className="text-sm text-muted-foreground mb-4 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-accent" />
-              The president will be generated for you and will issue your weekly agenda.
-            </p>
-          )}
-          {mode === "uk" && (
-            <p className="text-sm text-muted-foreground mb-4 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-accent" />
-              You enter No. 10 as Prime Minister of the United Kingdom. Whitehall and the Cabinet will be generated for you.
-            </p>
-          )}
-          <form onSubmit={(e) => { e.preventDefault(); if (!name.trim()) { toast.error("Name required"); return; } if (mode === "potus") setStep("values"); else if (mode === "uk") setStep("values"); else create(e); }} className="space-y-4 max-w-lg">
+        <Card className="paper p-8 mb-8 seal-border rounded-2xl animate-fade-in">
+          <div className="text-center mb-6">
+            <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.35em] text-accent mb-2">
+              <Sparkles className="w-3 h-3 animate-glow-pulse" />
+              {mode === "uk" ? "Kiss Hands" : mode === "potus" ? "Take the Oath" : "Confirmation"}
+              <Sparkles className="w-3 h-3 animate-glow-pulse" />
+            </div>
+            <h2 className="serif text-3xl sm:text-4xl font-black">
+              {mode === "uk" ? "Enter No. 10" : mode === "potus" ? "Swear In" : `${DEPT_LIST.find(d => d.key === deptKey)?.short}`}
+            </h2>
+            {mode === "secretary" && (
+              <p className="text-sm text-muted-foreground mt-2 italic">The president will be generated for you and will issue your weekly agenda.</p>
+            )}
+            {mode === "uk" && (
+              <p className="text-sm text-muted-foreground mt-2 italic">You enter No. 10 as Prime Minister. Whitehall and the Cabinet will be generated for you.</p>
+            )}
+          </div>
+
+          <form
+            onSubmit={(e) => { e.preventDefault(); if (!name.trim()) { toast.error("Name required"); return; } if (mode === "potus") setStep("values"); else if (mode === "uk") setStep("values"); else create(e); }}
+            className="space-y-5 max-w-2xl mx-auto"
+          >
             <div>
-              <Label>{mode === "secretary" ? "Your name" : mode === "uk" ? "Prime Minister's name" : "President's name"}</Label>
-              <Input required value={name} onChange={e => setName(e.target.value)} placeholder={mode === "uk" ? "Rt. Hon. Alex Whitfield MP" : mode === "potus" ? "Jane Q. Liberty" : "Alex Morgan"} />
+              <Label className="text-xs uppercase tracking-wider text-muted-foreground">{mode === "secretary" ? "Your name" : mode === "uk" ? "Prime Minister's name" : "President's name"}</Label>
+              <Input required value={name} onChange={e => setName(e.target.value)} placeholder={mode === "uk" ? "Rt. Hon. Alex Whitfield MP" : mode === "potus" ? "Jane Q. Liberty" : "Alex Morgan"} className="rounded-lg text-lg serif h-12 mt-1" />
             </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label>{mode === "potus" ? "Party" : mode === "uk" ? "Party" : "Party affiliation"}</Label>
-                <select value={party} onChange={e => setParty(e.target.value)} className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
-                  {PARTIES.map(p => <option key={p}>{p}</option>)}
-                </select>
-              </div>
-              <div>
-                <Label>{isUK ? "Constituency region" : "Home state"}</Label>
-                <select value={state} onChange={e => setState(e.target.value)} className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
-                  {REGIONS.map(s => <option key={s}>{s}</option>)}
-                </select>
+
+            <div>
+              <Label className="text-xs uppercase tracking-wider text-muted-foreground">{mode === "potus" ? "Party" : mode === "uk" ? "Party" : "Party affiliation"}</Label>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-1">
+                {PARTIES.map(p => {
+                  const partyColor = p === "Democratic" || p === "Labour"
+                    ? "from-blue-600/20 to-blue-700/10 border-blue-600/50"
+                    : p === "Republican" || p === "Conservative"
+                    ? "from-red-600/20 to-red-700/10 border-red-600/50"
+                    : p === "Green"
+                    ? "from-green-600/20 to-green-700/10 border-green-600/50"
+                    : "from-accent/20 to-accent/5 border-accent/50";
+                  return (
+                    <button
+                      type="button"
+                      key={p}
+                      onClick={() => setParty(p)}
+                      className={`p-3 rounded-lg border-2 text-sm font-semibold transition-all hover:-translate-y-0.5 ${party === p ? `bg-gradient-to-br ${partyColor} shadow-md` : "border-border hover:border-accent/40"}`}
+                    >
+                      {p}
+                    </button>
+                  );
+                })}
               </div>
             </div>
+
+            <div>
+              <div className="flex items-end justify-between mb-1">
+                <Label className="text-xs uppercase tracking-wider text-muted-foreground">{isUK ? "Constituency region" : "Home state"}</Label>
+                <span className="text-xs text-accent font-semibold">
+                  {hoverState ? <span className="animate-fade-in">📍 {hoverState}</span> : <span className="opacity-60">Selected: {state}</span>}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-6 gap-1.5 p-2 bg-secondary/40 rounded-xl border border-border max-h-72 overflow-y-auto">
+                {REGIONS.map(s => {
+                  const isSel = state === s;
+                  const isHov = hoverState === s;
+                  return (
+                    <button
+                      type="button"
+                      key={s}
+                      onMouseEnter={() => setHoverState(s)}
+                      onMouseLeave={() => setHoverState(null)}
+                      onClick={() => { setState(s); setConfirmState(s); setTimeout(() => setConfirmState(null), 1200); }}
+                      className={`relative text-[11px] font-semibold px-2 py-2 rounded-md transition-all duration-200 border ${
+                        isSel
+                          ? "bg-gradient-to-br from-blue-600 via-white to-red-600 text-[hsl(220_85%_15%)] border-accent shadow-md scale-105"
+                          : isHov
+                          ? "bg-accent/30 border-accent/60 scale-105"
+                          : "bg-card border-border hover:bg-accent/10 hover:border-accent/40"
+                      }`}
+                    >
+                      {s.length > 12 ? s.split(" ").map(w => w[0]).join("") : s}
+                      {confirmState === s && (
+                        <span className="absolute -top-1 -right-1 text-[9px] bg-success text-success-foreground px-1 rounded-full animate-scale-in">✓</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="flex gap-3 pt-2">
-              <Button type="submit" disabled={busy} className="bg-gradient-presidential text-primary-foreground">
+              <Button type="submit" disabled={busy} className="bg-gradient-presidential text-primary-foreground rounded-full px-6">
                 {busy ? "Confirming…" : mode === "potus" ? "Next: Your values →" : "Accept the appointment"}
               </Button>
               <Button type="button" variant="ghost" onClick={() => setStep(mode === "secretary" ? "dept" : "mode")}>← Back</Button>
