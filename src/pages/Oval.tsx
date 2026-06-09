@@ -26,6 +26,8 @@ import { UNDialog } from "@/components/oval/UNDialog";
 import { InboxDialog } from "@/components/oval/InboxDialog";
 import { EventResponseDialog } from "@/components/oval/EventResponseDialog";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { PremiumLockDialog } from "@/components/PremiumLockDialog";
+import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { getLocale } from "@/lib/locale";
 
 export default function Oval() {
@@ -47,6 +49,8 @@ export default function Oval() {
   const [respondEvent, setRespondEvent] = useState<any | null>(null);
   const [unreadInbox, setUnreadInbox] = useState(0);
   const [rateLimited, setRateLimited] = useState(false);
+  const [premiumLock, setPremiumLock] = useState<string | null>(null);
+  const { isAdmin } = useIsAdmin();
 
   const load = async () => {
     if (!id) return;
@@ -86,6 +90,11 @@ export default function Oval() {
 
   const gameOver = campaign.game_status && campaign.game_status !== "active";
   const lock = (fn: () => void) => () => { if (adminView) { toast.error("Read-only: admin inspection mode"); return; } fn(); };
+  const premiumGate = (feature: string, fn: () => void) => () => {
+    if (adminView) { toast.error("Read-only: admin inspection mode"); return; }
+    if (!isAdmin) { setPremiumLock(feature); return; }
+    fn();
+  };
 
   return (
     <main className="min-h-screen pb-24">
@@ -141,13 +150,13 @@ export default function Oval() {
               <ActionTile icon={FileText} label="Issue Policy" desc={L.code === "UK" ? "Sign a directive or push legislation through Parliament." : "Sign an executive order or push legislation."} onClick={lock(() => setDecisionKind("policy"))} />
               <ActionTile icon={Megaphone} label="Address the Nation" desc={L.code === "UK" ? "Issue a statement or face the lobby press." : "Issue a statement or face the press corps."} onClick={lock(() => setStatementChooser(true))} />
               <ActionTile icon={Twitter} label="Twitter / X" desc="Tweet, read replies, see what they're saying." onClick={() => setOpenDialog("twitter")} highlight />
-              <ActionTile icon={Users} label={`${L.cabinetWord} & ${L.staffWord}`} desc={L.code === "UK" ? "Chat with Deputy PM, Chancellor, Foreign Secretary, CDS, more." : "Chat with VP, Sec. of State, Joint Chiefs, more."} onClick={() => setOpenDialog("cabinet")} />
+              <ActionTile icon={Users} label={`${L.cabinetWord} & ${L.staffWord}`} desc={L.code === "UK" ? "Chat with Deputy PM, Chancellor, Foreign Secretary, CDS, more." : "Chat with VP, Sec. of State, Joint Chiefs, more."} onClick={premiumGate("Cabinet & Staff", () => setOpenDialog("cabinet"))} premium={!isAdmin} />
               <ActionTile icon={Landmark} label={L.legislature} desc={L.code === "UK" ? `Seats, approval, deliver an address to ${L.legislature}.` : "Seats, approval, deliver State of the Union."} onClick={() => setOpenDialog("congress")} />
               <ActionTile icon={BarChart3} label="Economy & Stats" desc={`GDP, debt, inflation, polling, ${L.legislature.toLowerCase()}.`} onClick={() => setOpenDialog("stats")} />
               <ActionTile icon={Globe} label="Foreign Relations" desc="Chat with world heads of state — every nation." onClick={() => setOpenDialog("foreign")} />
               <ActionTile icon={Globe2} label="United Nations" desc="Sponsor resolutions, vote, brief your UN Ambassador." onClick={() => setOpenDialog("un")} />
               <ActionTile icon={Mail} label={`Inbox${unreadInbox > 0 ? ` (${unreadInbox})` : ""}`} desc="Messages from officials and world leaders." onClick={() => setOpenDialog("inbox")} highlight={unreadInbox > 0} />
-              <ActionTile icon={Crosshair} label="Situation Room" desc={L.code === "UK" ? "Order military action. Brief with COBR and the CDS." : "Order military action. Brief with the brass."} onClick={() => setOpenDialog("situation")} highlight />
+              <ActionTile icon={Crosshair} label="Situation Room" desc={L.code === "UK" ? "Order military action. Brief with COBR and the CDS." : "Order military action. Brief with the brass."} onClick={premiumGate("The Situation Room", () => setOpenDialog("situation"))} highlight premium={!isAdmin} />
               {campaign.campaign_mode && (
                 <ActionTile icon={Vote} label="Campaign HQ" desc="Hire staff, hold rallies, run ads. Win re-election." onClick={() => setOpenDialog("campaign")} highlight />
               )}
@@ -220,6 +229,7 @@ export default function Oval() {
       {respondEvent && <EventResponseDialog campaign={campaign} event={respondEvent} onClose={() => { setRespondEvent(null); load(); }} />}
 
       {gameOver && !showResult && <GameOverDialog status={campaign.game_status} election={latestElection} />}
+      {premiumLock && <PremiumLockDialog feature={premiumLock} onClose={() => setPremiumLock(null)} />}
 
       <AlertDialog open={rateLimited} onOpenChange={setRateLimited}>
         <AlertDialogContent>
@@ -238,10 +248,15 @@ export default function Oval() {
   );
 }
 
-function ActionTile({ icon: Icon, label, desc, onClick, highlight }: any) {
+function ActionTile({ icon: Icon, label, desc, onClick, highlight, premium }: any) {
   return (
     <button onClick={onClick}
-      className={`text-left paper p-4 rounded-md hover:shadow-presidential transition-all hover:-translate-y-0.5 group ${highlight ? "seal-border" : ""}`}>
+      className={`relative text-left paper p-4 rounded-md hover:shadow-presidential transition-all hover:-translate-y-0.5 group ${highlight ? "seal-border" : ""}`}>
+      {premium && (
+        <span className="absolute top-2 right-2 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-gradient-to-r from-[hsl(220_85%_30%)] via-white to-[hsl(0_75%_45%)] text-[hsl(220_85%_15%)] shadow border border-white/40">
+          🔒 Premium
+        </span>
+      )}
       <Icon className={`w-5 h-5 mb-2 ${highlight ? "text-accent" : "text-primary"}`} />
       <div className="font-semibold text-sm">{label}</div>
       <div className="text-xs text-muted-foreground mt-1">{desc}</div>
