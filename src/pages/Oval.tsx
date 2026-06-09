@@ -35,7 +35,7 @@ import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { useIsPremium } from "@/hooks/useIsPremium";
 import { useIsUltimate } from "@/hooks/useIsUltimate";
 import { getLocale } from "@/lib/locale";
-import { yearOf } from "@/lib/eras";
+import { yearOf, spaceProgramAvailable } from "@/lib/eras";
 import { useHighlightSettings } from "@/lib/uiSettings";
 
 export default function Oval() {
@@ -79,23 +79,43 @@ export default function Oval() {
   };
   useEffect(() => { load(); }, [id]);
 
+  const buildSpaceContext = (): string | undefined => {
+    try {
+      const projects = JSON.parse(localStorage.getItem(`space_projects_${id}`) || "[]");
+      const admin = JSON.parse(localStorage.getItem(`space_admin_${id}`) || "null");
+      const budget = Number(localStorage.getItem(`space_budget_${id}`)) || 0;
+      const active = projects.filter((p: any) => p.status === "active");
+      const completed = projects.filter((p: any) => p.status === "complete");
+      if (!admin && !active.length && !completed.length && !budget) return undefined;
+      return `SPACE AGENCY:
+  Administrator: ${admin?.name || "(vacant)"}
+  Annual budget: $${budget}B
+  Active programs: ${active.length ? active.map((p: any) => `${p.label} (${p.weeks_done}/${p.total_weeks}wk, $${p.budget_billions}B)`).join("; ") : "none"}
+  Completed: ${completed.length ? completed.map((p: any) => p.label).join("; ") : "none"}
+  Reference these in headlines/events when relevant (launches, tests, milestones, budget fights).`;
+    } catch { return undefined; }
+  };
+
   const advanceWeek = async () => {
     setAdvancing(true);
-    const n = realAdmin ? Math.max(1, Math.min(52, skipWeeks || 1)) : 1;
+    const n = realAdmin ? Math.max(1, Math.min(520, skipWeeks || 1)) : 1;
     try {
-      let lastData: any = null;
-      for (let i = 0; i < n; i++) {
-        const { data, error } = await supabase.functions.invoke("potus-ai", {
-          body: { action: "advance_week", campaign_id: id },
-        });
-        if (error) throw error;
-        if (data?.rate_limited) { setRateLimited(true); break; }
-        if (data?.error) throw new Error(data.error);
-        lastData = data;
+      if (realAdmin && n > 1) {
+        const targetWeek = (campaign.current_week || 1) + (n - 1);
+        const { error: upErr } = await supabase
+          .from("campaigns").update({ current_week: targetWeek }).eq("id", id);
+        if (upErr) throw upErr;
+        toast.info(`Fast-forwarded ${n - 1} week${n - 1 === 1 ? "" : "s"} — simulating final week now…`);
       }
-      if (lastData) {
-        setLatestResult(lastData.result);
-        setLatestElection(lastData.election || null);
+      const { data, error } = await supabase.functions.invoke("potus-ai", {
+        body: { action: "advance_week", campaign_id: id, extra_context: buildSpaceContext() },
+      });
+      if (error) throw error;
+      if (data?.rate_limited) { setRateLimited(true); }
+      else if (data?.error) throw new Error(data.error);
+      else {
+        setLatestResult(data.result);
+        setLatestElection(data.election || null);
         setShowResult(true);
       }
       await load();
@@ -204,17 +224,19 @@ export default function Oval() {
               {godOrAdmin && (
                 <ActionTile icon={Sparkles} label={mods.admin_mode ? "Admin Console" : "God Mode"} desc="Edit your stats. Bend the simulation." onClick={lock(() => setCheatOpen(true))} highlight />
               )}
-              <button
-                onClick={lock(() => { if (!isUltimate) { setPremiumLock({ feature: "Space Agency Command", tier: "ultimate" }); return; } setSpaceOpen(true); })}
-                className="relative text-left p-4 rounded-md transition-all hover:-translate-y-0.5 overflow-hidden bg-gradient-to-br from-[hsl(270_70%_25%)] via-[hsl(250_75%_30%)] to-[hsl(220_80%_30%)] text-white shadow-lg border-2 border-[hsl(280_90%_65%)]/50 hover:shadow-[0_0_30px_-6px_hsl(270_80%_55%/0.7)]"
-              >
-                <span className="absolute top-2 right-2 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-white/90 text-[hsl(270_80%_30%)]">
-                  {isUltimate ? "ULTIMATE" : "🔒 ULTIMATE"}
-                </span>
-                <Rocket className="w-5 h-5 mb-2 text-[hsl(280_100%_85%)]" />
-                <div className="font-black serif text-base">Space Agency</div>
-                <div className="text-xs text-white/80 mt-1">Launch satellites, build a Moon base, run deep-space ops.</div>
-              </button>
+              {spaceProgramAvailable(displayYear) && (
+                <button
+                  onClick={lock(() => { if (!isUltimate) { setPremiumLock({ feature: "Space Agency Command", tier: "ultimate" }); return; } setSpaceOpen(true); })}
+                  className="relative text-left p-4 rounded-md transition-all hover:-translate-y-0.5 overflow-hidden bg-gradient-to-br from-[hsl(270_70%_25%)] via-[hsl(250_75%_30%)] to-[hsl(220_80%_30%)] text-white shadow-lg border-2 border-[hsl(280_90%_65%)]/50 hover:shadow-[0_0_30px_-6px_hsl(270_80%_55%/0.7)]"
+                >
+                  <span className="absolute top-2 right-2 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-white/90 text-[hsl(270_80%_30%)]">
+                    {isUltimate ? "ULTIMATE" : "🔒 ULTIMATE"}
+                  </span>
+                  <Rocket className="w-5 h-5 mb-2 text-[hsl(280_100%_85%)]" />
+                  <div className="font-black serif text-base">Space Agency</div>
+                  <div className="text-xs text-white/80 mt-1">Launch satellites, build a Moon base, run deep-space ops.</div>
+                </button>
+              )}
             </div>
 
             <PendingDecisions decisions={decisions} onChange={load} />

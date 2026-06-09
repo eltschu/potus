@@ -1,12 +1,13 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Rocket, Satellite, Radio, Send, Loader2, Sparkles, Orbit, Telescope, Atom, UserCog, FlaskConical, CheckCircle2, Clock, Plus, X } from "lucide-react";
+import { Rocket, Satellite, Radio, Send, Loader2, Sparkles, Orbit, Telescope, Atom, UserCog, FlaskConical, CheckCircle2, Clock, Plus, X, DollarSign } from "lucide-react";
 import { toast } from "sonner";
 import { UltimateTag } from "@/components/UltimateTag";
+import { yearOf, defaultSpaceBudgetBillions } from "@/lib/eras";
 
 type Project = {
   id: string;
@@ -44,6 +45,8 @@ const ADMIN_CANDIDATES = [
 
 const projectsKey = (cid: string) => `space_projects_${cid}`;
 const adminKey = (cid: string) => `space_admin_${cid}`;
+const budgetKey = (cid: string) => `space_budget_${cid}`;
+const pendingBudgetKey = (cid: string) => `space_pending_budget_${cid}`;
 
 function loadProjects(cid: string): Project[] {
   try { return JSON.parse(localStorage.getItem(projectsKey(cid)) || "[]"); } catch { return []; }
@@ -57,6 +60,18 @@ function loadAdmin(cid: string): AdminPick {
 function saveAdmin(cid: string, a: AdminPick) {
   localStorage.setItem(adminKey(cid), JSON.stringify(a));
 }
+function loadBudget(cid: string, fallback: number): number {
+  const v = Number(localStorage.getItem(budgetKey(cid)));
+  return Number.isFinite(v) && v > 0 ? v : fallback;
+}
+function saveBudget(cid: string, b: number) { localStorage.setItem(budgetKey(cid), String(b)); }
+function loadPendingBudget(cid: string): { amount: number; effectiveYear: number } | null {
+  try { return JSON.parse(localStorage.getItem(pendingBudgetKey(cid)) || "null"); } catch { return null; }
+}
+function savePendingBudget(cid: string, p: { amount: number; effectiveYear: number } | null) {
+  if (!p) localStorage.removeItem(pendingBudgetKey(cid));
+  else localStorage.setItem(pendingBudgetKey(cid), JSON.stringify(p));
+}
 
 export const SpaceAgencyDialog = ({ campaign, onClose }: any) => {
   const [busy, setBusy] = useState<string | null>(null);
@@ -65,11 +80,17 @@ export const SpaceAgencyDialog = ({ campaign, onClose }: any) => {
   const [chatBusy, setChatBusy] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  const currentYear = useMemo(() => yearOf(campaign.start_year || 2026, campaign.current_week), [campaign.start_year, campaign.current_week]);
+  const defaultBudget = useMemo(() => defaultSpaceBudgetBillions(currentYear), [currentYear]);
+
   const [projects, setProjects] = useState<Project[]>(() => loadProjects(campaign.id));
   const [admin, setAdmin] = useState<AdminPick>(() => loadAdmin(campaign.id));
+  const [budget, setBudget] = useState<number>(() => loadBudget(campaign.id, defaultBudget));
+  const [pendingBudget, setPendingBudget] = useState<{ amount: number; effectiveYear: number } | null>(() => loadPendingBudget(campaign.id));
+  const [budgetDraft, setBudgetDraft] = useState<string>(String(budget));
   const [showAdminPicker, setShowAdminPicker] = useState(false);
 
-  // Auto-advance project progress to match current week
+  // Auto-advance project progress + apply pending budget on Jan 1 of effective year.
   useEffect(() => {
     setProjects(prev => {
       const updated = prev.map(p => {
@@ -81,7 +102,15 @@ export const SpaceAgencyDialog = ({ campaign, onClose }: any) => {
       saveProjects(campaign.id, updated);
       return updated;
     });
-  }, [campaign.current_week, campaign.id]);
+    if (pendingBudget && currentYear >= pendingBudget.effectiveYear) {
+      setBudget(pendingBudget.amount);
+      saveBudget(campaign.id, pendingBudget.amount);
+      setBudgetDraft(String(pendingBudget.amount));
+      savePendingBudget(campaign.id, null);
+      setPendingBudget(null);
+      toast.success(`Space budget for ${currentYear} set to $${pendingBudget.amount}B`);
+    }
+  }, [campaign.current_week, campaign.id, currentYear, pendingBudget]);
 
   useEffect(() => {
     supabase.from("chat_messages").select("*")
@@ -90,8 +119,27 @@ export const SpaceAgencyDialog = ({ campaign, onClose }: any) => {
       .then(({ data }: any) => setChat(data || []));
   }, [campaign.id]);
 
+  // Annual program cost commitment vs available budget
+  const annualCommitted = useMemo(() => {
+    return projects.filter(p => p.status === "active")
+      .reduce((sum, p) => sum + (p.budget_billions / Math.max(1, p.total_weeks / 52)), 0);
+  }, [projects]);
+
+  const setNextYearBudget = () => {
+    const amt = Math.max(0, Number(budgetDraft) || 0);
+    const next = { amount: amt, effectiveYear: currentYear + 1 };
+    savePendingBudget(campaign.id, next);
+    setPendingBudget(next);
+    toast.success(`$${amt}B queued for FY${currentYear + 1}. Takes effect Jan 1.`);
+  };
+
   const startProject = (tpl: typeof PROJECT_TEMPLATES[number]) => {
     if (!admin) { toast.error("Appoint a NASA Administrator first."); return; }
+    const annualCost = tpl.budget / Math.max(1, tpl.weeks / 52);
+    if (annualCommitted + annualCost > budget) {
+      toast.error(`Insufficient budget. ${tpl.label} needs ~$${annualCost.toFixed(1)}B/yr; you have $${(budget - annualCommitted).toFixed(1)}B free.`);
+      return;
+    }
     setBusy(tpl.key);
     const newProject: Project = {
       id: crypto.randomUUID(),
@@ -112,7 +160,7 @@ export const SpaceAgencyDialog = ({ campaign, onClose }: any) => {
       week: campaign.current_week,
       kind: "policy",
       title: `Space Program: Initiate ${tpl.label}`,
-      body: `${tpl.desc} Director: ${admin.name}. Est ${tpl.weeks} weeks, $${tpl.budget}B.`,
+      body: `${tpl.desc} Director: ${admin.name}. Est ${tpl.weeks} weeks, $${tpl.budget}B total (~$${annualCost.toFixed(1)}B/yr).`,
       category: "Space",
     } as any).then(() => {
       toast.success(`${tpl.label} initiated — ${tpl.weeks}wk program begun`);
@@ -169,7 +217,11 @@ export const SpaceAgencyDialog = ({ campaign, onClose }: any) => {
               <h2 className="text-lg font-bold tracking-wider bg-gradient-to-r from-[hsl(280_90%_80%)] via-white to-[hsl(220_90%_75%)] bg-clip-text text-transparent">SPACE AGENCY COMMAND</h2>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="px-3 py-1.5 rounded ring-1 ring-[hsl(270_60%_45%)] bg-[hsl(260_40%_14%)]">
+              <div className="text-[9px] uppercase tracking-widest text-[hsl(270_50%_70%)]">FY{currentYear} Budget</div>
+              <div className="text-xs font-bold text-[hsl(280_100%_88%)]">${budget}B <span className="text-[9px] text-zinc-400">· ${(budget - annualCommitted).toFixed(1)}B free</span></div>
+            </div>
             <div className="px-3 py-1.5 rounded ring-1 ring-[hsl(270_60%_45%)] bg-[hsl(260_40%_14%)]">
               <div className="text-[9px] uppercase tracking-widest text-[hsl(270_50%_70%)]">Admin</div>
               <div className="text-xs font-bold text-[hsl(280_100%_88%)]">{admin?.name || "— VACANT —"}</div>
@@ -178,6 +230,21 @@ export const SpaceAgencyDialog = ({ campaign, onClose }: any) => {
               <UserCog className="w-3 h-3 mr-1" />{admin ? "Replace" : "Appoint"}
             </Button>
           </div>
+        </div>
+
+        {/* Budget control bar */}
+        <div className="mx-4 mt-2 p-2 rounded border border-[hsl(270_50%_25%)] bg-[hsl(260_40%_11%)] flex items-center gap-2 flex-wrap text-xs">
+          <DollarSign className="w-3 h-3 text-[hsl(280_90%_75%)]" />
+          <span className="text-[10px] uppercase tracking-widest text-[hsl(270_50%_70%)]">FY{currentYear + 1} budget request ($B):</span>
+          <Input value={budgetDraft} onChange={e => setBudgetDraft(e.target.value)}
+            className="w-24 h-7 bg-[hsl(260_40%_14%)] border-[hsl(270_50%_30%)] text-zinc-100" />
+          <Button size="sm" onClick={setNextYearBudget} className="h-7 bg-gradient-to-br from-[hsl(270_70%_45%)] to-[hsl(220_80%_45%)] text-white">
+            Queue for FY{currentYear + 1}
+          </Button>
+          {pendingBudget && (
+            <span className="text-[10px] text-[hsl(280_90%_75%)]">⏱ ${pendingBudget.amount}B queued · effective {pendingBudget.effectiveYear}</span>
+          )}
+          <span className="ml-auto text-[10px] text-zinc-500 italic">Budget can only change for next fiscal year.</span>
         </div>
 
         <Tabs defaultValue="programs" className="flex-1 overflow-hidden flex flex-col">

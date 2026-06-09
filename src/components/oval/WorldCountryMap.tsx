@@ -1,8 +1,8 @@
 import { ComposableMap, Geographies, Geography } from "react-simple-maps";
+import { countryAliasesForYear } from "@/lib/eras";
 
 const GEO_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json";
 
-// Common topojson name → in-game actor.country normalization.
 const ALIASES: Record<string, string> = {
   "United States of America": "United States",
   "USA": "United States",
@@ -53,12 +53,14 @@ export const WorldCountryMap = ({ actors, conflicts, onSelect, year }: Props) =>
       .map((c) => (c.enemy || "").toLowerCase())
   );
 
+  const eraAlias = year ? countryAliasesForYear(year) : {};
+
   return (
     <div className="w-full bg-zinc-950 border border-zinc-800 rounded p-2">
       {year && (
         <div className="flex items-center justify-between gap-2 mb-2 px-2 py-1 rounded bg-amber-900/20 border border-amber-700/30 text-[10px] text-amber-300">
           <span className="font-bold tracking-wider">▸ INTEL MAP · {year}</span>
-          <span className="text-amber-400/70 italic">Relations &amp; actors reflect {year}. Borders shown are modern-day approximation.</span>
+          <span className="text-amber-400/70 italic">Labels reflect {year} (e.g. USSR, West Germany, Czechoslovakia). Borders approximated.</span>
         </div>
       )}
       <ComposableMap
@@ -71,10 +73,11 @@ export const WorldCountryMap = ({ actors, conflicts, onSelect, year }: Props) =>
           {({ geographies }) =>
             geographies.map((geo) => {
               const raw = geo.properties.name as string;
-              const country = norm(raw);
+              const modern = norm(raw);
+              const country = eraAlias[modern] || modern;
               const key = country.toLowerCase();
-              const actor = actorByCountry[key];
-              const inWar = warSet.has(key);
+              const actor = actorByCountry[key] || actorByCountry[modern.toLowerCase()];
+              const inWar = warSet.has(key) || warSet.has(modern.toLowerCase());
               const isSelf = key === "united states";
               const { fill, stroke } = tone(actor, inWar, isSelf);
               return (
