@@ -81,21 +81,28 @@ export default function Oval() {
 
   const advanceWeek = async () => {
     setAdvancing(true);
-    const n = realAdmin ? Math.max(1, Math.min(52, skipWeeks || 1)) : 1;
+    const n = realAdmin ? Math.max(1, Math.min(520, skipWeeks || 1)) : 1;
     try {
-      let lastData: any = null;
-      for (let i = 0; i < n; i++) {
-        const { data, error } = await supabase.functions.invoke("potus-ai", {
-          body: { action: "advance_week", campaign_id: id },
-        });
-        if (error) throw error;
-        if (data?.rate_limited) { setRateLimited(true); break; }
-        if (data?.error) throw new Error(data.error);
-        lastData = data;
+      // Admin skip: bump the clock first (no per-week simulation) so the AI doesn't
+      // generate 200 weeks of content. Then run ONE real advance to produce a result.
+      if (realAdmin && n > 1) {
+        const targetWeek = (campaign.current_week || 1) + (n - 1);
+        const { error: upErr } = await supabase
+          .from("campaigns")
+          .update({ current_week: targetWeek })
+          .eq("id", id);
+        if (upErr) throw upErr;
+        toast.info(`Fast-forwarded ${n - 1} week${n - 1 === 1 ? "" : "s"} — simulating final week now…`);
       }
-      if (lastData) {
-        setLatestResult(lastData.result);
-        setLatestElection(lastData.election || null);
+      const { data, error } = await supabase.functions.invoke("potus-ai", {
+        body: { action: "advance_week", campaign_id: id },
+      });
+      if (error) throw error;
+      if (data?.rate_limited) { setRateLimited(true); }
+      else if (data?.error) throw new Error(data.error);
+      else {
+        setLatestResult(data.result);
+        setLatestElection(data.election || null);
         setShowResult(true);
       }
       await load();
