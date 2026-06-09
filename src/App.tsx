@@ -6,6 +6,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import Auth from "./pages/Auth";
+import Landing from "./pages/Landing";
+import Demo from "./pages/Demo";
 import Campaigns from "./pages/Campaigns";
 import CampaignRouter from "./pages/CampaignRouter";
 import NotFound from "./pages/NotFound.tsx";
@@ -20,8 +22,10 @@ const App = () => (
       <BrowserRouter>
         <AuthProvider>
           <Routes>
+            <Route path="/" element={<Landing />} />
+            <Route path="/demo" element={<Demo />} />
             <Route path="/auth" element={<Auth />} />
-            <Route path="/" element={<ProtectedRoute><Campaigns /></ProtectedRoute>} />
+            <Route path="/campaigns" element={<ProtectedRoute><Campaigns /></ProtectedRoute>} />
             <Route path="/oval/:id" element={<ProtectedRoute><CampaignRouter /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
