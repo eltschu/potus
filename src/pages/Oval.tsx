@@ -162,12 +162,17 @@ export default function Oval() {
   };
   const mods = (campaign.mods || {}) as Record<string, boolean>;
   const godOrAdmin = !!mods.god_mode || !!mods.admin_mode;
+  // Election minigame: appears in a fixed 6-week window starting 26 weeks
+  // (≈6 months) before term ends, and disappears once played OR once the
+  // window closes (so it's gone after re-election or after the term ends
+  // without re-election). Window: [term_length - 26, term_length - 20].
+  const _term = campaign.term_length || 208;
   const electionEligible =
     !campaign.election_minigame_played &&
     mods.election_minigame !== false &&
     campaign.country !== "UK" &&
-    campaign.current_week >= (campaign.term_length || 208) - 26 &&
-    campaign.current_week <= (campaign.term_length || 208);
+    campaign.current_week >= _term - 26 &&
+    campaign.current_week <= _term - 20;
   const displayYear = yearOf(campaign.start_year || 2026, campaign.current_week);
 
   return (
