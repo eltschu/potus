@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Vote, MapPin, Trophy, Megaphone, Mic, Tv, Users, DollarSign, Sparkles, Loader2, Flag, AlertTriangle } from "lucide-react";
+import { Vote, MapPin, Trophy, Megaphone, Mic, Tv, Users, DollarSign, Loader2, Flag, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 
 type Action = {
