@@ -91,7 +91,7 @@ export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
 
   const togglePremium = async (u: AdminUser) => {
     const fn = u.is_premium ? "admin_revoke_premium" : "admin_grant_premium";
-    const { error } = await supabase.rpc(fn, { _user_id: u.user_id });
+    const { error } = await (supabase.rpc as any)(fn, { _user_id: u.user_id });
     if (error) return toast.error(error.message);
     toast.success(u.is_premium ? "Premium revoked." : "Premium gifted.");
     load();
