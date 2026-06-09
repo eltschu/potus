@@ -3166,7 +3166,7 @@ async function cabinetGroupChat(supabase: any, payload: any) {
 
   const { data: history } = await supabase
     .from("chat_messages").select("role, content, sender_name, sender_role")
-    .eq("campaign_id", campaign_id).eq("scope", "cabinet_group")
+    .eq("campaign_id", campaign_id).eq("scope", scope)
     .order("created_at", { ascending: true }).limit(60);
 
   // Memory: recent letters from any of these advisors to POTUS (so they keep
@@ -3183,7 +3183,7 @@ async function cabinetGroupChat(supabase: any, payload: any) {
     .join("\n") || "(no recent letters)";
 
   await supabase.from("chat_messages").insert({
-    campaign_id, role: "user", content: message, scope: "cabinet_group",
+    campaign_id, role: "user", content: message, scope,
     sender_name: c.president_name, sender_role: "President",
   });
 
@@ -3232,7 +3232,7 @@ CHARACTER FIDELITY (CRITICAL): Each advisor's view must come from THEIR specific
     if (!match) continue;
     validated.push({ name: match.name, role: match.role, content: r.content });
     await supabase.from("chat_messages").insert({
-      campaign_id, role: "assistant", content: r.content, scope: "cabinet_group",
+      campaign_id, role: "assistant", content: r.content, scope,
       sender_name: match.name, sender_role: match.role, cabinet_member_id: match.id,
     });
   }
