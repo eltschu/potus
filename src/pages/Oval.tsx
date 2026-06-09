@@ -54,7 +54,10 @@ export default function Oval() {
   const [unreadInbox, setUnreadInbox] = useState(0);
   const [rateLimited, setRateLimited] = useState(false);
   const [premiumLock, setPremiumLock] = useState<string | null>(null);
+  const [electionGame, setElectionGame] = useState(false);
+  const [cheatOpen, setCheatOpen] = useState(false);
   const { isAdmin } = useIsAdmin();
+  const { isPremium } = useIsPremium();
 
   const load = async () => {
     if (!id) return;
