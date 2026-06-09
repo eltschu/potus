@@ -591,10 +591,185 @@ export default function Campaigns() {
             ))}
           </div>
           <div className="mt-6 flex gap-2">
+            <Button onClick={() => setStep("year")} className="bg-gradient-presidential text-primary-foreground">
+              Next: Choose your year →
+            </Button>
+            <Button variant="ghost" onClick={() => setStep("cabinet")}>← Back</Button>
+            <Button variant="ghost" onClick={reset}>Cancel</Button>
+          </div>
+        </Card>
+      )}
+
+      {step === "preset" && (
+        <Card className="paper p-8 mb-8 seal-border rounded-2xl animate-fade-in relative overflow-hidden">
+          <div className="absolute inset-0 -z-0 bg-gradient-to-br from-blue-600/5 via-transparent to-red-600/5 pointer-events-none" />
+          <div className="text-center mb-6 relative">
+            <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.35em] text-accent mb-2">
+              <Sparkles className="w-3 h-3 animate-glow-pulse" /> Start Your Career <Sparkles className="w-3 h-3 animate-glow-pulse" />
+            </div>
+            <h2 className="serif text-4xl sm:text-5xl font-black bg-[linear-gradient(90deg,hsl(var(--foreground)),hsl(var(--accent)),hsl(var(--foreground)))] bg-[length:200%_100%] bg-clip-text text-transparent animate-shimmer">
+              Build Your Own — or Step Into History
+            </h2>
+            <p className="text-sm text-muted-foreground mt-3 italic">Forge an original POTUS, or take command as one of history's giants.</p>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-4 relative">
+            <button
+              type="button"
+              onClick={() => { setPresetKey(null); setName(""); setStartYear(2026); setStep("form"); }}
+              className="group relative paper p-6 rounded-xl text-left border-2 border-transparent hover:border-accent transition-all hover:-translate-y-1 hover:shadow-presidential overflow-hidden"
+            >
+              <div className="absolute inset-0 bg-gradient-to-br from-accent/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+              <Wand2 className="w-9 h-9 text-accent mb-3 relative" />
+              <h3 className="serif text-2xl font-bold relative">Build Your Own</h3>
+              <p className="text-sm text-muted-foreground mt-2 relative">Original name, party, values, cabinet. Full creative control. Free.</p>
+              <ChevronRight className="absolute bottom-4 right-4 w-5 h-5 text-muted-foreground group-hover:text-accent group-hover:translate-x-1 transition-all" />
+            </button>
+
+            <div className="paper p-6 rounded-xl border-2 border-accent/30 relative overflow-hidden">
+              <div className="absolute inset-0 bg-gradient-to-br from-[hsl(220_85%_20%)]/5 via-transparent to-[hsl(0_75%_45%)]/5 pointer-events-none" />
+              <div className="flex items-center gap-2 mb-3 relative">
+                <Star className="w-6 h-6 text-accent" />
+                <h3 className="serif text-2xl font-bold">Real President</h3>
+                {!isPremium && (
+                  <span className="ml-auto text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-gradient-to-r from-[hsl(220_85%_30%)] via-white to-[hsl(0_75%_45%)] text-[hsl(220_85%_15%)] shadow border border-white/40">
+                    🔒 Premium
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground mb-3 relative">Pre-wired era, stats, opening crises. Take office as a giant.</p>
+              <div className="grid grid-cols-2 gap-1.5 relative">
+                {POTUS_PRESETS.map(p => (
+                  <button
+                    key={p.key}
+                    type="button"
+                    onClick={() => {
+                      if (!isPremium) { setPremiumLock(`${p.shortName} Preset`); return; }
+                      applyPreset(p);
+                      setStep("mods");
+                    }}
+                    className="text-left p-2 rounded-md border border-border hover:border-accent hover:bg-accent/5 transition-all"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-base">{p.emoji}</span>
+                      <span className="text-[11px] font-bold">{p.shortName}</span>
+                      {!isPremium && <Lock className="w-2.5 h-2.5 ml-auto text-muted-foreground" />}
+                    </div>
+                    <div className="text-[10px] text-muted-foreground mt-0.5 line-clamp-1">{p.era}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-6 flex gap-2">
+            <Button variant="ghost" onClick={() => setStep("mode")}>← Back</Button>
+            <Button variant="ghost" onClick={reset}>Cancel</Button>
+          </div>
+        </Card>
+      )}
+
+      {step === "year" && (
+        <Card className="paper p-8 mb-8 seal-border rounded-2xl animate-fade-in relative overflow-hidden">
+          <div className="absolute -top-20 -right-20 w-72 h-72 bg-accent/10 rounded-full blur-3xl animate-glow-pulse pointer-events-none" />
+          <div className="text-center mb-6 relative">
+            <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.35em] text-accent mb-2">
+              <Calendar className="w-3 h-3" /> Set the Clock <Calendar className="w-3 h-3" />
+            </div>
+            <h2 className="serif text-4xl sm:text-5xl font-black">Choose Your Era</h2>
+            <p className="text-sm text-muted-foreground mt-3 italic">What year do you take the oath?</p>
+          </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 relative">
+            {ERA_YEARS.map(y => {
+              const locked = y.premium && !isPremium;
+              const sel = startYear === y.year;
+              return (
+                <button
+                  key={y.year}
+                  type="button"
+                  onClick={() => {
+                    if (locked) { setPremiumLock(`Historical Year ${y.year}`); return; }
+                    setStartYear(y.year);
+                  }}
+                  className={`relative text-left paper p-5 rounded-xl border-2 transition-all overflow-hidden ${
+                    sel ? "border-accent shadow-presidential -translate-y-0.5" : "border-transparent hover:border-accent/60"
+                  } ${locked ? "opacity-90" : "hover:-translate-y-0.5"}`}
+                >
+                  {locked && (
+                    <span className="absolute top-2 right-2 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-gradient-to-r from-[hsl(220_85%_30%)] via-white to-[hsl(0_75%_45%)] text-[hsl(220_85%_15%)] shadow border border-white/40">
+                      🔒 Premium
+                    </span>
+                  )}
+                  <div className="serif text-3xl font-black text-accent">{y.year}</div>
+                  <div className="font-bold text-sm mt-1">{y.label}</div>
+                  <p className="text-xs text-muted-foreground mt-1.5 leading-snug">{y.blurb}</p>
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-6 flex gap-2">
+            <Button onClick={() => setStep("mods")} className="bg-gradient-presidential text-primary-foreground">
+              Next: Mods & rules →
+            </Button>
+            <Button variant="ghost" onClick={() => setStep("scenario")}>← Back</Button>
+            <Button variant="ghost" onClick={reset}>Cancel</Button>
+          </div>
+        </Card>
+      )}
+
+      {step === "mods" && (
+        <Card className="paper p-8 mb-8 seal-border rounded-2xl animate-fade-in relative overflow-hidden">
+          <div className="absolute -bottom-20 -left-20 w-72 h-72 bg-primary/10 rounded-full blur-3xl animate-glow-pulse pointer-events-none" />
+          <div className="text-center mb-6 relative">
+            <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.35em] text-accent mb-2">
+              <Settings2 className="w-3 h-3" /> Final Step <Settings2 className="w-3 h-3" />
+            </div>
+            <h2 className="serif text-4xl sm:text-5xl font-black">Pick Your Mods</h2>
+            <p className="text-sm text-muted-foreground mt-3 italic">Bend the rules — or play it straight.</p>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3 relative">
+            {([
+              { key: "election_minigame", label: "Election Minigame", desc: "Last 6 months before the election trigger a swing-state sprint.", emoji: "🗳️", premium: false },
+              { key: "lucky_streak", label: "Lucky Streak", desc: "Every decision works out exactly as you'd hope. Geeky / chill mode.", emoji: "🍀", premium: false },
+              { key: "iron_will", label: "Iron Will", desc: "No approval losses from negative events. The country can't quit you.", emoji: "🛡️", premium: true },
+              { key: "speedrun", label: "Speedrun", desc: "AI is faster and snappier. Less reading, more deciding.", emoji: "⚡", premium: true },
+              { key: "god_mode", label: "God Mode", desc: "Cheat console in the Oval — edit your own stats live.", emoji: "✨", premium: true },
+              ...(isAdmin ? [{ key: "admin_mode" as const, label: "Admin Mode", desc: "Full god mode plus skip-weeks. Admins only.", emoji: "🛠️", premium: false }] : []),
+            ] as { key: keyof ModFlags; label: string; desc: string; emoji: string; premium: boolean }[]).map(m => {
+              const locked = m.premium && !isPremium;
+              const on = !!mods[m.key];
+              return (
+                <button
+                  key={m.key}
+                  type="button"
+                  onClick={() => {
+                    if (locked) { setPremiumLock(m.label); return; }
+                    setMods(s => ({ ...s, [m.key]: !on }));
+                  }}
+                  className={`relative text-left paper p-4 rounded-xl border-2 transition-all hover:-translate-y-0.5 overflow-hidden ${
+                    on ? "border-accent shadow-presidential bg-accent/5" : "border-transparent hover:border-accent/40"
+                  }`}
+                >
+                  {locked && (
+                    <span className="absolute top-2 right-2 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-gradient-to-r from-[hsl(220_85%_30%)] via-white to-[hsl(0_75%_45%)] text-[hsl(220_85%_15%)] shadow border border-white/40">
+                      🔒 Premium
+                    </span>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <span className="text-2xl">{m.emoji}</span>
+                    <span className="serif font-bold">{m.label}</span>
+                    {on && <span className="ml-auto text-[10px] font-black uppercase tracking-wider text-accent">ON</span>}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1.5">{m.desc}</p>
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-6 flex gap-2">
             <Button disabled={busy} onClick={(e) => create(e as any)} className="bg-gradient-presidential text-primary-foreground">
               {busy ? "Confirming…" : "I do solemnly swear"}
             </Button>
-            <Button variant="ghost" onClick={() => setStep("cabinet")}>← Back</Button>
+            <Button variant="ghost" onClick={() => setStep(presetKey ? "preset" : "year")}>← Back</Button>
             <Button variant="ghost" onClick={reset}>Cancel</Button>
           </div>
         </Card>
