@@ -620,7 +620,7 @@ export default function Campaigns() {
             ))}
           </div>
           <div className="mt-6 flex gap-2">
-            <Button onClick={() => setStep("scenario")} className="bg-gradient-presidential text-primary-foreground">
+            <Button onClick={() => setStep("year")} className="bg-gradient-presidential text-primary-foreground">
               Next: Choose your era →
             </Button>
             <Button variant="ghost" onClick={() => setStep("values")}>← Back</Button>
