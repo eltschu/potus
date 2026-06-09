@@ -931,21 +931,24 @@ export default function Campaigns() {
           </div>
           <div className="grid sm:grid-cols-2 gap-3 relative">
             {([
-              { key: "election_minigame", label: "Election Minigame", desc: "Last 6 months before the election trigger a swing-state sprint.", emoji: "🗳️", premium: false },
-              { key: "lucky_streak", label: "Lucky Streak", desc: "Every decision works out exactly as you'd hope. Geeky / chill mode.", emoji: "🍀", premium: false },
-              { key: "iron_will", label: "Iron Will", desc: "No approval losses from negative events. The country can't quit you.", emoji: "🛡️", premium: true },
-              { key: "speedrun", label: "Speedrun", desc: "AI is faster and snappier. Less reading, more deciding.", emoji: "⚡", premium: true },
-              { key: "god_mode", label: "God Mode", desc: "Cheat console in the Oval — edit your own stats live.", emoji: "✨", premium: true },
-              ...(isAdmin ? [{ key: "admin_mode" as const, label: "Admin Mode", desc: "Full god mode plus skip-weeks. Admins only.", emoji: "🛠️", premium: false }] : []),
-            ] as { key: keyof ModFlags; label: string; desc: string; emoji: string; premium: boolean }[]).map(m => {
-              const locked = m.premium && !isPremium;
+              { key: "election_minigame", label: "Election Minigame", desc: "Last 6 months before the election trigger a swing-state sprint.", emoji: "🗳️", premium: false, ultimate: false },
+              { key: "lucky_streak", label: "Lucky Streak", desc: "Every decision works out exactly as you'd hope. Geeky / chill mode.", emoji: "🍀", premium: false, ultimate: false },
+              { key: "iron_will", label: "Iron Will", desc: "No approval losses from negative events. The country can't quit you.", emoji: "🛡️", premium: true, ultimate: false },
+              { key: "speedrun", label: "Speedrun", desc: "AI is faster and snappier. Less reading, more deciding.", emoji: "⚡", premium: true, ultimate: false },
+              { key: "god_mode", label: "God Mode", desc: "Cheat console in the Oval — edit your own stats live. Ultimate only.", emoji: "✨", premium: false, ultimate: true },
+              ...(isAdmin ? [{ key: "admin_mode" as const, label: "Admin Mode", desc: "Full god mode plus skip-weeks. Admins only.", emoji: "🛠️", premium: false, ultimate: false }] : []),
+            ] as { key: keyof ModFlags; label: string; desc: string; emoji: string; premium: boolean; ultimate: boolean }[]).map(m => {
+              const lockedUlt = m.ultimate && !isUltimate;
+              const lockedPrem = m.premium && !isPremium;
+              const locked = lockedUlt || lockedPrem;
               const on = !!mods[m.key];
               return (
                 <button
                   key={m.key}
                   type="button"
                   onClick={() => {
-                    if (locked) { setPremiumLock({ feature: m.label }); return; }
+                    if (lockedUlt) { setPremiumLock({ feature: m.label, tier: "ultimate" }); return; }
+                    if (lockedPrem) { setPremiumLock({ feature: m.label }); return; }
                     setMods(s => ({ ...s, [m.key]: !on }));
                   }}
                   className={`relative text-left paper p-4 rounded-xl border-2 transition-all hover:-translate-y-0.5 overflow-hidden ${
@@ -953,8 +956,12 @@ export default function Campaigns() {
                   }`}
                 >
                   {locked && (
-                    <span className="absolute top-2 right-2 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-gradient-to-r from-[hsl(220_85%_30%)] via-white to-[hsl(0_75%_45%)] text-[hsl(220_85%_15%)] shadow border border-white/40">
-                      🔒 Premium
+                    <span className={`absolute top-2 right-2 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded shadow border ${
+                      lockedUlt
+                        ? "bg-gradient-to-r from-[hsl(270_80%_35%)] via-[hsl(250_85%_45%)] to-[hsl(220_85%_45%)] text-white border-[hsl(280_90%_70%)]/60"
+                        : "bg-gradient-to-r from-[hsl(45_95%_55%)] via-[hsl(40_100%_65%)] to-[hsl(35_95%_55%)] text-[hsl(30_60%_15%)] border-white/40"
+                    }`}>
+                      🔒 {lockedUlt ? "Ultimate" : "Premium"}
                     </span>
                   )}
                   <div className="flex items-center gap-2">
