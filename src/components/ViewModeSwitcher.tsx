@@ -1,6 +1,6 @@
 import { useViewMode } from "@/hooks/useViewMode";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
-import { Shield, Star, User, Eye } from "lucide-react";
+import { Shield, Star, User, Eye, Sparkles } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,13 +19,14 @@ export function ViewModeSwitcher({ compact = false }: { compact?: boolean }) {
 
   const cur =
     mode === "admin" ? { icon: Shield, label: "Admin", cls: "text-destructive" } :
+    mode === "ultimate" ? { icon: Sparkles, label: "Ultimate", cls: "text-[hsl(270_80%_65%)]" } :
     mode === "premium" ? { icon: Star, label: "Premium", cls: "text-accent" } :
     { icon: User, label: "Regular", cls: "text-muted-foreground" };
   const Icon = cur.icon;
 
   const pick = (m: typeof mode) => {
     setMode(m);
-    toast.success(`Viewing as ${m === "admin" ? "Admin" : m === "premium" ? "Premium user" : "Regular user"}`);
+    toast.success(`Viewing as ${m === "admin" ? "Admin" : m === "ultimate" ? "Ultimate user" : m === "premium" ? "Premium user" : "Regular user"}`);
   };
 
   return (
@@ -37,11 +38,14 @@ export function ViewModeSwitcher({ compact = false }: { compact?: boolean }) {
           {!compact && <span className="text-xs font-bold uppercase tracking-wider">{cur.label}</span>}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
+      <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel className="text-[10px] uppercase tracking-widest">View as…</DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => pick("admin")} className="gap-2">
           <Shield className="w-4 h-4 text-destructive" /> Admin (full powers)
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => pick("ultimate")} className="gap-2">
+          <Sparkles className="w-4 h-4 text-[hsl(270_80%_65%)]" /> Ultimate user
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => pick("premium")} className="gap-2">
           <Star className="w-4 h-4 text-accent" /> Premium user

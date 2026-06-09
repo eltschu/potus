@@ -26,9 +26,10 @@ export function useIsPremium() {
   }, [user, loading]);
 
   // Admins viewing as "regular" should see the regular experience.
+  // ULTIMATE implies Premium.
   let isPremium = dbPremium;
   if (realAdmin) {
-    if (mode === "admin" || mode === "premium") isPremium = true;
+    if (mode === "admin" || mode === "premium" || mode === "ultimate") isPremium = true;
     else isPremium = false;
   }
 
