@@ -3239,7 +3239,75 @@ CHARACTER FIDELITY (CRITICAL): Each advisor's view must come from THEIR specific
   return { ok: true, replies: validated };
 }
 
+// ============ WORLD-LEADER GROUP CHAT (Ultimate) ============
+async function worldGroupChat(supabase: any, payload: any) {
+  const { campaign_id, group_chat_id, message } = payload;
+  if (!group_chat_id) throw new Error("group_chat_id required");
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  if (!c) throw new Error("Not found");
 
+  const { data: mem } = await supabase.from("group_chat_members")
+    .select("member_id").eq("group_chat_id", group_chat_id).eq("member_kind", "world");
+  const ids = (mem || []).map((m: any) => m.member_id);
+  if (ids.length === 0) throw new Error("No foreign leaders in this group.");
+  const { data: leaders } = await supabase.from("world_actors")
+    .select("id, name, title, country, persona, relation, stance, kind").in("id", ids);
+  if (!leaders || leaders.length === 0) throw new Error("Leaders not found.");
+
+  const scope = `group:${group_chat_id}`;
+  const { data: history } = await supabase
+    .from("chat_messages").select("role, content, sender_name, sender_role")
+    .eq("campaign_id", campaign_id).eq("scope", scope)
+    .order("created_at", { ascending: true }).limit(60);
+
+  await supabase.from("chat_messages").insert({
+    campaign_id, role: "user", content: message, scope,
+    sender_name: c.president_name, sender_role: "President",
+  });
+
+  const sys = `You are running a MULTILATERAL CALL between the US President and several foreign leaders simultaneously. Each named leader replies INDIVIDUALLY (2-4 sentences) from their own national interest, persona, and current relation to the US. They may disagree, take sides against each other, posture, or propose deals. Pick 2-5 of the most relevant leaders for what POTUS just said — not all at once.
+
+LEADERS ON THE CALL (use these EXACT names):
+${leaders.map((l: any) => `- ${l.name} (${l.title}${l.country ? `, ${l.country}` : ""}) — relation ${l.relation}/100, ${l.stance}. ${l.persona}`).join("\n")}
+
+CONTEXT: US President ${c.president_name}, week ${c.current_week}, approval ${c.approval}.
+Active US events: ${JSON.stringify((c.active_events || []).slice(0,3))}.
+
+Strict in-character. Never speak as a composite. War only with extreme provocation — posture instead.`;
+
+  const tool = { type: "function", function: { name: "leader_replies", parameters: {
+    type: "object", properties: {
+      replies: { type: "array", minItems: 1, maxItems: 5, items: { type: "object", properties: {
+        leader_name: { type: "string" }, content: { type: "string" },
+      }, required: ["leader_name","content"] } },
+    }, required: ["replies"],
+  } } };
+
+  const historyMsgs = (history || []).map((h: any) => ({
+    role: h.role === "user" ? "user" : "assistant",
+    content: h.role === "user" ? h.content : `[${h.sender_name || "Leader"}] ${h.content}`,
+  }));
+
+  const result = await callAI([
+    { role: "system", content: sys }, ...historyMsgs,
+    { role: "user", content: `[President] ${message}` },
+  ], { tool });
+
+  const norm = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
+  const validated: any[] = [];
+  for (const r of (result.replies || []).slice(0, 5)) {
+    const wantName = norm(r.leader_name);
+    const match = leaders.find((l: any) => norm(l.name) === wantName)
+               || leaders.find((l: any) => norm(l.country || "").length && norm(l.country) === wantName);
+    if (!match) continue;
+    validated.push({ name: match.name, role: match.title, content: r.content });
+    await supabase.from("chat_messages").insert({
+      campaign_id, role: "assistant", content: r.content, scope,
+      sender_name: match.name, sender_role: match.title, world_actor_id: match.id,
+    });
+  }
+  return { ok: true, replies: validated };
+}
 
 async function worldChat(supabase: any, payload: any) {
   const { campaign_id, actor_id, message } = payload;
