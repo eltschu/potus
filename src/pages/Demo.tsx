@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { PresidentialSeal } from "@/components/PresidentialSeal";
-import { ArrowLeft, Eye, Twitter, Users, BarChart3, Globe, Building2, FastForward, FileText, Megaphone, Crosshair, Landmark, Vote, Mail, Globe2 } from "lucide-react";
+import { ArrowLeft, Eye, Twitter, Users, BarChart3, Globe, Building2, FastForward, FileText, Megaphone, Crosshair, Landmark, Vote, Mail, Globe2, Lock, Send } from "lucide-react";
 
 // Static read-only demo modeled on Trump's current (2026) administration.
 const DEMO = {
