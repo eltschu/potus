@@ -41,7 +41,18 @@ const DEMO = {
 
 const noop = () => toast.info("Demo mode — view only. Sign up to actually run the country.");
 
+type DemoModal = null | "statement" | "policy" | "situation" | "twitter" | "cabinet";
+
+function LockedFooter() {
+  return (
+    <div className="flex items-center gap-2 text-[11px] text-muted-foreground border-t pt-3 mt-3">
+      <Lock className="w-3 h-3" /> Read-only preview · <Link to="/auth" className="underline text-accent">Sign up to submit</Link>
+    </div>
+  );
+}
+
 export default function Demo() {
+  const [modal, setModal] = useState<DemoModal>(null);
   return (
     <main className="min-h-screen pb-24 bg-background">
       <header className="presidential-bg border-b border-accent/30 sticky top-0 z-30">
