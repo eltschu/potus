@@ -258,6 +258,8 @@ export default function Oval() {
 
       {gameOver && !showResult && <GameOverDialog status={campaign.game_status} election={latestElection} />}
       {premiumLock && <PremiumLockDialog feature={premiumLock} onClose={() => setPremiumLock(null)} />}
+      {electionGame && <ElectionMinigame campaign={campaign} onClose={() => setElectionGame(false)} onChange={load} />}
+      {cheatOpen && <CheatConsole campaign={campaign} isAdmin={!!mods.admin_mode} onClose={() => setCheatOpen(false)} onChange={load} />}
 
       <AlertDialog open={rateLimited} onOpenChange={setRateLimited}>
         <AlertDialogContent>
