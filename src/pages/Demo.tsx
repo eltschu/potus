@@ -115,19 +115,19 @@ export default function Demo() {
             </div>
             <div className="grid sm:grid-cols-2 gap-3">
               {[
-                { i: FileText, l: "Issue Policy", d: "Sign an EO or push legislation." },
-                { i: Megaphone, l: "Address the Nation", d: "Statement or press corps." },
-                { i: Twitter, l: "Twitter / X", d: "Tweet and read replies." },
-                { i: Users, l: "Cabinet & Staff", d: "Chat with VP, SecState, Joint Chiefs." },
+                { i: FileText, l: "Issue Policy", d: "Sign an EO or push legislation.", k: "policy" as const },
+                { i: Megaphone, l: "Address the Nation", d: "Statement or press corps.", k: "statement" as const },
+                { i: Twitter, l: "Twitter / X", d: "Tweet and read replies.", k: "twitter" as const },
+                { i: Users, l: "Cabinet & Staff", d: "Chat with VP, SecState, Joint Chiefs.", k: "cabinet" as const },
                 { i: Landmark, l: "Congress", d: "Seats, approval, State of the Union." },
                 { i: BarChart3, l: "Economy & Stats", d: "GDP, debt, inflation, polling." },
                 { i: Globe, l: "Foreign Relations", d: "Chat with world heads of state." },
                 { i: Globe2, l: "United Nations", d: "Sponsor resolutions, UN votes." },
                 { i: Mail, l: "Inbox", d: "Messages from officials and leaders." },
-                { i: Crosshair, l: "Situation Room", d: "Order military action.", hl: true },
+                { i: Crosshair, l: "Situation Room", d: "Order military action.", hl: true, k: "situation" as const },
                 { i: Vote, l: "Campaign HQ", d: "Hire staff, hold rallies.", hl: true },
               ].map(t => (
-                <button key={t.l} onClick={noop} className={`text-left paper p-4 rounded-md hover:shadow-presidential transition-all hover:-translate-y-0.5 ${t.hl ? "seal-border" : ""}`}>
+                <button key={t.l} onClick={() => t.k ? setModal(t.k) : noop()} className={`text-left paper p-4 rounded-md hover:shadow-presidential transition-all hover:-translate-y-0.5 ${t.hl ? "seal-border" : ""}`}>
                   <t.i className={`w-5 h-5 mb-2 ${t.hl ? "text-accent" : "text-primary"}`} />
                   <div className="font-semibold text-sm">{t.l}</div>
                   <div className="text-xs text-muted-foreground mt-1">{t.d}</div>
