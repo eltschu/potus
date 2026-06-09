@@ -8,36 +8,23 @@ export type HighlightSettings = {
   colorSecondary?: string; // for gradients (ultimate)
 };
 
-const DEFAULT: HighlightSettings = { enabled: true, color: "45 95% 55%" };
+// Ultimate default = purple/violet. Premium is forced to gold regardless of saved value.
+export const DEFAULT_HIGHLIGHTS: HighlightSettings = { enabled: true, color: "270 80% 65%", colorSecondary: "220 85% 55%" };
+export const PREMIUM_GOLD: HighlightSettings = { enabled: true, color: "45 95% 55%", colorSecondary: "42 90% 50%" };
 
 function read(): HighlightSettings {
   try {
     const raw = localStorage.getItem(KEY);
-    if (!raw) return DEFAULT;
-    return { ...DEFAULT, ...JSON.parse(raw) };
-  } catch { return DEFAULT; }
-}
-
-function applyToRoot(s: HighlightSettings) {
-  if (typeof document === "undefined") return;
-  const r = document.documentElement;
-  r.style.setProperty("--ui-accent", s.color);
-  r.style.setProperty("--ui-accent-2", s.colorSecondary || s.color);
+    if (!raw) return DEFAULT_HIGHLIGHTS;
+    return { ...DEFAULT_HIGHLIGHTS, ...JSON.parse(raw) };
+  } catch { return DEFAULT_HIGHLIGHTS; }
 }
 
 export function useHighlightSettings() {
   const [settings, setSettings] = useState<HighlightSettings>(read);
 
   useEffect(() => {
-    applyToRoot(settings);
-  }, [settings]);
-
-  useEffect(() => {
-    const onStorage = () => {
-      const next = read();
-      setSettings(next);
-      applyToRoot(next);
-    };
+    const onStorage = () => setSettings(read());
     window.addEventListener("storage", onStorage);
     window.addEventListener("ui-settings-changed", onStorage as any);
     return () => {
@@ -50,7 +37,6 @@ export function useHighlightSettings() {
     const merged = { ...read(), ...next };
     localStorage.setItem(KEY, JSON.stringify(merged));
     setSettings(merged);
-    applyToRoot(merged);
     window.dispatchEvent(new Event("ui-settings-changed"));
   }, []);
 
@@ -58,11 +44,11 @@ export function useHighlightSettings() {
 }
 
 export const HIGHLIGHT_PRESETS = [
-  { name: "Gold (Default)", value: "45 95% 55%" },
+  { name: "Violet (Default)", value: "270 80% 60%" },
   { name: "Patriot Red", value: "0 75% 50%" },
   { name: "Navy Blue", value: "220 85% 50%" },
   { name: "Emerald", value: "150 70% 45%" },
-  { name: "Violet", value: "270 80% 60%" },
+  { name: "Gold", value: "45 95% 55%" },
   { name: "Cyan", value: "190 90% 50%" },
   { name: "Rose", value: "340 85% 60%" },
   { name: "Amber", value: "30 95% 55%" },
