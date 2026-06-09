@@ -843,6 +843,7 @@ export type Database = {
           granted_at: string
           granted_by: string | null
           source: string
+          tier: string
           user_id: string
         }
         Insert: {
@@ -850,6 +851,7 @@ export type Database = {
           granted_at?: string
           granted_by?: string | null
           source?: string
+          tier?: string
           user_id: string
         }
         Update: {
@@ -857,6 +859,7 @@ export type Database = {
           granted_at?: string
           granted_by?: string | null
           source?: string
+          tier?: string
           user_id?: string
         }
         Relationships: []
@@ -1277,6 +1280,7 @@ export type Database = {
       }
       is_banned: { Args: { _user_id: string }; Returns: boolean }
       is_premium: { Args: { _user_id: string }; Returns: boolean }
+      is_ultimate: { Args: { _user_id: string }; Returns: boolean }
       redeem_access_code: { Args: { _code: string }; Returns: boolean }
       try_consume_week_advance: {
         Args: { _campaign_id: string }
