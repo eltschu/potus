@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PresidentialSeal } from "@/components/PresidentialSeal";
-import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2, Sparkles } from "lucide-react";
+import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2, Sparkles, Rocket } from "lucide-react";
 import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
 import { toast } from "sonner";
 import { DecisionPanel } from "@/components/oval/DecisionPanel";
@@ -28,10 +28,12 @@ import { InboxDialog } from "@/components/oval/InboxDialog";
 import { EventResponseDialog } from "@/components/oval/EventResponseDialog";
 import { ElectionMinigame } from "@/components/oval/ElectionMinigame";
 import { CheatConsole } from "@/components/oval/CheatConsole";
+import { SpaceAgencyDialog } from "@/components/oval/SpaceAgencyDialog";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { PremiumLockDialog } from "@/components/PremiumLockDialog";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { useIsPremium } from "@/hooks/useIsPremium";
+import { useIsUltimate } from "@/hooks/useIsUltimate";
 import { getLocale } from "@/lib/locale";
 import { yearOf } from "@/lib/eras";
 
@@ -57,8 +59,10 @@ export default function Oval() {
   const [premiumLock, setPremiumLock] = useState<string | null>(null);
   const [electionGame, setElectionGame] = useState(false);
   const [cheatOpen, setCheatOpen] = useState(false);
+  const [spaceOpen, setSpaceOpen] = useState(false);
   const { isAdmin } = useIsAdmin();
   const { isPremium } = useIsPremium();
+  const { isUltimate } = useIsUltimate();
 
   const load = async () => {
     if (!id) return;
