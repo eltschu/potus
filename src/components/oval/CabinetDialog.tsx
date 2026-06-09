@@ -24,7 +24,7 @@ const CATEGORIES_UK = [
   { key: "other", label: "Other" },
 ];
 
-export const CabinetDialog = ({ campaign, onClose, autoOpenSender }: any) => {
+export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupChats }: any) => {
   const [members, setMembers] = useState<any[]>([]);
   const [active, setActive] = useState<any | null>(null);
   const [chatting, setChatting] = useState(false);
@@ -167,8 +167,8 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender }: any) => {
             {(active || gcOpen) && <button onClick={() => { setActive(null); setChatting(false); setGcOpen(false); }}><ArrowLeft className="w-5 h-5" /></button>}
             {gcOpen ? `${getLocale(campaign.country).cabinetWord} Group Chat` : active ? `${active.name} · ${active.role}` : `${getLocale(campaign.country).cabinetWord} & ${getLocale(campaign.country).staffWord}`}
             {!active && !gcOpen && (
-              <Button size="sm" variant="outline" className="ml-auto" onClick={openGc}>
-                <Users className="w-4 h-4 mr-1.5" /> Group Chat
+              <Button size="sm" variant="outline" className="ml-auto" onClick={() => { if (onOpenGroupChats) { onClose(); setTimeout(() => onOpenGroupChats(), 0); } else { openGc(); } }}>
+                <Users className="w-4 h-4 mr-1.5" /> Group Chats
               </Button>
             )}
           </DialogTitle>
