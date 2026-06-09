@@ -234,6 +234,9 @@ export default function Campaigns() {
         mode: stableMode,
         values_positions: isPlayerHead ? values : {},
         cabinet_archetype: isPlayerHead ? archetype : "mixed",
+        start_year: startYear,
+        mods: isPlayerHead ? mods : {},
+        preset_key: isPlayerHead ? presetKey : null,
       };
       if (stableMode === "potus") {
         baseInsert.president_name = name;
