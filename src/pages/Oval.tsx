@@ -36,6 +36,7 @@ import { useIsPremium } from "@/hooks/useIsPremium";
 import { useIsUltimate } from "@/hooks/useIsUltimate";
 import { getLocale } from "@/lib/locale";
 import { yearOf } from "@/lib/eras";
+import { useHighlightSettings } from "@/lib/uiSettings";
 
 export default function Oval() {
   const { id } = useParams<{ id: string }>();
@@ -303,7 +304,7 @@ export default function Oval() {
 }
 
 function ActionTile({ icon: Icon, label, desc, onClick, highlight = true, premium }: any) {
-  const { settings } = require("@/lib/uiSettings").useHighlightSettings() as { settings: { enabled: boolean; color: string } };
+  const { settings } = useHighlightSettings();
   const on = highlight && settings.enabled;
   const style = on ? { boxShadow: `0 0 0 1.5px hsl(${settings.color} / 0.55), 0 4px 14px -6px hsl(${settings.color} / 0.45)`, borderColor: `hsl(${settings.color})` } : undefined;
   return (
