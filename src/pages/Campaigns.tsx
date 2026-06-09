@@ -45,6 +45,7 @@ type ModFlags = {
   election_minigame?: boolean;
   admin_mode?: boolean;
   air_force_one?: boolean;
+  hardcore?: boolean;
 };
 
 const ISSUES: { key: string; label: string; agree: string; disagree: string }[] = [
