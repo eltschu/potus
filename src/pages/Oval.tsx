@@ -195,6 +195,17 @@ export default function Oval() {
               {godOrAdmin && (
                 <ActionTile icon={Sparkles} label={mods.admin_mode ? "Admin Console" : "God Mode"} desc="Edit your stats. Bend the simulation." onClick={lock(() => setCheatOpen(true))} highlight />
               )}
+              <button
+                onClick={lock(() => { if (!isUltimate) { setPremiumLock("Space Agency (ULTIMATE tier)"); return; } setSpaceOpen(true); })}
+                className="relative text-left p-4 rounded-md transition-all hover:-translate-y-0.5 overflow-hidden bg-gradient-to-br from-[hsl(270_70%_25%)] via-[hsl(250_75%_30%)] to-[hsl(220_80%_30%)] text-white shadow-lg border-2 border-[hsl(280_90%_65%)]/50 hover:shadow-[0_0_30px_-6px_hsl(270_80%_55%/0.7)]"
+              >
+                <span className="absolute top-2 right-2 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-white/90 text-[hsl(270_80%_30%)]">
+                  {isUltimate ? "ULTIMATE" : "🔒 ULTIMATE"}
+                </span>
+                <Rocket className="w-5 h-5 mb-2 text-[hsl(280_100%_85%)]" />
+                <div className="font-black serif text-base">Space Agency</div>
+                <div className="text-xs text-white/80 mt-1">Launch satellites, build a Moon base, run deep-space ops.</div>
+              </button>
             </div>
 
             <PendingDecisions decisions={decisions} onChange={load} />
@@ -270,6 +281,7 @@ export default function Oval() {
       {premiumLock && <PremiumLockDialog feature={premiumLock} onClose={() => setPremiumLock(null)} />}
       {electionGame && <ElectionMinigame campaign={campaign} onClose={() => setElectionGame(false)} onChange={load} />}
       {cheatOpen && <CheatConsole campaign={campaign} isAdmin={!!mods.admin_mode} onClose={() => setCheatOpen(false)} onChange={load} />}
+      {spaceOpen && <SpaceAgencyDialog campaign={campaign} onClose={() => setSpaceOpen(false)} />}
 
       <AlertDialog open={rateLimited} onOpenChange={setRateLimited}>
         <AlertDialogContent>
