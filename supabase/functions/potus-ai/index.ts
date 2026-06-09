@@ -468,8 +468,8 @@ Deno.serve(async (req) => {
     }
 
     return await localeStore.run({ country }, async () => {
-      if (action === "seed_cabinet") return json(await seedCabinet(supabase, payload.campaign_id, payload.archetype, payload.values_positions));
-      if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id));
+      if (action === "seed_cabinet") return json(await seedCabinet(supabase, payload.campaign_id, payload.archetype, payload.values_positions, payload.historical_context, payload.preset_key));
+      if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id, payload.historical_context, payload.preset_key));
       if (action === "advance_week") return json(await advanceWeek(supabase, payload.campaign_id));
       if (action === "tweet_reactions") return json(await tweetReactions(supabase, payload));
       if (action === "cabinet_chat") return json(await cabinetChat(supabase, payload));
@@ -720,7 +720,7 @@ function computeValueStateApproval(vp: Record<string, string> | null | undefined
   return out;
 }
 
-async function seedCabinet(supabase: any, campaignId: string, archetype?: string, valuesPositions?: Record<string, string>) {
+async function seedCabinet(supabase: any, campaignId: string, archetype?: string, valuesPositions?: Record<string, string>, historicalContext?: string, presetKey?: string | null) {
   const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaignId).single();
   if (!c) throw new Error("Campaign not found");
 
@@ -751,7 +751,12 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
 
   const valuesSummary = summarizeValues(vp);
 
-  const sysSeed = `You generate plausible FICTIONAL ${nation} officials${isUK ? " — UK ministers / civil servants / military / intelligence chiefs" : ""}. Do NOT use the names of real living politicians, real cabinet members, celebrities, or other real public figures — invent original names every time. Match the ${leaderTitle}'s party for political appointees${isUK ? " (Labour / Conservative / Lib Dem / Reform UK / Green / SNP as appropriate)" : ""}. For institutional roles${isUK ? " (Speaker of the Commons, Bank of England Governor, Leader of the Opposition, Lord Chief Justice)" : " (Speaker, Fed Chair, Senate leaders, Chief Justice)"} use realistic balance.\n\nFIELD RULES (STRICT — do not invert these):\n- \`persona\`: a 2-4 WORD tagline only (e.g. "pragmatic war hawk", "${isUK ? "Treasury Orange Book wonk" : "Wall St technocrat"}", "populist firebrand"). NEVER a sentence. NEVER punctuation.\n- \`backstory\`: 2-3 SENTENCES with concrete career history${isUK ? " (e.g. Oxford PPE, Goldman, MoD, BBC, City law, Met Police)" : ""}, hometown${isUK ? " (UK city/constituency)" : ""}, ideology, quirks.\n\nCABINET STYLE — ${arche.toUpperCase()}: ${archeMeta.hint}`;
+  const isHistorical = !!presetKey;
+  const realNameRule = isHistorical
+    ? `THIS IS A HISTORICAL CAMPAIGN. Use the REAL people who actually served in this administration. Real VP, real SecState, real SecDef, real Chief of Staff, real AG, real Joint Chiefs Chair, etc. — accurate to the year. Do NOT invent names for these slots.`
+    : `Do NOT use the names of real living politicians, real cabinet members, celebrities, or other real public figures — invent original names every time.`;
+  const historyBlock = historicalContext ? `\n\nHISTORICAL CONTEXT (binding): ${historicalContext}` : "";
+  const sysSeed = `You generate ${isHistorical ? "HISTORICALLY ACCURATE" : "plausible FICTIONAL"} ${nation} officials${isUK ? " — UK ministers / civil servants / military / intelligence chiefs" : ""}. ${realNameRule} Match the ${leaderTitle}'s party for political appointees${isUK ? " (Labour / Conservative / Lib Dem / Reform UK / Green / SNP as appropriate)" : ""}. For institutional roles${isUK ? " (Speaker of the Commons, Bank of England Governor, Leader of the Opposition, Lord Chief Justice)" : " (Speaker, Fed Chair, Senate leaders, Chief Justice)"} use ${isHistorical ? "the actual person who held that role in the relevant year" : "realistic balance"}.${historyBlock}\n\nFIELD RULES (STRICT — do not invert these):\n- \`persona\`: a 2-4 WORD tagline only (e.g. "pragmatic war hawk", "${isUK ? "Treasury Orange Book wonk" : "Wall St technocrat"}", "populist firebrand"). NEVER a sentence. NEVER punctuation.\n- \`backstory\`: 2-3 SENTENCES with concrete career history${isUK ? " (e.g. Oxford PPE, Goldman, MoD, BBC, City law, Met Police)" : ""}, hometown${isUK ? " (UK city/constituency)" : ""}, ideology, quirks.\n\nCABINET STYLE — ${arche.toUpperCase()}: ${archeMeta.hint}`;
 
   const result = await callAI(
     injectLocale([
@@ -862,7 +867,7 @@ async function mirrorInboxToChat(supabase: any, inboxRow: any) {
 }
 
 
-async function seedWorld(supabase: any, campaignId: string) {
+async function seedWorld(supabase: any, campaignId: string, _historicalContext?: string, _presetKey?: string | null) {
   // IDEMPOTENT: never re-seed if any actors exist for this campaign.
   const { count } = await supabase.from("world_actors").select("id", { count: "exact", head: true }).eq("campaign_id", campaignId);
   if ((count ?? 0) > 0) return { ok: true, count, note: "already seeded" };

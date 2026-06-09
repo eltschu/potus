@@ -75,7 +75,7 @@ export default function Secretary({ campaign: campaignProp }: { campaign?: any }
       <header className={`${dept.theme.headerClass} sticky top-0 z-30 text-primary-foreground`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <button onClick={() => navigate("/")} className="text-primary-foreground/70 hover:text-primary-foreground shrink-0">
+            <button onClick={() => navigate("/campaigns")} className="text-primary-foreground/70 hover:text-primary-foreground shrink-0">
               <ArrowLeft className="w-5 h-5" />
             </button>
             <div className="text-3xl shrink-0">{dept.theme.sealEmoji}</div>

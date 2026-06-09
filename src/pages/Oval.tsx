@@ -118,7 +118,7 @@ export default function Oval() {
       <header className="presidential-bg border-b border-accent/30 sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <button onClick={() => navigate("/")} className="text-primary-foreground/70 hover:text-primary-foreground shrink-0">
+            <button onClick={() => navigate("/campaigns")} className="text-primary-foreground/70 hover:text-primary-foreground shrink-0">
               <ArrowLeft className="w-5 h-5" />
             </button>
             <PresidentialSeal className="w-10 h-10 shrink-0" />
@@ -181,7 +181,12 @@ export default function Oval() {
                 <ActionTile icon={Vote} label="Campaign HQ" desc="Hire staff, hold rallies, run ads. Win re-election." onClick={() => setOpenDialog("campaign")} highlight />
               )}
               {electionEligible && (
-                <ActionTile icon={Vote} label="Swing-State Sprint" desc="The election is weeks away. Run the final tour." onClick={lock(() => setElectionGame(true))} highlight />
+                <button onClick={lock(() => setElectionGame(true))} className="relative text-left p-4 rounded-md transition-all hover:-translate-y-0.5 overflow-hidden bg-gradient-to-br from-[hsl(220_85%_30%)] via-white to-[hsl(0_75%_45%)] text-[hsl(220_85%_15%)] shadow-lg border-2 border-white/40 hover:shadow-2xl">
+                  <span className="absolute top-2 right-2 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-white/80 text-[hsl(0_75%_35%)] animate-glow-pulse">ELECTION</span>
+                  <Vote className="w-5 h-5 mb-2" />
+                  <div className="font-black serif text-base">Swing-State Sprint</div>
+                  <div className="text-xs text-[hsl(220_85%_15%)]/80 mt-1">The election is weeks away. Run the final tour.</div>
+                </button>
               )}
               {godOrAdmin && (
                 <ActionTile icon={Sparkles} label={mods.admin_mode ? "Admin Console" : "God Mode"} desc="Edit your stats. Bend the simulation." onClick={lock(() => setCheatOpen(true))} highlight />
