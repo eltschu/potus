@@ -39,7 +39,7 @@ export default function Auth() {
   }, []);
 
   if (loading) return null;
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to="/campaigns" replace />;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,7 +66,7 @@ export default function Auth() {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
       }
-      navigate("/");
+      navigate("/campaigns");
     } catch (e: any) {
       toast.error(e.message ?? "Authentication failed");
     } finally {

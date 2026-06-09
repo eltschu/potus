@@ -816,6 +816,9 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
   };
 
   const launchNuke = async () => {
+    if (!campaign.is_premium_user_view) {
+      // gated below — check happens at click via window flag
+    }
     const warheads = mil.nuclear_warheads ?? 0;
     if (warheads <= 0) { toast.error("No nuclear warheads in arsenal."); return; }
     const justification = prompt(
