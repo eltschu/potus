@@ -714,6 +714,73 @@ export type Database = {
         }
         Relationships: []
       }
+      group_chat_members: {
+        Row: {
+          created_at: string
+          group_chat_id: string
+          id: string
+          member_id: string
+          member_kind: string
+        }
+        Insert: {
+          created_at?: string
+          group_chat_id: string
+          id?: string
+          member_id: string
+          member_kind: string
+        }
+        Update: {
+          created_at?: string
+          group_chat_id?: string
+          id?: string
+          member_id?: string
+          member_kind?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_chat_members_group_chat_id_fkey"
+            columns: ["group_chat_id"]
+            isOneToOne: false
+            referencedRelation: "group_chats"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      group_chats: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          id: string
+          name: string
+          scope: string
+          user_id: string
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          id?: string
+          name: string
+          scope?: string
+          user_id: string
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          id?: string
+          name?: string
+          scope?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_chats_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inbox_messages: {
         Row: {
           body: string
