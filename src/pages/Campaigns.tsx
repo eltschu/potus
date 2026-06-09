@@ -76,6 +76,7 @@ const SCENARIOS: Scenario[] = [
     desc: "Markets crashed weeks before inauguration. Unemployment surging, debt out of control.",
     statOverrides: { gdp_growth: -2.4, unemployment: 8.7, inflation: 6.5, consumer_confidence: 32, market_index: -18, national_debt_trillion: 38.2 },
     approval: 44,
+    years: [2009, 2026],
     events: [
       { title: "Banking Sector in Freefall", description: "Three regional banks collapsed last week. Treasury demands an emergency response.", severity: "critical" },
       { title: "Mass Layoffs Sweep the Rust Belt", description: "Major auto and steel employers announce 80,000+ job cuts.", severity: "high" },
@@ -85,6 +86,7 @@ const SCENARIOS: Scenario[] = [
     statOverrides: { gdp_growth: 8.1, unemployment: 1.9, inflation: 2.3, consumer_confidence: 71, market_index: 12 },
     relationOverrides: { "United Kingdom": 96, "Soviet Union": 60, Germany: 5, Japan: 4, France: 88 },
     approval: 66,
+    years: [1945],
     events: [
       { title: "Pacific Invasion Plans on Your Desk", description: "Joint Chiefs request a decision on Operation Downfall vs. continued bombing.", severity: "critical" },
       { title: "Manhattan Project Brief", description: "Oppenheimer reports the device is ready for the Trinity test.", severity: "critical" },
@@ -95,6 +97,7 @@ const SCENARIOS: Scenario[] = [
     statOverrides: { market_index: -4, consumer_confidence: 51 },
     relationOverrides: { "Soviet Union": 8, Cuba: 5, "United Kingdom": 88, France: 78, Germany: 70 },
     approval: 60,
+    years: [1963],
     events: [
       { title: "Soviet Missiles Spotted", description: "U-2 photos show medium-range nuclear missiles staging within strike range.", severity: "critical" },
       { title: "Berlin Crossing Closed", description: "East German guards seal the last corridor. Tanks face off at Checkpoint Charlie.", severity: "high" },
@@ -104,6 +107,7 @@ const SCENARIOS: Scenario[] = [
     statOverrides: { consumer_confidence: 40, market_index: -6 },
     relationOverrides: { "Saudi Arabia": 45, Israel: 78, Afghanistan: 5, Iraq: 10 },
     approval: 58,
+    years: [2001],
     events: [
       { title: "Coordinated Attacks Hit Three Cities", description: "Death toll rising. FBI requests sweeping surveillance powers.", severity: "critical" },
       { title: "Sleeper Cells Identified in Suburbs", description: "DHS demands warrantless detention authority.", severity: "high" },
@@ -112,6 +116,7 @@ const SCENARIOS: Scenario[] = [
   { key: "civil_unrest", label: "Civil Unrest", emoji: "🔥",
     desc: "Cities on fire. Polarization at historic highs. Half the country thinks you stole the election.",
     statOverrides: { consumer_confidence: 35 }, approval: 41,
+    years: [2026],
     events: [
       { title: "National Guard Deployed in 6 States", description: "Governors split on federal intervention. Protests turning violent.", severity: "critical" },
       { title: "Domestic Extremism Surges", description: "FBI warns of armed militias organizing openly.", severity: "high" },
@@ -120,6 +125,7 @@ const SCENARIOS: Scenario[] = [
     desc: "Soviet Union gone. America unrivaled. Surplus on the books, only opportunity ahead.",
     statOverrides: { gdp_growth: 3.8, unemployment: 4.1, inflation: 2.1, consumer_confidence: 73, market_index: 14 },
     relationOverrides: { Russia: 65, China: 55 }, approval: 60,
+    years: [1991],
     events: [
       { title: "Balkans on the Brink", description: "Ethnic cleansing reports out of Bosnia. UN paralyzed; allies look to Washington.", severity: "high" },
     ] },
@@ -127,6 +133,7 @@ const SCENARIOS: Scenario[] = [
     desc: "Populist mandate, trade wars on three fronts, the press at war with the West Wing.",
     statOverrides: { consumer_confidence: 49, market_index: 6 },
     relationOverrides: { China: 28, Mexico: 38, Canada: 70, "North Korea": 8 }, approval: 46,
+    years: [2017, 2026],
     events: [
       { title: "Travel Ban Litigation", description: "Federal judges block the executive order. Base wants escalation.", severity: "high" },
       { title: "China Tariff Retaliation", description: "Beijing slaps $50B in counter-tariffs on soybeans and Boeing.", severity: "moderate" },
@@ -136,6 +143,7 @@ const SCENARIOS: Scenario[] = [
     desc: "A novel pathogen is spreading fast. Hospitals overwhelmed, schools shuttered, public terrified.",
     statOverrides: { gdp_growth: -1.2, unemployment: 6.5, consumer_confidence: 38 },
     relationOverrides: { China: 25 }, approval: 48,
+    years: [2026],
     events: [
       { title: "Outbreak Declared National Emergency", description: "CDC reports exponential case growth in 14 states. ICU capacity at 90%.", severity: "critical" },
       { title: "Vaccine Race Underway", description: "Pharma giants compete for federal contracts.", severity: "high" },
@@ -145,6 +153,7 @@ const SCENARIOS: Scenario[] = [
     statOverrides: { market_index: -8, consumer_confidence: 42 },
     relationOverrides: { Russia: 12, China: 22, "United Kingdom": 88, France: 84, Germany: 80, Japan: 86 },
     approval: 55,
+    years: [2026],
     events: [
       { title: "Russian Forces Cross NATO Border", description: "Article 5 invoked. Allies demand US troop commitments within 72 hours.", severity: "critical" },
       { title: "Chinese Naval Buildup in Taiwan Strait", description: "Pacific Command requests rules of engagement.", severity: "critical" },
@@ -152,6 +161,7 @@ const SCENARIOS: Scenario[] = [
   { key: "climate", label: "Climate Catastrophe", emoji: "🌪️", premium: true,
     desc: "Once-a-century storms every month. Coastal cities flooding, breadbaskets drying, refugees in the millions.",
     statOverrides: { gdp_growth: -0.4, consumer_confidence: 39, market_index: -5 }, approval: 50,
+    years: [2026],
     events: [
       { title: "Cat-6 Hurricane Strikes Gulf Coast", description: "Three states declare emergency. FEMA already overstretched.", severity: "critical" },
       { title: "Western Mega-Drought", description: "Lake Mead at dead pool. Seven states demand federal water rationing.", severity: "high" },
@@ -160,6 +170,7 @@ const SCENARIOS: Scenario[] = [
     desc: "Coordinated cyberattack just took down the grid, banks, and 911 across half the country.",
     statOverrides: { market_index: -14, consumer_confidence: 30 },
     relationOverrides: { Russia: 10, China: 18, "North Korea": 5 }, approval: 49,
+    years: [2026],
     events: [
       { title: "East Coast Grid Dark", description: "NSA traces attack to a state actor. The Pentagon wants kinetic options on the table.", severity: "critical" },
       { title: "Banking System Frozen", description: "ATMs offline for 48 hours. Treasury fears bank runs when systems reboot.", severity: "critical" },
@@ -167,6 +178,7 @@ const SCENARIOS: Scenario[] = [
   { key: "asteroid", label: "Planet Killer Inbound", emoji: "☄️", premium: true,
     desc: "NASA confirmed last night: a 2km object will impact Earth in 18 months. You haven't told the public.",
     statOverrides: { market_index: -2, consumer_confidence: 60 }, approval: 62,
+    years: [2026],
     events: [
       { title: "Classified NASA Briefing", description: "Probability of impact: 97%. Decision needed on disclosure and deflection.", severity: "critical" },
       { title: "Russia and China Want In", description: "Foreign intel picked up the signal. They demand a joint mission — or they'll go public.", severity: "high" },
@@ -174,6 +186,7 @@ const SCENARIOS: Scenario[] = [
   { key: "civil_war_2", label: "Second Civil War", emoji: "🏴", premium: true,
     desc: "Three states have refused federal court orders. Militias controlling counties. The Republic is fraying.",
     statOverrides: { consumer_confidence: 24, market_index: -22 }, approval: 38,
+    years: [2026],
     events: [
       { title: "Texas Mobilizes State Guard", description: "Governor orders troops to block federal agents. Standoff at the border.", severity: "critical" },
       { title: "Joint Chiefs Request Clarity", description: "Pentagon brass quietly asks who they're supposed to obey if it comes to that.", severity: "critical" },
