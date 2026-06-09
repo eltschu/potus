@@ -359,6 +359,9 @@ export default function Campaigns() {
         </div>
         <div className="flex items-center gap-2">
           <ViewModeSwitcher compact />
+          <Button variant="outline" size="icon" onClick={() => setShowSettings(true)} title="UI Settings">
+            <Settings2 className="w-4 h-4" />
+          </Button>
           {realAdmin && (
             <Button variant="outline" onClick={() => setShowAdmin(true)} className="border-accent text-accent hover-scale">
               <Shield className="w-4 h-4 mr-2" />Admin Console
@@ -367,6 +370,7 @@ export default function Campaigns() {
           <Button variant="ghost" onClick={signOut}><LogOut className="w-4 h-4 mr-2" />Sign out</Button>
         </div>
       </header>
+      <HighlightSettingsDialog open={showSettings} onClose={() => setShowSettings(false)} />
       {showAdmin && <AdminPanel onClose={() => setShowAdmin(false)} />}
       {premiumLock && <PremiumLockDialog feature={premiumLock} onClose={() => setPremiumLock(null)} />}
 
