@@ -99,9 +99,18 @@ export default function Oval() {
   const lock = (fn: () => void) => () => { if (adminView) { toast.error("Read-only: admin inspection mode"); return; } fn(); };
   const premiumGate = (feature: string, fn: () => void) => () => {
     if (adminView) { toast.error("Read-only: admin inspection mode"); return; }
-    if (!isAdmin) { setPremiumLock(feature); return; }
+    if (!isPremium) { setPremiumLock(feature); return; }
     fn();
   };
+  const mods = (campaign.mods || {}) as Record<string, boolean>;
+  const godOrAdmin = !!mods.god_mode || !!mods.admin_mode;
+  const electionEligible =
+    !campaign.election_minigame_played &&
+    mods.election_minigame !== false &&
+    campaign.country !== "UK" &&
+    campaign.current_week >= (campaign.term_length || 208) - 26 &&
+    campaign.current_week <= (campaign.term_length || 208);
+  const displayYear = yearOf(campaign.start_year || 2026, campaign.current_week);
 
   return (
     <main className="min-h-screen pb-24">
