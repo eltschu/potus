@@ -39,12 +39,15 @@ export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
 
   const load = async () => {
     setLoading(true);
-    const [{ data: u, error: uErr }, { data: cd }] = await Promise.all([
+    const [{ data: u, error: uErr }, { data: cd }, { data: prem }] = await Promise.all([
       supabase.rpc("admin_list_users"),
       supabase.rpc("admin_list_access_codes"),
+      supabase.from("premium_users").select("user_id"),
     ]);
     if (uErr) toast.error(uErr.message);
-    setUsers((u as AdminUser[]) || []);
+    const premSet = new Set((prem || []).map((r: any) => r.user_id));
+    const users = ((u as AdminUser[]) || []).map(x => ({ ...x, is_premium: premSet.has(x.user_id) }));
+    setUsers(users);
     setCodes((cd as AccessCode[]) || []);
     setLoading(false);
   };
