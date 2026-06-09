@@ -302,16 +302,19 @@ export default function Oval() {
   );
 }
 
-function ActionTile({ icon: Icon, label, desc, onClick, highlight, premium }: any) {
+function ActionTile({ icon: Icon, label, desc, onClick, highlight = true, premium }: any) {
+  const { settings } = require("@/lib/uiSettings").useHighlightSettings() as { settings: { enabled: boolean; color: string } };
+  const on = highlight && settings.enabled;
+  const style = on ? { boxShadow: `0 0 0 1.5px hsl(${settings.color} / 0.55), 0 4px 14px -6px hsl(${settings.color} / 0.45)`, borderColor: `hsl(${settings.color})` } : undefined;
   return (
-    <button onClick={onClick}
-      className={`relative text-left paper p-4 rounded-md hover:shadow-presidential transition-all hover:-translate-y-0.5 group ${highlight ? "seal-border" : ""}`}>
+    <button onClick={onClick} style={style}
+      className={`relative text-left paper p-4 rounded-md hover:shadow-presidential transition-all hover:-translate-y-0.5 group ${on ? "border" : ""}`}>
       {premium && (
         <span className="absolute top-2 right-2 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-gradient-to-r from-[hsl(220_85%_30%)] via-white to-[hsl(0_75%_45%)] text-[hsl(220_85%_15%)] shadow border border-white/40">
           🔒 Premium
         </span>
       )}
-      <Icon className={`w-5 h-5 mb-2 ${highlight ? "text-accent" : "text-primary"}`} />
+      <Icon className="w-5 h-5 mb-2" style={on ? { color: `hsl(${settings.color})` } : undefined} />
       <div className="font-semibold text-sm">{label}</div>
       <div className="text-xs text-muted-foreground mt-1">{desc}</div>
     </button>
