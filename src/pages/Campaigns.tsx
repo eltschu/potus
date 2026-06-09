@@ -732,6 +732,26 @@ export default function Campaigns() {
                 </button>
               );
             })}
+
+            {/* Custom Scenario — Ultimate only */}
+            <button
+              type="button"
+              onClick={() => {
+                if (!isUltimate) { setPremiumLock({ feature: "Custom Scenario Builder", tier: "ultimate" }); return; }
+                setCustomScenarioOpen(true);
+              }}
+              className={`relative p-5 rounded-md text-left transition-all border-2 overflow-hidden ${scenarioKey === "__custom__" ? "border-[hsl(280_90%_65%)] shadow-[0_0_30px_-6px_hsl(270_80%_55%/0.6)]" : "border-transparent hover:border-[hsl(280_90%_65%)]/60"} bg-gradient-to-br from-[hsl(270_60%_15%)] via-[hsl(250_60%_20%)] to-[hsl(220_70%_22%)] text-white`}
+            >
+              <span className="absolute top-2 right-2 text-[9px] font-black uppercase tracking-[0.2em] px-1.5 py-0.5 rounded-full bg-gradient-to-r from-[hsl(280_90%_60%)] to-[hsl(220_85%_55%)] text-white ring-1 ring-white/30 shadow">
+                ✦ Ultimate
+              </span>
+              <div className="text-3xl mb-2">✍️</div>
+              <div className="serif font-bold">Write Your Own</div>
+              <div className="text-xs text-white/70 mt-1">Describe any starting world. AI seeds events, relations, and crises to match.</div>
+              {scenarioKey === "__custom__" && customScenario && (
+                <div className="mt-2 text-[10px] uppercase tracking-wider text-[hsl(280_100%_80%)] font-semibold">✓ "{customScenario.slice(0, 50)}{customScenario.length > 50 ? "…" : ""}"</div>
+              )}
+            </button>
           </div>
           <div className="mt-6 flex gap-2">
             <Button onClick={() => setStep("mods")} className="bg-gradient-presidential text-primary-foreground">
