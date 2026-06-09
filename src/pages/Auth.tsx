@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
 import { PresidentialSeal } from "@/components/PresidentialSeal";
+import { Sparkles } from "lucide-react";
 
 const QUOTES: { text: string; author: string }[] = [
   { text: "The buck stops here.", author: "Harry S. Truman" },
@@ -65,8 +66,6 @@ export default function Auth() {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
       }
-      // Trigger the intro splash on /
-      sessionStorage.setItem("potus-intro", "1");
       navigate("/");
     } catch (e: any) {
       toast.error(e.message ?? "Authentication failed");
@@ -79,7 +78,7 @@ export default function Auth() {
 
   return (
     <main className="min-h-screen grid lg:grid-cols-2 relative overflow-hidden">
-      {/* Animated background — ambient orbs + grid */}
+      {/* Animated background */}
       <div className="pointer-events-none absolute inset-0 -z-10">
         <div className="absolute -top-40 -left-40 w-[600px] h-[600px] rounded-full bg-accent/20 blur-3xl animate-glow-pulse" />
         <div className="absolute top-1/3 -right-40 w-[500px] h-[500px] rounded-full bg-primary/20 blur-3xl animate-glow-pulse" style={{ animationDelay: "2s" }} />
@@ -93,30 +92,46 @@ export default function Auth() {
           <div className="absolute -top-20 -right-20 w-96 h-96 rounded-full bg-accent blur-3xl animate-glow-pulse" />
           <div className="absolute bottom-0 -left-20 w-96 h-96 rounded-full bg-primary-foreground blur-3xl animate-glow-pulse" style={{ animationDelay: "1.5s" }} />
         </div>
-        {/* Faint rotating seal in background */}
         <div className="absolute inset-0 flex items-center justify-center opacity-[0.06] pointer-events-none">
           <PresidentialSeal className="w-[520px] h-[520px] animate-spin-slow" />
         </div>
 
         <div className="relative animate-slide-up">
           <div className="animate-float inline-block">
-            <PresidentialSeal className="w-20 h-20 drop-shadow-[0_0_24px_hsl(42_90%_60%/0.4)]" />
+            <PresidentialSeal className="w-16 h-16 drop-shadow-[0_0_24px_hsl(42_90%_60%/0.4)]" />
           </div>
-          <h1 className="serif text-5xl font-bold mt-8 text-primary-foreground leading-tight">
-            <span className="bg-[linear-gradient(90deg,hsl(38_32%_96%),hsl(42_90%_70%),hsl(38_32%_96%))] bg-[length:200%_100%] bg-clip-text text-transparent animate-shimmer">
-              The Oval
-            </span>
-            <br />Office
-          </h1>
-          <p className="text-primary-foreground/70 mt-4 max-w-md">
-            An AI-driven simulation of the American presidency. Govern. Tweet. Survive.
-          </p>
+          {/* Majestic title — same treatment as career selection */}
+          <div className="relative mt-8">
+            <div className="pointer-events-none absolute inset-0 -top-6 -left-10">
+              <div className="w-[420px] h-[180px] bg-accent/20 blur-3xl rounded-full animate-glow-pulse" />
+            </div>
+            <div className="relative inline-flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.4em] text-accent mb-4">
+              <span className="h-px w-10 bg-accent/60" />
+              <Sparkles className="w-3 h-3 animate-glow-pulse" />
+              Lead the Free World
+              <Sparkles className="w-3 h-3 animate-glow-pulse" />
+              <span className="h-px w-10 bg-accent/60" />
+            </div>
+            <h1 className="relative serif text-6xl xl:text-7xl font-black leading-[0.95] tracking-tight">
+              <span className="block bg-[linear-gradient(90deg,hsl(38_32%_96%),hsl(42_90%_70%),hsl(38_32%_96%))] bg-[length:200%_100%] bg-clip-text text-transparent animate-shimmer drop-shadow">
+                The Oval
+              </span>
+              <span className="block italic bg-[linear-gradient(90deg,hsl(42_90%_70%),hsl(0_75%_55%),hsl(42_90%_70%))] bg-[length:200%_100%] bg-clip-text text-transparent animate-shimmer" style={{ animationDelay: "1s" }}>
+                Office.
+              </span>
+            </h1>
+            <div className="flex items-center gap-3 mt-5">
+              <div className="h-px w-12 bg-gradient-to-r from-transparent to-accent/60" />
+              <p className="text-sm text-primary-foreground/70 italic serif">An AI-driven simulation of the American presidency.</p>
+              <div className="h-px w-12 bg-gradient-to-l from-transparent to-accent/60" />
+            </div>
+          </div>
         </div>
 
         {/* Rotating presidential quote */}
         <div className="relative max-w-md min-h-[140px]">
           <div key={quoteIdx} className="animate-quote-in">
-            <div className="text-accent/70 text-3xl serif leading-none mb-2">“</div>
+            <div className="text-accent/70 text-4xl serif leading-none mb-2">“</div>
             <blockquote className="serif text-xl italic text-primary-foreground/85">
               {q.text}
             </blockquote>
@@ -140,7 +155,7 @@ export default function Auth() {
 
       {/* Form panel */}
       <section className="flex items-center justify-center p-6 sm:p-12 relative">
-        <Card className="w-full max-w-md p-8 paper relative seal-border animate-scale-in">
+        <Card className="w-full max-w-md p-8 paper relative seal-border animate-scale-in rounded-2xl">
           <div className="lg:hidden flex justify-center mb-4">
             <div className="animate-float">
               <PresidentialSeal className="w-14 h-14" />
@@ -155,11 +170,11 @@ export default function Auth() {
           <form onSubmit={submit} className="space-y-4">
             <div>
               <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="potus@whitehouse.gov" />
+              <Input id="email" type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="potus@whitehouse.gov" className="rounded-lg" />
             </div>
             <div>
               <Label htmlFor="password">Password</Label>
-              <Input id="password" type="password" required minLength={6} value={password} onChange={e => setPassword(e.target.value)} />
+              <Input id="password" type="password" required minLength={6} value={password} onChange={e => setPassword(e.target.value)} className="rounded-lg" />
             </div>
             {mode === "signup" && (
               <div className="animate-fade-in">
@@ -170,12 +185,12 @@ export default function Auth() {
                   value={accessCode}
                   onChange={e => setAccessCode(e.target.value.toUpperCase())}
                   placeholder="One-time code from admin"
-                  className="font-mono tracking-widest"
+                  className="font-mono tracking-widest rounded-lg"
                 />
                 <p className="text-[11px] text-muted-foreground mt-1">Required. Issued by an administrator.</p>
               </div>
             )}
-            <Button type="submit" disabled={busy} className="w-full bg-gradient-presidential text-primary-foreground shadow-presidential hover:shadow-gold transition-shadow">
+            <Button type="submit" disabled={busy} className="w-full bg-gradient-presidential text-primary-foreground shadow-presidential hover:shadow-gold transition-shadow rounded-lg">
               {busy ? "Working..." : mode === "signup" ? "Create account" : "Sign in"}
             </Button>
           </form>
@@ -186,7 +201,6 @@ export default function Auth() {
             </button>
           </p>
 
-          {/* Mobile quote */}
           <div className="lg:hidden mt-6 pt-6 border-t text-center min-h-[80px]">
             <div key={`m-${quoteIdx}`} className="animate-quote-in">
               <p className="serif italic text-sm text-muted-foreground">"{q.text}"</p>
