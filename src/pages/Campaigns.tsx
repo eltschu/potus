@@ -20,6 +20,7 @@ import { useIsPremium } from "@/hooks/useIsPremium";
 import { useIsUltimate } from "@/hooks/useIsUltimate";
 import { AdminPanel } from "@/components/AdminPanel";
 import { PremiumLockDialog } from "@/components/PremiumLockDialog";
+import { HighlightSettingsDialog } from "@/components/HighlightSettingsDialog";
 import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DEPT_LIST, DeptKey } from "@/lib/departments";
@@ -211,6 +212,7 @@ export default function Campaigns() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<Step>("list");
+  const [showSettings, setShowSettings] = useState(false);
   const [mode, setMode] = useState<Mode>("potus");
   const [deptKey, setDeptKey] = useState<DeptKey | null>(null);
   const [name, setName] = useState("");
@@ -359,6 +361,9 @@ export default function Campaigns() {
         </div>
         <div className="flex items-center gap-2">
           <ViewModeSwitcher compact />
+          <Button variant="outline" size="icon" onClick={() => setShowSettings(true)} title="UI Settings">
+            <Settings2 className="w-4 h-4" />
+          </Button>
           {realAdmin && (
             <Button variant="outline" onClick={() => setShowAdmin(true)} className="border-accent text-accent hover-scale">
               <Shield className="w-4 h-4 mr-2" />Admin Console
@@ -367,6 +372,7 @@ export default function Campaigns() {
           <Button variant="ghost" onClick={signOut}><LogOut className="w-4 h-4 mr-2" />Sign out</Button>
         </div>
       </header>
+      <HighlightSettingsDialog open={showSettings} onClose={() => setShowSettings(false)} />
       {showAdmin && <AdminPanel onClose={() => setShowAdmin(false)} />}
       {premiumLock && <PremiumLockDialog feature={premiumLock} onClose={() => setPremiumLock(null)} />}
 
