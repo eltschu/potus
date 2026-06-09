@@ -8,8 +8,14 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ArrowLeft, Send, Loader2, Star } from "lucide-react";
 import { toast } from "sonner";
 import { WorldCountryMap } from "./WorldCountryMap";
+import { hasAf1Mod, af1UsedThisWeek } from "@/lib/af1";
+import { Af1EngagementDialog } from "./Af1EngagementDialog";
+import { Plane } from "lucide-react";
 
 export const ForeignDialog = ({ campaign, onClose, autoOpenSender }: any) => {
+  const af1On = hasAf1Mod(campaign);
+  const af1Used = af1On && af1UsedThisWeek(campaign.id, campaign.current_week);
+  const [engageActor, setEngageActor] = useState<any | null>(null);
   const [actors, setActors] = useState<any[]>([]);
   const [seeding, setSeeding] = useState(false);
   const [conflicts, setConflicts] = useState<any[]>([]);
@@ -47,6 +53,11 @@ export const ForeignDialog = ({ campaign, onClose, autoOpenSender }: any) => {
   }, [autoOpenSender, actors]);
 
   const open = async (a: any) => {
+    if (af1On) {
+      if (af1Used) { toast.error("Air Force One already engaged this week."); return; }
+      setEngageActor(a);
+      return;
+    }
     setActive(a);
     const { data } = await supabase.from("chat_messages").select("*")
       .eq("world_actor_id", a.id).order("created_at", { ascending: true });
