@@ -886,7 +886,7 @@ export default function Campaigns() {
                   key={m.key}
                   type="button"
                   onClick={() => {
-                    if (locked) { setPremiumLock(m.label); return; }
+                    if (locked) { setPremiumLock({ feature: m.label }); return; }
                     setMods(s => ({ ...s, [m.key]: !on }));
                   }}
                   className={`relative text-left paper p-4 rounded-xl border-2 transition-all hover:-translate-y-0.5 overflow-hidden ${
