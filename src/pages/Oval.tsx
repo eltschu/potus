@@ -166,16 +166,25 @@ export default function Oval() {
               <ActionTile icon={FileText} label="Issue Policy" desc={L.code === "UK" ? "Sign a directive or push legislation through Parliament." : "Sign an executive order or push legislation."} onClick={lock(() => setDecisionKind("policy"))} />
               <ActionTile icon={Megaphone} label="Address the Nation" desc={L.code === "UK" ? "Issue a statement or face the lobby press." : "Issue a statement or face the press corps."} onClick={lock(() => setStatementChooser(true))} />
               <ActionTile icon={Twitter} label="Twitter / X" desc="Tweet, read replies, see what they're saying." onClick={() => setOpenDialog("twitter")} highlight />
-              <ActionTile icon={Users} label={`${L.cabinetWord} & ${L.staffWord}`} desc={L.code === "UK" ? "Chat with Deputy PM, Chancellor, Foreign Secretary, CDS, more." : "Chat with VP, Sec. of State, Joint Chiefs, more."} onClick={premiumGate("Cabinet & Staff", () => setOpenDialog("cabinet"))} premium={!isAdmin} />
+              <ActionTile icon={Users} label={`${L.cabinetWord} & ${L.staffWord}`} desc={L.code === "UK" ? "Chat with Deputy PM, Chancellor, Foreign Secretary, CDS, more." : "Chat with VP, Sec. of State, Joint Chiefs, more."} onClick={lock(() => setOpenDialog("cabinet"))} />
               <ActionTile icon={Landmark} label={L.legislature} desc={L.code === "UK" ? `Seats, approval, deliver an address to ${L.legislature}.` : "Seats, approval, deliver State of the Union."} onClick={() => setOpenDialog("congress")} />
               <ActionTile icon={BarChart3} label="Economy & Stats" desc={`GDP, debt, inflation, polling, ${L.legislature.toLowerCase()}.`} onClick={() => setOpenDialog("stats")} />
               <ActionTile icon={Globe} label="Foreign Relations" desc="Chat with world heads of state — every nation." onClick={() => setOpenDialog("foreign")} />
               <ActionTile icon={Globe2} label="United Nations" desc="Sponsor resolutions, vote, brief your UN Ambassador." onClick={() => setOpenDialog("un")} />
               <ActionTile icon={Mail} label={`Inbox${unreadInbox > 0 ? ` (${unreadInbox})` : ""}`} desc="Messages from officials and world leaders." onClick={() => setOpenDialog("inbox")} highlight={unreadInbox > 0} />
-              <ActionTile icon={Crosshair} label="Situation Room" desc={L.code === "UK" ? "Order military action. Brief with COBR and the CDS." : "Order military action. Brief with the brass."} onClick={premiumGate("The Situation Room", () => setOpenDialog("situation"))} highlight premium={!isAdmin} />
+              <ActionTile icon={Crosshair} label="Situation Room" desc={L.code === "UK" ? "Order military action. Brief with COBR and the CDS." : "Order military action. Brief with the brass."} onClick={lock(() => setOpenDialog("situation"))} highlight />
               {campaign.campaign_mode && (
                 <ActionTile icon={Vote} label="Campaign HQ" desc="Hire staff, hold rallies, run ads. Win re-election." onClick={() => setOpenDialog("campaign")} highlight />
               )}
+              {electionEligible && (
+                <ActionTile icon={Vote} label="Swing-State Sprint" desc="The election is weeks away. Run the final tour." onClick={lock(() => setElectionGame(true))} highlight />
+              )}
+              {godOrAdmin && (
+                <ActionTile icon={Sparkles} label={mods.admin_mode ? "Admin Console" : "God Mode"} desc="Edit your stats. Bend the simulation." onClick={lock(() => setCheatOpen(true))} highlight />
+              )}
+              <ActionTile icon={Plane} label="Air Force One Diplomacy" desc="Fly to foreign capitals for one-on-one summits." onClick={premiumGate("Air Force One Diplomacy", () => toast.info("Coming soon."))} premium={!isPremium} />
+              <ActionTile icon={Tent} label="Camp David Retreats" desc="Private weekend summits with allied heads of state." onClick={premiumGate("Camp David Retreats", () => toast.info("Coming soon."))} premium={!isPremium} />
+              <ActionTile icon={BookLock} label="Classified PDB" desc="Receive the President's Daily Brief every morning." onClick={premiumGate("Classified PDB", () => toast.info("Coming soon."))} premium={!isPremium} />
             </div>
 
             <PendingDecisions decisions={decisions} onChange={load} />
