@@ -55,6 +55,12 @@ export const WorldCountryMap = ({ actors, conflicts, onSelect, year }: Props) =>
 
   return (
     <div className="w-full bg-zinc-950 border border-zinc-800 rounded p-2">
+      {year && (
+        <div className="flex items-center justify-between gap-2 mb-2 px-2 py-1 rounded bg-amber-900/20 border border-amber-700/30 text-[10px] text-amber-300">
+          <span className="font-bold tracking-wider">▸ INTEL MAP · {year}</span>
+          <span className="text-amber-400/70 italic">Relations &amp; actors reflect {year}. Borders shown are modern-day approximation.</span>
+        </div>
+      )}
       <ComposableMap
         projection="geoEqualEarth"
         width={900}
