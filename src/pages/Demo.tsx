@@ -199,6 +199,132 @@ export default function Demo() {
           </aside>
         </div>
       </div>
+
+      {/* View-only demo dialogs */}
+      <Dialog open={modal === "policy"} onOpenChange={(o) => !o && setModal(null)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="serif text-2xl flex items-center gap-2"><FileText className="w-5 h-5 text-accent" /> Issue Policy</DialogTitle>
+            <DialogDescription>Draft an executive order or legislative push. In the full game, the AI scores it, Congress reacts, and the country responds.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <label className="text-xs uppercase tracking-wider text-muted-foreground">Title</label>
+              <input readOnly value="Executive Order on Border Security Enhancement" className="w-full mt-1 px-3 py-2 rounded border bg-muted/30 text-sm" />
+            </div>
+            <div>
+              <label className="text-xs uppercase tracking-wider text-muted-foreground">Order text (read-only sample)</label>
+              <Textarea readOnly rows={8} className="bg-muted/30 text-sm" value={`Directs DHS to surge 5,000 additional CBP officers to the southwest border within 90 days, authorizes expedited removal proceedings nationwide, and reinstates "Remain in Mexico" framework pending bilateral renegotiation. Treasury to redirect $2.4B in unspent ARPA funds. Implementation begins Day 14.`} />
+            </div>
+            <Button disabled className="w-full bg-gradient-gold text-accent-foreground opacity-60 cursor-not-allowed">
+              <Lock className="w-4 h-4 mr-2" /> Sign & Submit (locked in demo)
+            </Button>
+            <LockedFooter />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={modal === "statement"} onOpenChange={(o) => !o && setModal(null)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="serif text-2xl flex items-center gap-2"><Megaphone className="w-5 h-5 text-accent" /> Address the Nation</DialogTitle>
+            <DialogDescription>Prime-time statement or press corps. In-game the press picks it apart and approval moves.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="flex gap-2">
+              {["Oval Address", "Rose Garden", "Press Briefing", "Twitter Storm"].map(s => (
+                <span key={s} className="px-2 py-1 text-[11px] rounded-full bg-muted text-muted-foreground">{s}</span>
+              ))}
+            </div>
+            <Textarea readOnly rows={9} className="bg-muted/30 text-sm" value={`My fellow Americans — tonight we mark a turning point. Our economy has come roaring back. Wages are up, energy is independent, and our adversaries respect us once again. To the families still struggling: we hear you, and help is on the way. To our allies: America keeps her word. To those who threaten our people: there will be consequences. God bless you, and God bless the United States of America.`} />
+            <Button disabled className="w-full bg-gradient-gold text-accent-foreground opacity-60 cursor-not-allowed">
+              <Lock className="w-4 h-4 mr-2" /> Deliver Address (locked in demo)
+            </Button>
+            <LockedFooter />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={modal === "situation"} onOpenChange={(o) => !o && setModal(null)}>
+        <DialogContent className="max-w-3xl bg-zinc-950 text-zinc-100 border-amber-700/50 font-mono">
+          <DialogHeader>
+            <DialogTitle className="text-xl tracking-widest flex items-center gap-2 text-amber-300">
+              <Crosshair className="w-5 h-5" /> SITUATION ROOM · CLASSIFIED
+            </DialogTitle>
+            <DialogDescription className="text-zinc-400">Live intel feed and chain-of-command. Read-only preview.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 text-sm">
+            <div className="p-3 rounded border border-amber-700/40 bg-amber-900/10">
+              <div className="text-[10px] uppercase tracking-widest text-amber-400 mb-1">▸ Active situations</div>
+              <ul className="space-y-1 text-zinc-200 text-[13px]">
+                <li>• <b>Black Sea:</b> Russian Navy shadowing US destroyer near Odesa shipping lane.</li>
+                <li>• <b>Taiwan Strait:</b> 14 PLA aircraft crossed median line in last 24h.</li>
+                <li>• <b>Red Sea:</b> Houthi drone swarm intercepted by USS Carney, no casualties.</li>
+              </ul>
+            </div>
+            <div className="p-3 rounded border border-zinc-700 bg-zinc-900/50">
+              <div className="text-[10px] uppercase tracking-widest text-zinc-400 mb-2">Joint Chiefs ready · standing by</div>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                {["Chairman JCS", "SecDef Hegseth", "DNI", "CIA Director", "STRATCOM", "INDOPACOM"].map(r => (
+                  <div key={r} className="px-2 py-1 rounded bg-zinc-800/60 text-zinc-300">🟢 {r}</div>
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {["DEFCON adjust", "Order strike", "Authorize op"].map(a => (
+                <Button key={a} disabled className="bg-red-900/40 border border-red-700/50 text-red-200 opacity-60 cursor-not-allowed text-xs">
+                  <Lock className="w-3 h-3 mr-1" /> {a}
+                </Button>
+              ))}
+            </div>
+            <div className="p-2 rounded bg-zinc-900/50 border border-zinc-700">
+              <div className="text-[10px] uppercase tracking-widest text-zinc-400 mb-1">Secure channel — POTUS</div>
+              <input readOnly placeholder="Channel is locked in demo mode" className="w-full bg-zinc-800/60 border border-zinc-700 rounded px-2 py-1.5 text-xs text-zinc-400 italic" />
+            </div>
+            <LockedFooter />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={modal === "twitter"} onOpenChange={(o) => !o && setModal(null)}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle className="serif text-2xl flex items-center gap-2"><Twitter className="w-5 h-5 text-accent" /> @realDonaldTrump</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            {DEMO.tweets.map((t, i) => (
+              <div key={i} className="p-3 rounded-md bg-muted/40 text-sm">{t}</div>
+            ))}
+            <div className="flex gap-2">
+              <input readOnly placeholder="What's happening, Mr. President? (locked)" className="flex-1 px-3 py-2 rounded border bg-muted/30 text-sm italic text-muted-foreground" />
+              <Button disabled className="bg-gradient-gold text-accent-foreground opacity-60 cursor-not-allowed"><Send className="w-4 h-4" /></Button>
+            </div>
+            <LockedFooter />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={modal === "cabinet"} onOpenChange={(o) => !o && setModal(null)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="serif text-2xl flex items-center gap-2"><Users className="w-5 h-5 text-accent" /> Cabinet & Staff</DialogTitle>
+            <DialogDescription>Click any name in the full game to start a private DM with them.</DialogDescription>
+          </DialogHeader>
+          <div className="grid sm:grid-cols-2 gap-2 max-h-[60vh] overflow-y-auto">
+            {DEMO.cabinet.map(m => (
+              <div key={m.role} className="p-3 rounded-md border bg-muted/20">
+                <div className="text-[10px] uppercase tracking-wider text-accent font-bold">{m.role}</div>
+                <div className="serif font-bold">{m.name}</div>
+                <p className="text-xs text-muted-foreground mt-1">{m.bio}</p>
+                <Button disabled size="sm" variant="outline" className="mt-2 text-xs opacity-60 cursor-not-allowed">
+                  <Lock className="w-3 h-3 mr-1" /> Open DM
+                </Button>
+              </div>
+            ))}
+          </div>
+          <LockedFooter />
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }
