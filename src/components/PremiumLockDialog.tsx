@@ -10,19 +10,17 @@ const PERKS = [
   "Premium AI model on every decision (smarter sims)",
   "God Mode — edit your own stats live",
   "Iron Will & Speedrun gameplay mods",
-  "Air Force One: travel diplomacy mini-game",
-  "Camp David retreats — private foreign-leader summits",
-  "Classified PDB (President's Daily Brief) every morning",
+  "Premium scenarios: Brink of WWIII, Cyber Pearl Harbor, Planet Killer, Second Civil War",
   "Run for a third term — constitutional amendment unlocked",
-  "Sign executive orders by voice (coming soon)",
   "Multi-language ambassador chats",
   "Custom presidential seal & gold UI accents",
   "Priority support + early-access features",
   "Premium-only achievements & end-of-term legacy report",
   "Press conference replays + downloadable transcripts",
-  "Historical mode: replay 1968, 2008, 2020",
   "Hidden character archetypes (Defector, Mole, Whistleblower)",
-  "Premium scenarios: Cold War II, AI Singularity, Climate Collapse",
+  "Election Sprint bonus events & extra action points",
+  "Hidden scandals, leaks, and whistleblower storylines",
+  "Custom intro splash with your presidential anthem",
 ];
 
 export const PremiumLockDialog = ({ feature, onClose }: { feature: string; onClose: () => void }) => {
