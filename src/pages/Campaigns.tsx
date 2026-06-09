@@ -223,10 +223,12 @@ export default function Campaigns() {
   const [values, setValues] = useState<Record<string, Stance>>(() => Object.fromEntries(ISSUES.map(i => [i.key, "neutral" as Stance])));
   const [archetype, setArchetype] = useState<string>("mixed");
   const [scenarioKey, setScenarioKey] = useState<string>("peacetime");
+  const [customScenario, setCustomScenario] = useState<string>("");
+  const [customScenarioOpen, setCustomScenarioOpen] = useState(false);
   const [startYear, setStartYear] = useState<number>(2026);
   const [presetKey, setPresetKey] = useState<string | null>(null);
   const [mods, setMods] = useState<ModFlags>({ election_minigame: true });
-  const [premiumLock, setPremiumLock] = useState<string | null>(null);
+  const [premiumLock, setPremiumLock] = useState<{ feature: string; tier?: "premium" | "ultimate" } | null>(null);
   useEffect(() => { sessionStorage.removeItem("potus-intro"); }, []);
   const [hoverState, setHoverState] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<string | null>(null);
@@ -273,7 +275,10 @@ export default function Campaigns() {
     if (mode === "secretary" && !deptKey) { toast.error("Pick a department first."); return; }
     setBusy(true);
     try {
-      const scenario = SCENARIOS.find(s => s.key === scenarioKey) || SCENARIOS[0];
+      const isCustom = scenarioKey === "__custom__";
+      const scenario = isCustom
+        ? { key: "custom", label: "Custom (Ultimate)", emoji: "✦", desc: customScenario, events: [], approval: 50 } as Scenario
+        : (SCENARIOS.find(s => s.key === scenarioKey) || SCENARIOS[0]);
       const baseStatsUS = {
         gdp_growth: 2.1, unemployment: 4.0, inflation: 3.0,
         national_debt_trillion: 34.5, consumer_confidence: 65,
@@ -327,7 +332,7 @@ export default function Campaigns() {
           ? `HISTORICAL CAMPAIGN — accuracy critical. The player is ${preset.name} (${preset.shortName}), ${preset.party}, taking office in ${preset.year} (${preset.era}). Cabinet picks, world leaders, foreign relations, military posture, and active crises MUST match ${preset.year} reality. Use the actual people who served under ${preset.name} (real VP, SecState, SecDef, Chief of Staff, etc.) and the actual heads of state who governed other nations in ${preset.year}. Nuclear posture, tech level, and economic numbers should reflect ${preset.year}, not present day.`
           : `Custom campaign starting in ${startYear}. World leaders, cabinet pool, relations, military tech and economic baseline MUST match ${startYear} reality — not present day.`;
         supabase.functions.invoke("potus-ai", { body: { action: "seed_cabinet", campaign_id: data.id, archetype, values_positions: values, historical_context: historicalContext, start_year: startYear, preset_key: presetKey } });
-        supabase.functions.invoke("potus-ai", { body: { action: "seed_world", campaign_id: data.id, scenario: scenario.key, scenario_label: scenario.label, historical_context: historicalContext, start_year: startYear, preset_key: presetKey } });
+        supabase.functions.invoke("potus-ai", { body: { action: "seed_world", campaign_id: data.id, scenario: scenario.key, scenario_label: scenario.label, custom_scenario_prompt: isCustom ? customScenario : undefined, historical_context: historicalContext, start_year: startYear, preset_key: presetKey } });
         toast.success(isUK ? `${name} takes office as Prime Minister` : `${name} sworn in as President`);
       } else {
         await supabase.functions.invoke("potus-ai", {
@@ -373,8 +378,42 @@ export default function Campaigns() {
         </div>
       </header>
       <HighlightSettingsDialog open={showSettings} onClose={() => setShowSettings(false)} />
+
+      {/* Custom scenario dialog (Ultimate) */}
+      <AlertDialog open={customScenarioOpen} onOpenChange={setCustomScenarioOpen}>
+        <AlertDialogContent className="max-w-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="serif text-2xl flex items-center gap-2">
+              ✍️ Write Your Own Scenario
+              <span className="text-[9px] font-black uppercase tracking-[0.2em] px-1.5 py-0.5 rounded-full bg-gradient-to-r from-[hsl(280_90%_60%)] to-[hsl(220_85%_55%)] text-white">✦ Ultimate</span>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Describe the world you inherit. The AI will seed starting events, foreign relations, economy and active crises to match. Be specific — names, dates, factions, threats.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <textarea
+            value={customScenario}
+            onChange={(e) => setCustomScenario(e.target.value)}
+            placeholder="e.g. It's day one. A rogue AI in Geneva has hijacked the EU power grid. Markets are crashing. Russia mobilizes near Estonia. Congress is split 50-50 and demands action…"
+            maxLength={1200}
+            rows={7}
+            className="w-full p-3 rounded-md border bg-background text-sm font-mono resize-none"
+          />
+          <div className="text-[10px] text-right text-muted-foreground">{customScenario.length} / 1200</div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={customScenario.trim().length < 30}
+              onClick={() => { setScenarioKey("__custom__"); setCustomScenarioOpen(false); toast.success("Custom scenario locked in — AI will apply it on creation."); }}
+              className="bg-gradient-to-r from-[hsl(280_85%_55%)] to-[hsl(220_85%_55%)] text-white"
+            >
+              Apply Scenario
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {showAdmin && <AdminPanel onClose={() => setShowAdmin(false)} />}
-      {premiumLock && <PremiumLockDialog feature={premiumLock} onClose={() => setPremiumLock(null)} />}
+      {premiumLock && <PremiumLockDialog feature={premiumLock.feature} tier={premiumLock.tier} onClose={() => setPremiumLock(null)} />}
 
       {step === "list" && (
         <>
@@ -698,7 +737,7 @@ export default function Campaigns() {
                   key={s.key}
                   type="button"
                   onClick={() => {
-                    if (premLocked) { setPremiumLock(`${s.label} Scenario`); return; }
+                    if (premLocked) { setPremiumLock({ feature: `${s.label} Scenario` }); return; }
                     if (yearLocked) { toast.error(`${s.label} only available starting in ${s.years!.join(" or ")}.`); return; }
                     setScenarioKey(s.key);
                   }}
@@ -727,6 +766,26 @@ export default function Campaigns() {
                 </button>
               );
             })}
+
+            {/* Custom Scenario — Ultimate only */}
+            <button
+              type="button"
+              onClick={() => {
+                if (!isUltimate) { setPremiumLock({ feature: "Custom Scenario Builder", tier: "ultimate" }); return; }
+                setCustomScenarioOpen(true);
+              }}
+              className={`relative p-5 rounded-md text-left transition-all border-2 overflow-hidden ${scenarioKey === "__custom__" ? "border-[hsl(280_90%_65%)] shadow-[0_0_30px_-6px_hsl(270_80%_55%/0.6)]" : "border-transparent hover:border-[hsl(280_90%_65%)]/60"} bg-gradient-to-br from-[hsl(270_60%_15%)] via-[hsl(250_60%_20%)] to-[hsl(220_70%_22%)] text-white`}
+            >
+              <span className="absolute top-2 right-2 text-[9px] font-black uppercase tracking-[0.2em] px-1.5 py-0.5 rounded-full bg-gradient-to-r from-[hsl(280_90%_60%)] to-[hsl(220_85%_55%)] text-white ring-1 ring-white/30 shadow">
+                ✦ Ultimate
+              </span>
+              <div className="text-3xl mb-2">✍️</div>
+              <div className="serif font-bold">Write Your Own</div>
+              <div className="text-xs text-white/70 mt-1">Describe any starting world. AI seeds events, relations, and crises to match.</div>
+              {scenarioKey === "__custom__" && customScenario && (
+                <div className="mt-2 text-[10px] uppercase tracking-wider text-[hsl(280_100%_80%)] font-semibold">✓ "{customScenario.slice(0, 50)}{customScenario.length > 50 ? "…" : ""}"</div>
+              )}
+            </button>
           </div>
           <div className="mt-6 flex gap-2">
             <Button onClick={() => setStep("mods")} className="bg-gradient-presidential text-primary-foreground">
@@ -782,7 +841,7 @@ export default function Campaigns() {
                     key={p.key}
                     type="button"
                     onClick={() => {
-                      if (!isPremium) { setPremiumLock(`${p.shortName} Preset`); return; }
+                      if (!isPremium) { setPremiumLock({ feature: `${p.shortName} Preset` }); return; }
                       applyPreset(p);
                       setStep("mods");
                     }}
@@ -831,7 +890,7 @@ export default function Campaigns() {
                   key={y.year}
                   type="button"
                   onClick={() => {
-                    if (locked) { setPremiumLock(`Historical Year ${y.year}`); return; }
+                    if (locked) { setPremiumLock({ feature: `Historical Year ${y.year}` }); return; }
                     setStartYear(y.year);
                   }}
                   className={`relative text-left paper p-5 rounded-xl border-2 transition-all overflow-hidden ${
@@ -886,7 +945,7 @@ export default function Campaigns() {
                   key={m.key}
                   type="button"
                   onClick={() => {
-                    if (locked) { setPremiumLock(m.label); return; }
+                    if (locked) { setPremiumLock({ feature: m.label }); return; }
                     setMods(s => ({ ...s, [m.key]: !on }));
                   }}
                   className={`relative text-left paper p-4 rounded-xl border-2 transition-all hover:-translate-y-0.5 overflow-hidden ${

@@ -5,6 +5,7 @@ const KEY = "ui_highlight_settings_v1";
 export type HighlightSettings = {
   enabled: boolean;
   color: string; // hsl triplet e.g. "45 95% 55%"
+  colorSecondary?: string; // for gradients (ultimate)
 };
 
 const DEFAULT: HighlightSettings = { enabled: true, color: "45 95% 55%" };
@@ -17,11 +18,26 @@ function read(): HighlightSettings {
   } catch { return DEFAULT; }
 }
 
+function applyToRoot(s: HighlightSettings) {
+  if (typeof document === "undefined") return;
+  const r = document.documentElement;
+  r.style.setProperty("--ui-accent", s.color);
+  r.style.setProperty("--ui-accent-2", s.colorSecondary || s.color);
+}
+
 export function useHighlightSettings() {
   const [settings, setSettings] = useState<HighlightSettings>(read);
 
   useEffect(() => {
-    const onStorage = () => setSettings(read());
+    applyToRoot(settings);
+  }, [settings]);
+
+  useEffect(() => {
+    const onStorage = () => {
+      const next = read();
+      setSettings(next);
+      applyToRoot(next);
+    };
     window.addEventListener("storage", onStorage);
     window.addEventListener("ui-settings-changed", onStorage as any);
     return () => {
@@ -34,6 +50,7 @@ export function useHighlightSettings() {
     const merged = { ...read(), ...next };
     localStorage.setItem(KEY, JSON.stringify(merged));
     setSettings(merged);
+    applyToRoot(merged);
     window.dispatchEvent(new Event("ui-settings-changed"));
   }, []);
 
@@ -49,4 +66,13 @@ export const HIGHLIGHT_PRESETS = [
   { name: "Cyan", value: "190 90% 50%" },
   { name: "Rose", value: "340 85% 60%" },
   { name: "Amber", value: "30 95% 55%" },
+];
+
+// Admin-only secret colors
+export const ADMIN_HIGHLIGHT_PRESETS = [
+  { name: "Hologram", value: "180 100% 60%" },
+  { name: "Plasma Pink", value: "320 100% 60%" },
+  { name: "Toxic Lime", value: "85 100% 55%" },
+  { name: "Blood Orange", value: "15 100% 55%" },
+  { name: "Royal Aurora", value: "260 100% 65%" },
 ];

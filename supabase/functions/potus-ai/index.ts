@@ -469,7 +469,7 @@ Deno.serve(async (req) => {
 
     return await localeStore.run({ country }, async () => {
       if (action === "seed_cabinet") return json(await seedCabinet(supabase, payload.campaign_id, payload.archetype, payload.values_positions, payload.historical_context, payload.preset_key));
-      if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id, payload.historical_context, payload.preset_key));
+      if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id, payload.historical_context, payload.preset_key, payload.custom_scenario_prompt));
       if (action === "advance_week") return json(await advanceWeek(supabase, payload.campaign_id));
       if (action === "tweet_reactions") return json(await tweetReactions(supabase, payload));
       if (action === "cabinet_chat") return json(await cabinetChat(supabase, payload));
@@ -867,7 +867,7 @@ async function mirrorInboxToChat(supabase: any, inboxRow: any) {
 }
 
 
-async function seedWorld(supabase: any, campaignId: string, _historicalContext?: string, _presetKey?: string | null) {
+async function seedWorld(supabase: any, campaignId: string, _historicalContext?: string, _presetKey?: string | null, customScenarioPrompt?: string) {
   // IDEMPOTENT: never re-seed if any actors exist for this campaign.
   const { count } = await supabase.from("world_actors").select("id", { count: "exact", head: true }).eq("campaign_id", campaignId);
   if ((count ?? 0) > 0) return { ok: true, count, note: "already seeded" };
@@ -894,9 +894,42 @@ async function seedWorld(supabase: any, campaignId: string, _historicalContext?:
 
   const fr: Record<string, number> = {};
   for (const h of heads) fr[h.country] = h.relation;
-  await supabase.from("campaigns").update({ foreign_relations: fr }).eq("id", campaignId);
+  const updatePayload: any = { foreign_relations: fr };
 
-  return { ok: true, count: rows.length };
+  // Apply Ultimate custom scenario: ask AI to generate starting events/relations adjustments.
+  if (customScenarioPrompt && customScenarioPrompt.trim().length >= 20) {
+    try {
+      const result = await callAI(
+        [
+          { role: "system", content: "You generate the opening state for a presidential simulator from a player's custom scenario description. Return strict JSON: {events:[{title:string, description:string, severity:'low'|'medium'|'high'|'critical'}], relation_changes:{[country:string]:number /* delta -50..+50 */}, approval_delta:number /* -20..+20 */, notes:string}. Generate 3-5 distinct active crises that fit the scenario. Be specific and dramatic." },
+          { role: "user", content: `Player's custom scenario: """${customScenarioPrompt}"""\n\nGenerate the opening world state.` },
+        ],
+        { json: true, max_tokens: 1200, country },
+      );
+      const parsed = typeof result === "string" ? JSON.parse(result) : result;
+      if (Array.isArray(parsed?.events)) {
+        updatePayload.active_events = parsed.events.slice(0, 6);
+      }
+      if (parsed?.relation_changes && typeof parsed.relation_changes === "object") {
+        for (const [k, v] of Object.entries(parsed.relation_changes)) {
+          const cur = fr[k] ?? 50;
+          fr[k] = Math.max(0, Math.min(100, cur + Number(v || 0)));
+        }
+        updatePayload.foreign_relations = fr;
+      }
+      if (typeof parsed?.approval_delta === "number") {
+        const { data: cur } = await supabase.from("campaigns").select("approval").eq("id", campaignId).single();
+        const base = cur?.approval ?? 50;
+        updatePayload.approval = Math.max(5, Math.min(95, base + parsed.approval_delta));
+      }
+    } catch (e) {
+      console.error("custom_scenario apply failed", e);
+    }
+  }
+
+  await supabase.from("campaigns").update(updatePayload).eq("id", campaignId);
+
+  return { ok: true, count: rows.length, custom_applied: !!customScenarioPrompt };
 }
 
 // ============ REPLACEMENT POOL ============

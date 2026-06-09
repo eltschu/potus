@@ -3,162 +3,159 @@ import { Button } from "@/components/ui/button";
 import { Lock, Sparkles, Crown, Check, Star } from "lucide-react";
 import { toast } from "sonner";
 
-const PERKS = [
+const PREMIUM_PERKS = [
   "Unlock historical eras: 1945, 1963, 1991, 2001",
   "Play as real presidents: Trump, Obama, Bush, Reagan, JFK, FDR, Clinton",
   "5 active careers (free tier: 3)",
   "15 week advances per 24h (3× the free cap)",
   "Premium AI model on every decision (smarter sims)",
   "God Mode — edit your own stats live",
-  "Iron Will & Speedrun gameplay mods",
   "Premium scenarios: Brink of WWIII, Cyber Pearl Harbor, Planet Killer, Second Civil War",
-  "Run for a third term — constitutional amendment unlocked",
-  "Multi-language ambassador chats",
   "Custom presidential seal & gold UI accents",
-  "Priority support + early-access features",
   "Premium-only achievements & end-of-term legacy report",
-  "Press conference replays + downloadable transcripts",
-  "Hidden character archetypes (Defector, Mole, Whistleblower)",
-  "Election Sprint bonus events & extra action points",
-  "Hidden scandals, leaks, and whistleblower storylines",
-  "Custom intro splash with your presidential anthem",
 ];
 
-export const PremiumLockDialog = ({ feature, onClose }: { feature: string; onClose: () => void }) => {
+const ULTIMATE_PERKS = [
+  "Everything in Premium — included",
+  "♾️ Unlimited active careers",
+  "25 week advances per 24h",
+  "Space Agency Command — NASA admin, lunar base, Mars",
+  "Write your OWN starting scenario (AI applies it)",
+  "Custom highlight color across all screens",
+  "Purple-gradient ULTIMATE skin & glow accents",
+  "Early access to every shipping feature",
+  "Priority support",
+];
+
+const PremiumCard = ({ featured = false }: { featured?: boolean }) => (
+  <div className={`relative rounded-xl overflow-hidden ${featured ? "ring-2 ring-[hsl(42_90%_55%)]/60 shadow-[0_0_30px_-6px_hsl(42_90%_55%/0.5)]" : ""}`}>
+    <div className="relative p-5 bg-gradient-to-br from-[hsl(45_95%_94%)] via-[hsl(38_85%_88%)] to-[hsl(35_75%_75%)] dark:from-[hsl(38_50%_15%)] dark:via-[hsl(35_45%_18%)] dark:to-[hsl(30_55%_22%)] border-2 border-[hsl(42_90%_50%)]/40">
+      <div className="flex items-center gap-2 mb-3">
+        <div className="relative">
+          <div className="absolute inset-0 bg-[hsl(42_95%_55%)] blur-md opacity-60 rounded-full" />
+          <div className="relative w-9 h-9 rounded-full bg-gradient-to-br from-[hsl(48_100%_70%)] via-[hsl(42_95%_55%)] to-[hsl(35_90%_45%)] flex items-center justify-center shadow-lg">
+            <Crown className="w-5 h-5 text-white" strokeWidth={2} />
+          </div>
+        </div>
+        <div>
+          <div className="text-[10px] font-black uppercase tracking-[0.3em] text-[hsl(35_90%_35%)] dark:text-[hsl(45_95%_70%)]">Premium</div>
+          <div className="serif text-2xl font-black leading-none text-[hsl(35_90%_25%)] dark:text-[hsl(45_95%_85%)]">$5.99<span className="text-xs font-normal opacity-70">/mo</span></div>
+        </div>
+        {featured && <span className="ml-auto text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-[hsl(42_90%_50%)] text-white">Recommended</span>}
+      </div>
+      <ul className="space-y-1 text-xs">
+        {PREMIUM_PERKS.map((p, i) => (
+          <li key={i} className="flex items-start gap-1.5">
+            <Check className="w-3.5 h-3.5 text-[hsl(140_60%_40%)] shrink-0 mt-0.5" />
+            <span>{p}</span>
+          </li>
+        ))}
+      </ul>
+      <Button
+        className="w-full mt-4 bg-gradient-to-r from-[hsl(48_100%_60%)] via-[hsl(42_95%_50%)] to-[hsl(35_90%_45%)] hover:brightness-110 text-white font-bold shadow-lg border border-white/20"
+        onClick={() => toast.info("Premium checkout opens shortly — payments rolling out this week.")}
+      >
+        <Crown className="w-4 h-4 mr-2" /> Go Premium · $5.99/mo
+      </Button>
+    </div>
+  </div>
+);
+
+const UltimateCard = ({ featured = false }: { featured?: boolean }) => (
+  <div className={`relative rounded-xl overflow-hidden ${featured ? "ring-2 ring-[hsl(280_90%_65%)] shadow-[0_0_40px_-6px_hsl(270_80%_55%/0.7)]" : ""}`}>
+    <div className="relative p-5 bg-gradient-to-br from-[hsl(270_70%_18%)] via-[hsl(250_70%_25%)] to-[hsl(220_75%_28%)] text-white border-2 border-[hsl(280_90%_65%)]/60">
+      <div className="absolute inset-0 opacity-20 pointer-events-none" style={{
+        backgroundImage: "radial-gradient(circle at 20% 30%, white 1px, transparent 2px), radial-gradient(circle at 80% 60%, white 1px, transparent 2px)",
+        backgroundSize: "60px 60px, 80px 80px",
+      }} />
+      <div className="relative flex items-center gap-2 mb-3">
+        <div className="relative">
+          <div className="absolute inset-0 bg-[hsl(280_100%_65%)] blur-md opacity-70 rounded-full animate-glow-pulse" />
+          <div className="relative w-9 h-9 rounded-full bg-gradient-to-br from-[hsl(290_100%_75%)] via-[hsl(270_85%_55%)] to-[hsl(220_85%_50%)] flex items-center justify-center shadow-lg">
+            <Sparkles className="w-5 h-5 text-white" strokeWidth={2} />
+          </div>
+        </div>
+        <div>
+          <div className="text-[10px] font-black uppercase tracking-[0.3em] text-[hsl(280_100%_85%)]">✦ Ultimate</div>
+          <div className="serif text-2xl font-black leading-none bg-gradient-to-r from-[hsl(280_100%_85%)] via-white to-[hsl(220_100%_85%)] bg-clip-text text-transparent">$9.99<span className="text-xs font-normal opacity-70 text-white">/mo</span></div>
+        </div>
+        {featured && <span className="relative ml-auto text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-white text-[hsl(270_80%_30%)]">Required</span>}
+      </div>
+      <ul className="relative space-y-1 text-xs">
+        {ULTIMATE_PERKS.map((p, i) => (
+          <li key={i} className="flex items-start gap-1.5">
+            <Check className="w-3.5 h-3.5 text-[hsl(280_100%_80%)] shrink-0 mt-0.5" />
+            <span>{p}</span>
+          </li>
+        ))}
+      </ul>
+      <Button
+        className="relative w-full mt-4 bg-white text-[hsl(270_80%_30%)] hover:bg-white/90 font-bold border-2 border-[hsl(280_90%_70%)]/60"
+        onClick={() => toast.info("Ultimate tier checkout opens shortly.")}
+      >
+        <Sparkles className="w-4 h-4 mr-2" /> Go Ultimate · $9.99/mo
+      </Button>
+    </div>
+  </div>
+);
+
+export const PremiumLockDialog = ({ feature, onClose, tier = "premium" }: { feature: string; onClose: () => void; tier?: "premium" | "ultimate" }) => {
+  const isUltimateFeature = tier === "ultimate";
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto p-0 border-0 bg-transparent shadow-none">
-        {/* American gradient backdrop */}
-        <div className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-[hsl(220_85%_20%)] via-[hsl(0_0%_98%)] to-[hsl(0_75%_45%)] p-[3px]">
+        <div className={`relative rounded-2xl overflow-hidden p-[3px] ${isUltimateFeature
+          ? "bg-gradient-to-br from-[hsl(280_90%_55%)] via-[hsl(250_85%_55%)] to-[hsl(220_85%_50%)]"
+          : "bg-gradient-to-br from-[hsl(220_85%_20%)] via-[hsl(0_0%_98%)] to-[hsl(0_75%_45%)]"}`}>
           <div className="rounded-[14px] bg-[hsl(38_32%_97%)] dark:bg-[hsl(220_30%_12%)] relative overflow-hidden">
-            {/* Star field */}
-            <div className="absolute inset-0 opacity-20 pointer-events-none" style={{
-              backgroundImage: "radial-gradient(circle at 20% 30%, white 1px, transparent 2px), radial-gradient(circle at 80% 60%, white 1px, transparent 2px), radial-gradient(circle at 40% 80%, white 1px, transparent 2px)",
-              backgroundSize: "60px 60px, 80px 80px, 100px 100px",
-            }} />
-            <div className="absolute -top-32 -right-32 w-96 h-96 rounded-full bg-[hsl(0_75%_45%)]/20 blur-3xl animate-glow-pulse" />
-            <div className="absolute -bottom-32 -left-32 w-96 h-96 rounded-full bg-[hsl(220_85%_30%)]/20 blur-3xl animate-glow-pulse" style={{ animationDelay: "1.5s" }} />
+            <div className="absolute -top-32 -right-32 w-96 h-96 rounded-full blur-3xl animate-glow-pulse"
+              style={{ background: isUltimateFeature ? "hsl(280 90% 55% / 0.25)" : "hsl(0 75% 45% / 0.2)" }} />
 
-            <div className="relative p-8 sm:p-10">
+            <div className="relative p-6 sm:p-8">
               <div className="flex items-center gap-3 mb-2">
                 <div className="relative">
-                  <div className="absolute inset-0 bg-[hsl(42_90%_55%)] blur-xl animate-glow-pulse rounded-full" />
-                  <Crown className="relative w-10 h-10 text-[hsl(42_90%_45%)]" strokeWidth={1.5} />
+                  <div className={`absolute inset-0 blur-xl animate-glow-pulse rounded-full ${isUltimateFeature ? "bg-[hsl(280_100%_65%)]" : "bg-[hsl(42_90%_55%)]"}`} />
+                  {isUltimateFeature
+                    ? <Sparkles className="relative w-9 h-9 text-[hsl(280_90%_60%)]" strokeWidth={1.5} />
+                    : <Crown className="relative w-9 h-9 text-[hsl(42_90%_45%)]" strokeWidth={1.5} />}
                 </div>
-                <div className="text-[10px] font-bold uppercase tracking-[0.4em] text-[hsl(0_75%_45%)]">Premium Edition</div>
+                <div className={`text-[10px] font-bold uppercase tracking-[0.4em] ${isUltimateFeature ? "text-[hsl(280_90%_50%)] dark:text-[hsl(280_100%_75%)]" : "text-[hsl(0_75%_45%)]"}`}>
+                  {isUltimateFeature ? "Ultimate Tier" : "Premium Edition"}
+                </div>
               </div>
 
-              <h2 className="serif text-5xl sm:text-6xl font-black leading-[0.95] tracking-tight">
-                <span className="block bg-[linear-gradient(90deg,hsl(220_85%_25%),hsl(0_75%_45%),hsl(220_85%_25%))] bg-[length:200%_100%] bg-clip-text text-transparent animate-shimmer">
-                  Unlock the
-                </span>
-                <span className="block italic bg-[linear-gradient(90deg,hsl(0_75%_45%),hsl(42_90%_45%),hsl(0_75%_45%))] bg-[length:200%_100%] bg-clip-text text-transparent animate-shimmer" style={{ animationDelay: "1s" }}>
-                  Full Presidency.
+              <h2 className="serif text-3xl sm:text-4xl font-black leading-tight tracking-tight">
+                <span className={`block bg-clip-text text-transparent ${isUltimateFeature
+                  ? "bg-gradient-to-r from-[hsl(280_90%_45%)] via-[hsl(250_85%_50%)] to-[hsl(220_85%_45%)]"
+                  : "bg-gradient-to-r from-[hsl(220_85%_25%)] via-[hsl(0_75%_45%)] to-[hsl(220_85%_25%)]"}`}>
+                  Unlock the Full Presidency.
                 </span>
               </h2>
 
-              <div className="flex items-center gap-3 mt-4">
-                <Lock className="w-4 h-4 text-[hsl(0_75%_45%)]" />
+              <div className="flex items-center gap-2 mt-3">
+                <Lock className={`w-4 h-4 ${isUltimateFeature ? "text-[hsl(280_90%_55%)]" : "text-[hsl(0_75%_45%)]"}`} />
                 <p className="text-sm text-muted-foreground italic">
-                  <span className="font-semibold not-italic text-foreground">{feature}</span> is reserved for Premium commanders-in-chief.
+                  <span className="font-semibold not-italic text-foreground">{feature}</span> requires {isUltimateFeature ? "the Ultimate tier" : "Premium"}.
                 </p>
               </div>
 
-              {/* Perks grid */}
-              <div className="mt-6 grid sm:grid-cols-2 gap-2 max-h-[42vh] overflow-y-auto pr-2">
-                {PERKS.map((p, i) => (
-                  <div
-                    key={i}
-                    className="flex items-start gap-2 p-2.5 rounded-lg bg-background/60 backdrop-blur-sm border border-[hsl(220_85%_25%)]/10 hover:border-[hsl(0_75%_45%)]/40 transition-all animate-fade-in"
-                    style={{ animationDelay: `${i * 30}ms` }}
-                  >
-                    <Check className="w-4 h-4 text-[hsl(140_60%_40%)] shrink-0 mt-0.5" />
-                    <span className="text-xs leading-relaxed">{p}</span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Price + CTA */}
-              <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 p-5 rounded-xl bg-gradient-to-r from-[hsl(220_85%_20%)] via-[hsl(220_60%_30%)] to-[hsl(0_75%_45%)] text-white shadow-2xl">
-                <div>
-                  <div className="text-[10px] uppercase tracking-[0.3em] opacity-80 flex items-center gap-1.5">
-                    <Star className="w-3 h-3 fill-white" /> Founding Citizen Pricing
-                  </div>
-                  <div className="flex items-baseline gap-1 mt-1">
-                    <span className="serif text-5xl font-black">$9.99</span>
-                    <span className="text-sm opacity-80">/ month</span>
-                  </div>
-                  <div className="text-xs opacity-70 mt-1">Cancel any time. No tariffs.</div>
-                </div>
-                <Button
-                  size="lg"
-                  className="bg-[hsl(42_90%_50%)] hover:bg-[hsl(42_90%_55%)] text-[hsl(220_85%_15%)] font-bold shadow-gold hover-scale border-2 border-white/20"
-                  onClick={() => toast.info("Premium checkout opens shortly — payments rolling out this week.")}
-                >
-                  <Sparkles className="w-4 h-4 mr-2" /> Go Premium
-                </Button>
-              </div>
-
-              {/* ULTIMATE upsell — second, top tier */}
-              <div className="mt-6 rounded-xl overflow-hidden border-2 border-[hsl(280_90%_65%)]/40 bg-gradient-to-br from-[hsl(270_70%_18%)] via-[hsl(250_70%_25%)] to-[hsl(220_75%_28%)] text-white p-5 shadow-[0_0_40px_-10px_hsl(270_80%_50%/0.6)]">
-                <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.35em] text-[hsl(280_100%_85%)] mb-2">
-                  <Sparkles className="w-3 h-3" /> Or go all the way · ULTIMATE tier
-                </div>
-                <div className="serif text-2xl font-black mb-2 bg-gradient-to-r from-[hsl(280_100%_85%)] via-white to-[hsl(220_100%_80%)] bg-clip-text text-transparent">
-                  Everything in Premium — plus the keys to the universe.
-                </div>
-                <ul className="grid sm:grid-cols-2 gap-1.5 text-xs">
-                  {[
-                    "♾️ Unlimited active careers (Premium: 5)",
-                    "25 week advances per 24h (Premium: 15)",
-                    "Space Agency command center — satellites, Moon base, Mars",
-                    "God Mode mod always unlocked",
-                    "Custom UI color — top bar, accents, your seal",
-                    "Purple-gradient ULTIMATE skin",
-                    "Priority everything",
-                  ].map((p, i) => (
-                    <li key={i} className="flex items-start gap-2"><Check className="w-3.5 h-3.5 text-[hsl(280_100%_80%)] shrink-0 mt-0.5" />{p}</li>
-                  ))}
-                </ul>
-
-                {/* Early-access feature list — exclusive preview */}
-                <div className="mt-4 p-3 rounded-lg bg-black/30 border border-[hsl(280_90%_65%)]/30">
-                  <div className="text-[10px] uppercase tracking-[0.3em] text-[hsl(280_100%_85%)] mb-2 flex items-center gap-1.5">
-                    <Sparkles className="w-3 h-3" /> Early Access — shipping next for Ultimate
-                  </div>
-                  <ul className="grid sm:grid-cols-2 gap-1 text-[11px] text-white/85">
-                    {[
-                      "Lunar Base sim & Mars colony arc",
-                      "Custom presidential anthem on intro",
-                      "Multi-language ambassador chats",
-                      "AI press-conference replays + transcripts",
-                      "Third-term constitutional amendment",
-                      "Hidden archetypes: Defector, Mole, Whistleblower",
-                      "Live world-leader voice notes",
-                      "Cabinet ‘leak’ system & burn-book",
-                    ].map((p, i) => (
-                      <li key={i} className="flex items-start gap-1.5"><span className="text-[hsl(280_100%_75%)]">▸</span>{p}</li>
-                    ))}
-                  </ul>
-                </div>
-                <div className="flex items-center justify-between mt-4 gap-3 flex-wrap">
-                  <div>
-                    <div className="serif text-3xl font-black">$14.99<span className="text-sm font-normal opacity-80">/mo</span></div>
-                    <div className="text-[10px] uppercase tracking-widest opacity-70">ULTIMATE · Includes Premium</div>
-                  </div>
-                  <Button
-                    size="lg"
-                    className="bg-white text-[hsl(270_80%_30%)] hover:bg-white/90 font-bold border-2 border-[hsl(280_90%_70%)]/50"
-                    onClick={() => toast.info("Ultimate tier checkout opens shortly.")}
-                  >
-                    <Sparkles className="w-4 h-4 mr-2" /> Go Ultimate
-                  </Button>
-                </div>
+              <div className="mt-6 grid sm:grid-cols-2 gap-4">
+                {isUltimateFeature ? (
+                  <>
+                    <UltimateCard featured />
+                    <PremiumCard />
+                  </>
+                ) : (
+                  <>
+                    <PremiumCard featured />
+                    <UltimateCard />
+                  </>
+                )}
               </div>
 
               <button
                 onClick={onClose}
-                className="mt-4 text-xs text-muted-foreground hover:text-foreground w-full text-center"
+                className="mt-5 text-xs text-muted-foreground hover:text-foreground w-full text-center"
               >
                 Maybe later — return to my desk
               </button>
