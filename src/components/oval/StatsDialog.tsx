@@ -1,14 +1,21 @@
+import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { TrendingUp, TrendingDown, Minus, BarChart3, Landmark, LineChart } from "lucide-react";
+import { TrendingUp, TrendingDown, Minus, BarChart3, Landmark, LineChart as LineIcon, X, ArrowLeft } from "lucide-react";
+import { LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid, Area, AreaChart } from "recharts";
+import { supabase } from "@/integrations/supabase/client";
 import { getLocale } from "@/lib/locale";
 
-type Item = { k: string; v: any; pct?: number; good?: boolean | null; suffix?: string };
+type Item = { k: string; v: any; pct?: number; good?: boolean | null; suffix?: string; dataKey?: string };
 
-const Tile = ({ k, v, pct, good }: Item) => {
+const Tile = ({ item, onClick }: { item: Item; onClick: () => void }) => {
+  const { k, v, pct, good } = item;
   const Trend = good == null ? Minus : good ? TrendingUp : TrendingDown;
   const trendCls = good == null ? "text-muted-foreground" : good ? "text-success" : "text-destructive";
   return (
-    <div className="relative bg-card border border-border rounded-md p-3 overflow-hidden group hover:shadow-presidential transition-shadow">
+    <button
+      onClick={onClick}
+      className="relative bg-card border border-border rounded-xl p-3 overflow-hidden group hover:shadow-presidential hover:border-accent transition-all hover:-translate-y-0.5 text-left animate-fade-in"
+    >
       <div className="flex items-start justify-between gap-2">
         <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold leading-tight">{k}</div>
         <Trend className={`w-3.5 h-3.5 shrink-0 ${trendCls}`} />
@@ -16,10 +23,11 @@ const Tile = ({ k, v, pct, good }: Item) => {
       <div className="serif text-xl font-bold mt-1">{v}</div>
       {pct != null && (
         <div className="h-1 bg-muted rounded overflow-hidden mt-2">
-          <div className={`h-full ${good == null ? "bg-muted-foreground/50" : good ? "bg-success" : "bg-destructive"}`} style={{ width: `${Math.max(2, Math.min(100, pct))}%` }} />
+          <div className={`h-full transition-all ${good == null ? "bg-muted-foreground/50" : good ? "bg-success" : "bg-destructive"}`} style={{ width: `${Math.max(2, Math.min(100, pct))}%` }} />
         </div>
       )}
-    </div>
+      <div className="absolute bottom-1 right-2 text-[9px] uppercase tracking-wider text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">📈 chart</div>
+    </button>
   );
 };
 
@@ -41,27 +49,67 @@ export const StatsDialog = ({ campaign, onClose }: any) => {
   const $ = L.currencySymbol;
   const isUK = L.code === "UK";
 
+  const [selected, setSelected] = useState<Item | null>(null);
+  const [history, setHistory] = useState<{ week: number; value: number }[]>([]);
+  const [loadingHist, setLoadingHist] = useState(false);
+
+  useEffect(() => {
+    if (!selected) return;
+    setLoadingHist(true);
+    (async () => {
+      const { data } = await supabase
+        .from("week_results")
+        .select("week, stat_deltas, score")
+        .eq("campaign_id", campaign.id)
+        .order("week", { ascending: true });
+
+      const rows = data || [];
+      const current = (() => {
+        if (selected.dataKey === "approval") return Number(campaign.approval) || 0;
+        if (selected.dataKey === "score") return rows[rows.length - 1]?.score ?? 50;
+        return Number(s[selected.dataKey!] ?? 0);
+      })();
+
+      // Reverse-build the series from current value back through deltas
+      const series: { week: number; value: number }[] = [];
+      let running = current;
+      for (let i = rows.length - 1; i >= 0; i--) {
+        series.unshift({ week: rows[i].week, value: Number(running.toFixed(2)) });
+        const d = rows[i].stat_deltas || {};
+        const delta = Number(d[selected.dataKey!] ?? 0);
+        running -= delta;
+      }
+      // prepend starting point if any history
+      if (rows.length) series.unshift({ week: Math.max(0, rows[0].week - 1), value: Number(running.toFixed(2)) });
+      // Always show current as final
+      series.push({ week: campaign.current_week, value: Number(current.toFixed(2)) });
+
+      setHistory(series);
+      setLoadingHist(false);
+    })();
+  }, [selected]);
+
   const econ: Item[] = [
-    { k: "GDP growth", v: `${(s.gdp_growth ?? 2.1).toFixed(2)}%`, pct: ((s.gdp_growth ?? 2.1) / 6) * 100, good: (s.gdp_growth ?? 2.1) > 2 },
-    { k: "Unemployment", v: `${(s.unemployment ?? 4).toFixed(2)}%`, pct: ((s.unemployment ?? 4) / 12) * 100, good: (s.unemployment ?? 4) < 5 },
-    { k: "Inflation (CPI)", v: `${(s.inflation ?? 3).toFixed(2)}%`, pct: ((s.inflation ?? 3) / 10) * 100, good: (s.inflation ?? 3) < 3 },
-    { k: "National debt", v: `${$}${(s.national_debt_trillion ?? (isUK ? 2.6 : 34.5)).toFixed(2)}T`, good: null },
-    { k: "Consumer confidence", v: Math.round(s.consumer_confidence ?? 65), pct: s.consumer_confidence ?? 65, good: (s.consumer_confidence ?? 65) > 60 },
-    { k: "Markets (cumulative)", v: `${(s.market_index ?? 0) >= 0 ? "+" : ""}${(s.market_index ?? 0).toFixed(2)}%`, good: (s.market_index ?? 0) >= 0 },
+    { k: "GDP growth", dataKey: "gdp_growth", v: `${(s.gdp_growth ?? 2.1).toFixed(2)}%`, pct: ((s.gdp_growth ?? 2.1) / 6) * 100, good: (s.gdp_growth ?? 2.1) > 2 },
+    { k: "Unemployment", dataKey: "unemployment", v: `${(s.unemployment ?? 4).toFixed(2)}%`, pct: ((s.unemployment ?? 4) / 12) * 100, good: (s.unemployment ?? 4) < 5 },
+    { k: "Inflation (CPI)", dataKey: "inflation", v: `${(s.inflation ?? 3).toFixed(2)}%`, pct: ((s.inflation ?? 3) / 10) * 100, good: (s.inflation ?? 3) < 3 },
+    { k: "National debt", dataKey: "national_debt_trillion", v: `${$}${(s.national_debt_trillion ?? (isUK ? 2.6 : 34.5)).toFixed(2)}T`, good: null },
+    { k: "Consumer confidence", dataKey: "consumer_confidence", v: Math.round(s.consumer_confidence ?? 65), pct: s.consumer_confidence ?? 65, good: (s.consumer_confidence ?? 65) > 60 },
+    { k: "Markets (cumulative)", dataKey: "market_index", v: `${(s.market_index ?? 0) >= 0 ? "+" : ""}${(s.market_index ?? 0).toFixed(2)}%`, good: (s.market_index ?? 0) >= 0 },
   ];
 
   const pol: Item[] = [
-    { k: "Approval rating", v: `${Math.round(campaign.approval)}%`, pct: campaign.approval, good: campaign.approval >= 50 },
-    { k: "Party stability", v: `${Math.round(campaign.party_stability ?? 70)}%`, pct: campaign.party_stability ?? 70, good: (campaign.party_stability ?? 70) >= 60 },
-    { k: `${L.lowerShort} support`, v: `${Math.round(s.house_support ?? (isUK ? 330 : 215))} / ${L.lowerSeats}`, pct: ((s.house_support ?? (isUK ? 330 : 215)) / L.lowerSeats) * 100, good: (s.house_support ?? 0) > L.lowerSeats / 2 },
-    { k: `${L.upperShort} support`, v: `${Math.round(s.senate_support ?? (isUK ? 420 : 50))} / ${L.upperSeats}`, pct: ((s.senate_support ?? (isUK ? 420 : 50)) / L.upperSeats) * 100, good: (s.senate_support ?? 0) > L.upperSeats / 2 },
+    { k: "Approval rating", dataKey: "approval", v: `${Math.round(campaign.approval)}%`, pct: campaign.approval, good: campaign.approval >= 50 },
+    { k: "Party stability", dataKey: "party_stability", v: `${Math.round(campaign.party_stability ?? 70)}%`, pct: campaign.party_stability ?? 70, good: (campaign.party_stability ?? 70) >= 60 },
+    { k: `${L.lowerShort} support`, dataKey: "house_support", v: `${Math.round(s.house_support ?? (isUK ? 330 : 215))} / ${L.lowerSeats}`, pct: ((s.house_support ?? (isUK ? 330 : 215)) / L.lowerSeats) * 100, good: (s.house_support ?? 0) > L.lowerSeats / 2 },
+    { k: `${L.upperShort} support`, dataKey: "senate_support", v: `${Math.round(s.senate_support ?? (isUK ? 420 : 50))} / ${L.upperSeats}`, pct: ((s.senate_support ?? (isUK ? 420 : 50)) / L.upperSeats) * 100, good: (s.senate_support ?? 0) > L.upperSeats / 2 },
   ];
 
   const congItems: Item[] = Object.entries(c).map(([k, v]) => ({ k: k.replace(/_/g, " "), v: String(v), good: null }));
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto p-0">
+      <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto p-0 rounded-2xl">
         <DialogHeader className="px-5 py-4 border-b bg-gradient-to-b from-secondary/60 to-background">
           <div className="text-[10px] uppercase tracking-[0.35em] text-muted-foreground">{isUK ? "United Kingdom" : "United States"} · Briefing</div>
           <DialogTitle className="serif text-2xl flex items-center gap-2">
@@ -69,15 +117,54 @@ export const StatsDialog = ({ campaign, onClose }: any) => {
             By the Numbers
           </DialogTitle>
         </DialogHeader>
-        <div className="p-5 space-y-5">
-          <Section title="Economy" icon={LineChart}>{econ.map(i => <Tile key={i.k} {...i} />)}</Section>
-          <Section title="Politics" icon={BarChart3}>{pol.map(i => <Tile key={i.k} {...i} />)}</Section>
-          {congItems.length > 0 && (
-            <Section title={`${L.legislature} (baseline)`} icon={Landmark}>
-              {congItems.map(i => <Tile key={i.k} {...i} />)}
-            </Section>
-          )}
-        </div>
+
+        {selected ? (
+          <div className="p-5 space-y-4 animate-fade-in">
+            <button onClick={() => setSelected(null)} className="text-xs text-muted-foreground hover:text-accent flex items-center gap-1">
+              <ArrowLeft className="w-3.5 h-3.5" /> Back to all stats
+            </button>
+            <div>
+              <div className="text-[10px] uppercase tracking-[0.3em] text-accent font-bold">Trajectory</div>
+              <h3 className="serif text-3xl font-bold">{selected.k}</h3>
+              <div className="text-sm text-muted-foreground">Currently <span className="font-bold text-foreground">{selected.v}</span></div>
+            </div>
+            <div className="bg-card border border-border rounded-xl p-4 h-72 shadow-inner">
+              {loadingHist ? (
+                <div className="h-full flex items-center justify-center text-muted-foreground text-sm">Loading trajectory…</div>
+              ) : history.length < 2 ? (
+                <div className="h-full flex items-center justify-center text-muted-foreground text-sm italic">Not enough weeks yet — advance time to build history.</div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={history} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="statFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="hsl(var(--accent))" stopOpacity={0.5} />
+                        <stop offset="100%" stopColor="hsl(var(--accent))" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis dataKey="week" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                    <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                    <Tooltip contentStyle={{ background: "hsl(var(--background))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
+                    <Area type="monotone" dataKey="value" stroke="hsl(var(--accent))" strokeWidth={2.5} fill="url(#statFill)" />
+                  </AreaChart>
+                </ResponsiveContainer>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground italic">Reconstructed from weekly deltas. Earlier weeks may have small drift.</p>
+          </div>
+        ) : (
+          <div className="p-5 space-y-5">
+            <Section title="Economy" icon={LineIcon}>{econ.map(i => <Tile key={i.k} item={i} onClick={() => setSelected(i)} />)}</Section>
+            <Section title="Politics" icon={BarChart3}>{pol.map(i => <Tile key={i.k} item={i} onClick={() => setSelected(i)} />)}</Section>
+            {congItems.length > 0 && (
+              <Section title={`${L.legislature} (baseline)`} icon={Landmark}>
+                {congItems.map(i => <Tile key={i.k} item={i} onClick={() => setSelected(i)} />)}
+              </Section>
+            )}
+            <p className="text-[11px] text-center text-muted-foreground italic">Tap any tile to see how it has evolved during your administration.</p>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

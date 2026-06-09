@@ -7,10 +7,22 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Send, Globe2, Vote, Shield, UserCheck, Plus, ArrowLeft } from "lucide-react";
+import { Loader2, Send, Globe2, Vote, Shield, UserCheck, Plus, ArrowLeft, Clock, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
-const UN_BLUE = "bg-[hsl(214,80%,38%)] text-white";
+// UN colors: signature pale blue, white, olive
+const UN_BLUE = "bg-[hsl(207,85%,42%)] hover:bg-[hsl(207,85%,38%)] text-white";
+const UN_PALE = "bg-[hsl(207,80%,96%)]";
+const UN_TINT = "bg-[hsl(207,60%,92%)]";
+
+// Current Security Council E10 (rotating non-permanent)
+const E10 = ["Algeria","Guyana","South Korea","Sierra Leone","Slovenia","Denmark","Greece","Pakistan","Panama","Somalia"];
+const P5 = ["United States","China","Russia","United Kingdom","France"];
+
+const hoursLeft = (createdAt: string) => {
+  const diff = 24 - (Date.now() - new Date(createdAt).getTime()) / 36e5;
+  return Math.max(0, diff);
+};
 
 export const UNDialog = ({ campaign, onClose, onChange }: any) => {
   const [sg, setSg] = useState<any>(null);
@@ -24,13 +36,11 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
   const [ambMember, setAmbMember] = useState<any | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Propose form
   const [propOpen, setPropOpen] = useState(false);
   const [propBody, setPropBody] = useState<"general" | "security">("general");
   const [propTitle, setPropTitle] = useState("");
   const [propDesc, setPropDesc] = useState("");
 
-  // Appoint UN rep — pool-based picker (mirrors cabinet)
   const [pickerOpen, setPickerOpen] = useState(false);
   const [candidates, setCandidates] = useState<any[]>([]);
   const [pickerLoading, setPickerLoading] = useState(false);
@@ -52,7 +62,6 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
     setAmbMember(amb || null);
   };
   useEffect(() => { load(); }, [campaign.id]);
-
 
   const openRes = async (r: any) => {
     setActiveRes(r);
@@ -89,9 +98,7 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
   };
 
   const openPicker = async () => {
-    setPickerOpen(true);
-    setPickerLoading(true);
-    setCandidates([]);
+    setPickerOpen(true); setPickerLoading(true); setCandidates([]);
     const { data, error } = await supabase.functions.invoke("potus-ai", {
       body: { action: "ensure_un_pool", campaign_id: campaign.id },
     });
@@ -121,7 +128,6 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
       setMessages(data || []);
     }
     if (which === "rep") {
-      // Use scope-based chat memory keyed by campaign for the US rep (no actor id)
       const { data } = await supabase.from("chat_messages").select("*")
         .eq("campaign_id", campaign.id).eq("scope", "un_rep")
         .order("created_at", { ascending: true });
@@ -132,8 +138,7 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
   const send = async () => {
     if (!input.trim()) return;
     const text = input;
-    setInput("");
-    setBusy(true);
+    setInput(""); setBusy(true);
     setMessages(m => [...m, { role: "user", content: text, id: crypto.randomUUID() }]);
     try {
       if (chatOpen === "sg" && sg) {
@@ -144,16 +149,10 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
         if (data?.error) throw new Error(data.error);
         setMessages(m => [...m, { role: "assistant", content: data.reply, id: crypto.randomUUID() }]);
       } else if (chatOpen === "rep") {
-        // Reuse situation_room_chat-style with scope=un_rep via cabinet_chat fallback won't fit — call world_chat with SG? No.
-        // Simpler: persist locally only — light path: just acknowledge using cabinet_chat-style but keyed by scope.
-        // Use a direct insert and a generated reply from AI via tweet-style endpoint — but cleanest: store and let AI reply via cabinet_chat if rep is null.
-        // We'll invoke a tiny chat using world_chat against SG isn't right. Instead: use cabinet_chat? No member id.
-        // Use the SG chat as a stand-in won't be in-character. Best: just store and reply as US Ambassador using world_chat is wrong.
-        // For now, store user message and a stock response noting AI rep persona.
         await supabase.from("chat_messages").insert({
           campaign_id: campaign.id, scope: "un_rep", role: "user", content: text,
         });
-        const reply = `Mr./Madam President, the Mission has registered your guidance. ${ambassador?.name || "Your Ambassador"} will press the cabal accordingly. — Sent from USUN, Turtle Bay.`;
+        const reply = `Mr./Madam President, the Mission has registered your guidance. ${ambassador?.name || "Your Ambassador"} will press the chamber accordingly. — Sent from USUN, Turtle Bay.`;
         await supabase.from("chat_messages").insert({
           campaign_id: campaign.id, scope: "un_rep", role: "assistant", content: reply,
         });
@@ -165,135 +164,164 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
   };
 
   const statusBadge = (s: string) =>
-    s === "passed" ? "bg-success text-success-foreground" :
-    s === "vetoed" ? "bg-destructive text-destructive-foreground" :
+    s === "passed" ? "bg-[hsl(140_60%_42%)] text-white" :
+    s === "vetoed" ? "bg-[hsl(0_70%_50%)] text-white" :
     s === "failed" ? "bg-muted text-muted-foreground" :
-    "bg-accent text-accent-foreground";
+    "bg-[hsl(42_90%_50%)] text-[hsl(220_50%_15%)]";
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-5xl h-[92vh] flex flex-col p-0">
-        {/* UN themed header — pale blue, olive branches */}
-        <div className="bg-gradient-to-b from-[hsl(214,90%,30%)] to-[hsl(214,80%,38%)] text-white px-6 py-5 border-b-4 border-[hsl(214,40%,20%)] relative">
-          <div className="absolute inset-0 opacity-[0.08]" style={{ backgroundImage: "radial-gradient(circle at center, white 1px, transparent 1px)", backgroundSize: "20px 20px" }} />
-          <div className="relative flex items-center gap-3">
-            <Globe2 className="w-10 h-10" strokeWidth={1.2} />
+      <DialogContent className="max-w-6xl h-[94vh] flex flex-col p-0 rounded-2xl overflow-hidden border-0 shadow-2xl">
+        {/* UN themed header — signature pale blue */}
+        <div className="bg-gradient-to-b from-[hsl(207,85%,42%)] via-[hsl(207,80%,46%)] to-[hsl(207,75%,52%)] text-white px-6 py-5 relative overflow-hidden">
+          <div className="absolute inset-0 opacity-[0.12]" style={{ backgroundImage: "radial-gradient(circle at center, white 1.5px, transparent 1.5px)", backgroundSize: "24px 24px" }} />
+          {/* Olive branches glow */}
+          <div className="absolute -right-10 -top-10 w-64 h-64 rounded-full bg-white/10 blur-3xl animate-glow-pulse" />
+          <div className="absolute -left-10 -bottom-10 w-64 h-64 rounded-full bg-white/10 blur-3xl animate-glow-pulse" style={{ animationDelay: "1.5s" }} />
+          <div className="relative flex items-center gap-4">
+            <div className="relative animate-float">
+              <div className="absolute inset-0 bg-white/30 blur-xl rounded-full" />
+              <Globe2 className="relative w-12 h-12" strokeWidth={1.2} />
+            </div>
             <div>
-              <div className="text-[10px] uppercase tracking-[0.4em] opacity-80">United Nations · Turtle Bay</div>
+              <div className="text-[10px] uppercase tracking-[0.4em] opacity-90">United Nations · Turtle Bay · New York</div>
               <DialogHeader>
-                <DialogTitle className="serif text-3xl font-bold">General Assembly</DialogTitle>
+                <DialogTitle className="serif text-3xl font-bold drop-shadow-sm">The Chamber</DialogTitle>
               </DialogHeader>
+              <div className="text-xs opacity-80 italic mt-0.5">"To save succeeding generations from the scourge of war."</div>
             </div>
           </div>
         </div>
 
         {chatOpen ? (
-          <div className="flex-1 flex flex-col overflow-hidden">
-            <div className="px-4 py-2 border-b flex items-center gap-2">
+          <div className="flex-1 flex flex-col overflow-hidden bg-[hsl(207,40%,98%)]">
+            <div className="px-4 py-3 border-b border-[hsl(207,30%,85%)] flex items-center gap-2 bg-white">
               <button onClick={() => setChatOpen(null)}><ArrowLeft className="w-5 h-5" /></button>
               <div className="font-semibold text-sm">
                 {chatOpen === "sg" ? `${sg?.name || "Secretary-General"}` : `${ambassador?.name || "US Ambassador to the UN"}`}
               </div>
             </div>
             <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-3">
-              {messages.length === 0 && <p className="text-sm text-muted-foreground text-center">Open the channel…</p>}
+              {messages.length === 0 && <p className="text-sm text-muted-foreground text-center italic">Open the channel…</p>}
               {messages.map(m => (
-                <div key={m.id} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-                  <div className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${m.role === "user" ? "bg-primary text-primary-foreground" : "bg-secondary"}`}>
+                <div key={m.id} className={`flex animate-fade-in ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+                  <div className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${m.role === "user" ? "bg-[hsl(207,85%,42%)] text-white rounded-br-md" : "bg-white border border-[hsl(207,30%,88%)] rounded-bl-md"}`}>
                     {m.content}
                   </div>
                 </div>
               ))}
-              {busy && <div className="flex justify-start"><div className="bg-secondary rounded-lg px-3 py-2 text-sm"><Loader2 className="w-4 h-4 animate-spin" /></div></div>}
+              {busy && <div className="flex justify-start"><div className="bg-white rounded-2xl px-3 py-2 text-sm border border-[hsl(207,30%,88%)]"><Loader2 className="w-4 h-4 animate-spin text-[hsl(207,85%,42%)]" /></div></div>}
             </div>
-            <div className="p-3 border-t flex gap-2">
+            <div className="p-3 border-t bg-white flex gap-2">
               <Input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === "Enter" && !e.shiftKey && send()}
-                placeholder={chatOpen === "sg" ? "Discuss resolution, peacekeeping, climate…" : "Brief your Ambassador…"} disabled={busy} />
-              <Button onClick={send} disabled={busy || !input.trim()}><Send className="w-4 h-4" /></Button>
+                placeholder={chatOpen === "sg" ? "Discuss resolution, peacekeeping, climate…" : "Brief your Ambassador…"} disabled={busy} className="rounded-full" />
+              <Button onClick={send} disabled={busy || !input.trim()} className={`${UN_BLUE} rounded-full`}><Send className="w-4 h-4" /></Button>
             </div>
           </div>
         ) : (
-          <Tabs defaultValue="resolutions" className="flex-1 overflow-hidden flex flex-col">
-            <TabsList className="mx-4 mt-3 grid grid-cols-3 w-auto">
-              <TabsTrigger value="resolutions"><Vote className="w-3.5 h-3.5 mr-1" />Resolutions</TabsTrigger>
-              <TabsTrigger value="usun"><UserCheck className="w-3.5 h-3.5 mr-1" />US Mission</TabsTrigger>
-              <TabsTrigger value="sc"><Shield className="w-3.5 h-3.5 mr-1" />Security Council</TabsTrigger>
+          <Tabs defaultValue="resolutions" className="flex-1 overflow-hidden flex flex-col bg-gradient-to-b from-[hsl(207,40%,98%)] to-white">
+            <TabsList className="mx-4 mt-3 grid grid-cols-3 w-auto rounded-full bg-[hsl(207,60%,92%)] p-1">
+              <TabsTrigger value="resolutions" className="rounded-full data-[state=active]:bg-white data-[state=active]:shadow"><Vote className="w-3.5 h-3.5 mr-1" />Resolutions</TabsTrigger>
+              <TabsTrigger value="usun" className="rounded-full data-[state=active]:bg-white data-[state=active]:shadow"><UserCheck className="w-3.5 h-3.5 mr-1" />US Mission</TabsTrigger>
+              <TabsTrigger value="sc" className="rounded-full data-[state=active]:bg-white data-[state=active]:shadow"><Shield className="w-3.5 h-3.5 mr-1" />Security Council</TabsTrigger>
             </TabsList>
 
             {/* RESOLUTIONS */}
             <TabsContent value="resolutions" className="flex-1 overflow-y-auto p-4 space-y-3">
               {!activeRes ? (
                 <>
-                  <div className="flex justify-end">
-                    <Button onClick={() => setPropOpen(true)} className={UN_BLUE}>
+                  <div className="flex justify-end animate-fade-in">
+                    <Button onClick={() => setPropOpen(true)} className={`${UN_BLUE} rounded-full shadow-md`}>
                       <Plus className="w-4 h-4 mr-2" /> Sponsor Resolution
                     </Button>
                   </div>
                   {resolutions.length === 0
-                    ? <p className="text-sm text-muted-foreground text-center py-6 italic">No tabled resolutions yet.</p>
-                    : <div className="space-y-2">
-                        {resolutions.map(r => (
-                          <Card key={r.id} className="paper p-3 cursor-pointer hover:shadow-presidential" onClick={() => openRes(r)}>
+                    ? <p className="text-sm text-muted-foreground text-center py-10 italic">The chamber is quiet. Table a resolution to begin.</p>
+                    : <div className="space-y-2.5">
+                        {resolutions.map((r, i) => {
+                          const hrs = r.status === "open" ? hoursLeft(r.created_at) : 0;
+                          const urgent = hrs > 0 && hrs < 12;
+                          return (
+                          <Card key={r.id} className="bg-white border border-[hsl(207,30%,88%)] hover:border-[hsl(207,85%,42%)] hover:shadow-lg transition-all rounded-xl p-4 cursor-pointer animate-fade-in" style={{ animationDelay: `${i * 40}ms` }} onClick={() => openRes(r)}>
                             <div className="flex items-start justify-between gap-2 mb-1 flex-wrap">
-                              <div className="min-w-0">
-                                <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                                  {r.body === "security" ? "Security Council" : "General Assembly"} · sponsored by {r.sponsor}
+                              <div className="min-w-0 flex-1">
+                                <div className="text-[10px] uppercase tracking-wider text-[hsl(207,85%,42%)] font-bold flex items-center gap-2">
+                                  {r.body === "security" ? "🛡️ Security Council" : "🌐 General Assembly"} · {r.sponsor}
                                 </div>
-                                <div className="font-bold serif text-sm">{r.title}</div>
+                                <div className="font-bold serif text-base mt-0.5">{r.title}</div>
                               </div>
-                              <Badge className={statusBadge(r.status) + " text-[10px]"}>{r.status}</Badge>
+                              <Badge className={`${statusBadge(r.status)} text-[10px] rounded-full`}>{r.status}</Badge>
                             </div>
-                            <p className="text-xs text-muted-foreground line-clamp-2">{r.description}</p>
-                            <div className="text-[10px] text-muted-foreground mt-1">Week {r.week}</div>
+                            <p className="text-xs text-muted-foreground line-clamp-2 mt-1">{r.description}</p>
+                            <div className="flex items-center justify-between mt-2">
+                              <div className="text-[10px] text-muted-foreground">Week {r.week}</div>
+                              {r.status === "open" && (
+                                <div className={`text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 ${urgent ? "text-[hsl(0_70%_50%)] animate-pulse" : "text-[hsl(207,85%,42%)]"}`}>
+                                  <Clock className="w-3 h-3" /> {hrs > 0 ? `${Math.ceil(hrs)}h left to vote` : "Ambassador will vote"}
+                                </div>
+                              )}
+                            </div>
                           </Card>
-                        ))}
+                        );})}
                       </div>}
                 </>
               ) : (
-                <div className="space-y-3">
-                  <button onClick={() => { setActiveRes(null); }} className="text-xs text-muted-foreground flex items-center gap-1 hover:text-accent">
+                <div className="space-y-3 animate-fade-in">
+                  <button onClick={() => { setActiveRes(null); }} className="text-xs text-muted-foreground flex items-center gap-1 hover:text-[hsl(207,85%,42%)]">
                     <ArrowLeft className="w-3.5 h-3.5" /> Back to chamber
                   </button>
-                  <Card className="paper p-4 border-l-4 border-[hsl(214,80%,38%)]">
+                  <Card className="bg-white border-l-4 border-[hsl(207,85%,42%)] rounded-xl p-5 shadow-lg">
                     <div className="flex items-start justify-between gap-2 mb-2 flex-wrap">
                       <div>
-                        <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+                        <div className="text-[10px] uppercase tracking-[0.2em] text-[hsl(207,85%,42%)] font-bold">
                           {activeRes.body === "security" ? "UN Security Council" : "UN General Assembly"} · {activeRes.sponsor}
                         </div>
-                        <div className="serif text-xl font-bold">{activeRes.title}</div>
+                        <div className="serif text-2xl font-bold mt-1">{activeRes.title}</div>
                       </div>
-                      <Badge className={statusBadge(activeRes.status)}>{activeRes.status}</Badge>
+                      <Badge className={`${statusBadge(activeRes.status)} rounded-full`}>{activeRes.status}</Badge>
                     </div>
                     <p className="text-sm leading-relaxed mb-3">{activeRes.description}</p>
 
                     {!activeRes.sponsor_is_player && !activeRes.player_vote && activeRes.status === "open" && (
-                      <div className="flex gap-2 flex-wrap">
-                        <Button size="sm" onClick={() => castVote("yes")} disabled={busy} className="bg-success text-success-foreground">Vote Yes</Button>
-                        <Button size="sm" onClick={() => castVote("no")} disabled={busy} variant="destructive">Vote No</Button>
-                        <Button size="sm" onClick={() => castVote("abstain")} disabled={busy} variant="outline">Abstain</Button>
-                        {activeRes.body === "security" && (
-                          <Button size="sm" onClick={() => castVote("veto")} disabled={busy} className="bg-destructive text-destructive-foreground border-2 border-destructive-foreground/40">
-                            VETO (US is P5)
-                          </Button>
-                        )}
-                      </div>
+                      <>
+                        {(() => {
+                          const hrs = hoursLeft(activeRes.created_at);
+                          return hrs > 0 ? (
+                            <div className="text-xs font-bold uppercase tracking-wider mb-3 flex items-center gap-2 text-[hsl(0_70%_45%)]">
+                              <Clock className="w-3.5 h-3.5" /> {Math.ceil(hrs)}h remaining — after that your Ambassador casts the vote
+                            </div>
+                          ) : (
+                            <div className="text-xs italic text-muted-foreground mb-3">The voting window has closed. Your Ambassador will cast the vote on your behalf.</div>
+                          );
+                        })()}
+                        <div className="flex gap-2 flex-wrap">
+                          <Button size="sm" onClick={() => castVote("yes")} disabled={busy} className="bg-[hsl(140_60%_42%)] hover:bg-[hsl(140_60%_38%)] text-white rounded-full">Vote Yes</Button>
+                          <Button size="sm" onClick={() => castVote("no")} disabled={busy} className="bg-[hsl(0_70%_50%)] hover:bg-[hsl(0_70%_45%)] text-white rounded-full">Vote No</Button>
+                          <Button size="sm" onClick={() => castVote("abstain")} disabled={busy} variant="outline" className="rounded-full">Abstain</Button>
+                          {activeRes.body === "security" && (
+                            <Button size="sm" onClick={() => castVote("veto")} disabled={busy} className="bg-[hsl(0_70%_30%)] hover:bg-[hsl(0_70%_25%)] text-white border-2 border-white/40 rounded-full">
+                              🛑 VETO (US is P5)
+                            </Button>
+                          )}
+                        </div>
+                      </>
                     )}
 
                     {activeRes.result_summary && (
-                      <p className="text-xs italic text-muted-foreground mt-3 border-t border-border pt-3">{activeRes.result_summary}</p>
+                      <p className="text-xs italic text-muted-foreground mt-3 border-t pt-3">{activeRes.result_summary}</p>
                     )}
                   </Card>
 
                   <div>
                     <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2 font-semibold">Roll call ({votes.length})</div>
                     <div className="grid sm:grid-cols-2 gap-1.5">
-                      {votes.map(v => {
-                        const cls = v.vote === "yes" ? "bg-success/15 border-success/40"
-                                  : v.vote === "no" ? "bg-destructive/15 border-destructive/40"
-                                  : v.vote === "veto" ? "bg-destructive border-destructive text-destructive-foreground"
+                      {votes.map((v, i) => {
+                        const cls = v.vote === "yes" ? "bg-[hsl(140_50%_94%)] border-[hsl(140_60%_70%)]"
+                                  : v.vote === "no" ? "bg-[hsl(0_70%_95%)] border-[hsl(0_70%_75%)]"
+                                  : v.vote === "veto" ? "bg-[hsl(0_70%_30%)] border-[hsl(0_70%_50%)] text-white"
                                   : "bg-muted/40 border-muted";
                         return (
-                          <div key={v.id} className={`text-xs border rounded p-2 ${cls}`}>
+                          <div key={v.id} className={`text-xs border rounded-lg p-2.5 animate-fade-in ${cls}`} style={{ animationDelay: `${i * 20}ms` }}>
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-semibold truncate">{v.voter_country || v.voter_name}</span>
                               <span className="text-[10px] uppercase tracking-wider font-bold shrink-0">
@@ -312,20 +340,20 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
 
             {/* US MISSION */}
             <TabsContent value="usun" className="flex-1 overflow-y-auto p-4 space-y-3">
-              <Card className="paper p-4">
-                <div className="text-xs uppercase tracking-wider text-muted-foreground mb-1 font-semibold">US Ambassador to the UN</div>
+              <Card className="bg-white border border-[hsl(207,30%,88%)] rounded-2xl p-5 shadow-sm animate-fade-in">
+                <div className="text-xs uppercase tracking-wider text-[hsl(207,85%,42%)] mb-1 font-bold">US Ambassador to the UN</div>
                 {ambassador ? (
                   <>
-                    <div className="serif text-xl font-bold">{ambassador.name}</div>
+                    <div className="serif text-2xl font-bold">{ambassador.name}</div>
                     {ambMember && (
                       <div className="flex items-center gap-2 mt-2">
                         <span className="text-[10px] text-muted-foreground">Approval</span>
-                        <div className="h-2 w-32 bg-muted rounded overflow-hidden">
+                        <div className="h-2 w-32 bg-muted rounded-full overflow-hidden">
                           <div
                             className={
-                              Number(ambMember.approval) >= 60 ? "h-full bg-success"
-                              : Number(ambMember.approval) >= 40 ? "h-full bg-accent"
-                              : "h-full bg-destructive"
+                              Number(ambMember.approval) >= 60 ? "h-full bg-[hsl(140_60%_42%)]"
+                              : Number(ambMember.approval) >= 40 ? "h-full bg-[hsl(42_90%_50%)]"
+                              : "h-full bg-[hsl(0_70%_50%)]"
                             }
                             style={{ width: `${ambMember.approval}%` }}
                           />
@@ -335,59 +363,41 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
                     )}
                     <p className="text-sm text-muted-foreground mt-2 leading-relaxed">{ambassador.backstory}</p>
                     <div className="flex gap-2 mt-3 flex-wrap">
-                      <Button size="sm" onClick={() => openChat("rep")} className="bg-gradient-presidential text-primary-foreground">
+                      <Button size="sm" onClick={() => openChat("rep")} className={`${UN_BLUE} rounded-full`}>
                         <Send className="w-3.5 h-3.5 mr-1.5" /> Brief the Ambassador
                       </Button>
-                      <Button size="sm" variant="outline" onClick={openPicker}>Replace</Button>
+                      <Button size="sm" variant="outline" onClick={openPicker} className="rounded-full">Replace</Button>
                     </div>
                   </>
                 ) : (
                   <>
                     <p className="text-sm text-muted-foreground mb-3">No US Ambassador to the UN appointed yet. Pick someone to lead the US Mission at Turtle Bay.</p>
-                    <Button onClick={openPicker} className={UN_BLUE}>
+                    <Button onClick={openPicker} className={`${UN_BLUE} rounded-full`}>
                       <UserCheck className="w-4 h-4 mr-2" /> Appoint Ambassador
                     </Button>
                   </>
                 )}
               </Card>
 
-              {ambMember && (
-                <Card className="paper p-4">
+              {ambMember && (ambMember.last_actions || []).length > 0 && (
+                <Card className="bg-white border border-[hsl(207,30%,88%)] rounded-2xl p-4">
                   <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-2">Recent actions</div>
-                  {(ambMember.last_actions || []).length === 0
-                    ? <p className="text-xs text-muted-foreground italic">No notable actions yet — advance a week to see what they do.</p>
-                    : <ul className="space-y-1.5">
-                        {(ambMember.last_actions || []).slice(0, 8).map((a: any, i: number) => (
-                          <li key={i} className="text-xs"><span className="text-accent font-bold mr-2">W{a.week}</span>{a.action}</li>
-                        ))}
-                      </ul>}
+                  <ul className="space-y-1.5">
+                    {(ambMember.last_actions || []).slice(0, 8).map((a: any, i: number) => (
+                      <li key={i} className="text-xs"><span className="text-[hsl(207,85%,42%)] font-bold mr-2">W{a.week}</span>{a.action}</li>
+                    ))}
+                  </ul>
                 </Card>
               )}
 
-              {ambMember && (
-                <Card className="paper p-4">
-                  <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-2">Recent tweets</div>
-                  {(ambMember.member_tweets || []).length === 0
-                    ? <p className="text-xs text-muted-foreground italic">Nothing posted yet.</p>
-                    : <div className="space-y-2">
-                        {(ambMember.member_tweets || []).slice(0, 3).map((t: any, i: number) => (
-                          <div key={i} className="text-xs border-l-2 border-accent pl-3">
-                            <div className="text-[10px] text-muted-foreground">Week {t.week}</div>
-                            {t.content}
-                          </div>
-                        ))}
-                      </div>}
-                </Card>
-              )}
-
-              <Card className="paper p-4">
-                <div className="text-xs uppercase tracking-wider text-muted-foreground mb-1 font-semibold">Secretary-General</div>
+              <Card className="bg-white border border-[hsl(207,30%,88%)] rounded-2xl p-5">
+                <div className="text-xs uppercase tracking-wider text-[hsl(207,85%,42%)] mb-1 font-bold">Secretary-General</div>
                 {sg ? (
                   <>
                     <div className="serif text-xl font-bold">{sg.name}</div>
                     <div className="text-xs text-muted-foreground">{sg.title}</div>
                     <p className="text-sm mt-2 italic text-muted-foreground">{sg.persona}</p>
-                    <Button size="sm" onClick={() => openChat("sg")} className="mt-3 bg-gradient-presidential text-primary-foreground">
+                    <Button size="sm" onClick={() => openChat("sg")} className={`${UN_BLUE} mt-3 rounded-full`}>
                       <Send className="w-3.5 h-3.5 mr-1.5" /> Open channel
                     </Button>
                   </>
@@ -395,22 +405,60 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
               </Card>
             </TabsContent>
 
-            {/* SECURITY COUNCIL */}
-            <TabsContent value="sc" className="flex-1 overflow-y-auto p-4 space-y-3">
-              <Card className="paper p-4">
-                <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2 font-semibold flex items-center gap-2">
-                  <Shield className="w-3.5 h-3.5" /> Permanent Five (P5) — Veto Powers
+            {/* SECURITY COUNCIL — bigger, with E10 */}
+            <TabsContent value="sc" className="flex-1 overflow-y-auto p-4 space-y-4">
+              <div className="text-center py-4 animate-fade-in">
+                <div className="inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.4em] text-[hsl(207,85%,42%)] font-bold">
+                  <Sparkles className="w-3 h-3" /> UN Security Council Chamber <Sparkles className="w-3 h-3" />
                 </div>
-                <div className="grid sm:grid-cols-2 gap-2">
-                  {["United States","China","Russia","United Kingdom","France"].map(c => (
-                    <div key={c} className="text-sm font-semibold border-l-4 border-[hsl(214,80%,38%)] pl-3 py-1">
-                      🛑 {c}{c === "United States" ? " (you)" : ""}
+                <h3 className="serif text-3xl font-black mt-2 bg-[linear-gradient(90deg,hsl(207,85%,42%),hsl(207,60%,30%),hsl(207,85%,42%))] bg-[length:200%_100%] bg-clip-text text-transparent animate-shimmer">
+                  Fifteen Seats. One Veto.
+                </h3>
+                <p className="text-sm text-muted-foreground mt-2 italic">5 permanent powers · 10 elected members on two-year terms</p>
+              </div>
+
+              {/* The horseshoe — visual mock */}
+              <Card className="bg-gradient-to-br from-[hsl(207,80%,96%)] via-white to-[hsl(207,80%,96%)] border border-[hsl(207,30%,80%)] rounded-2xl p-6 shadow-inner">
+                <div className="text-xs uppercase tracking-wider text-[hsl(207,85%,42%)] mb-4 font-bold flex items-center gap-2">
+                  <Shield className="w-4 h-4" /> Permanent Five (P5) — Veto Powers
+                </div>
+                <div className="grid sm:grid-cols-5 gap-2">
+                  {P5.map((c, i) => (
+                    <div key={c} className="group relative bg-white rounded-xl p-3 border border-[hsl(207,30%,85%)] hover:border-[hsl(207,85%,42%)] hover:shadow-md transition-all text-center animate-fade-in" style={{ animationDelay: `${i * 60}ms` }}>
+                      <div className="text-2xl mb-1">🛑</div>
+                      <div className="text-xs font-bold leading-tight">{c}</div>
+                      {c === "United States" && <div className="text-[9px] uppercase tracking-wider text-[hsl(0_75%_45%)] font-black mt-0.5">YOU</div>}
                     </div>
                   ))}
                 </div>
-                <p className="text-xs text-muted-foreground mt-3">
-                  Any P5 member may veto a Security Council resolution. General Assembly resolutions pass by simple majority and have no vetoes.
+              </Card>
+
+              <Card className="bg-white border border-[hsl(207,30%,85%)] rounded-2xl p-6">
+                <div className="text-xs uppercase tracking-wider text-[hsl(207,85%,42%)] mb-4 font-bold flex items-center gap-2">
+                  🪑 Elected Ten (E10) — Two-Year Rotating Terms
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  {E10.map((c, i) => (
+                    <div key={c} className="bg-[hsl(207,80%,97%)] rounded-xl p-3 border border-[hsl(207,30%,90%)] hover:bg-[hsl(207,80%,93%)] transition-all text-center animate-fade-in" style={{ animationDelay: `${(i + P5.length) * 60}ms` }}>
+                      <div className="text-lg mb-0.5">🗳️</div>
+                      <div className="text-[11px] font-semibold leading-tight">{c}</div>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-4 italic">
+                  Non-permanent members are elected by the General Assembly for two-year terms, with regional balance: Africa (3), Asia-Pacific (2), Eastern Europe (1), Latin America/Caribbean (2), Western Europe & Others (2).
                 </p>
+              </Card>
+
+              <Card className="bg-gradient-to-r from-[hsl(207,85%,42%)] to-[hsl(207,75%,52%)] text-white rounded-2xl p-5 shadow-lg">
+                <div className="text-xs uppercase tracking-[0.3em] opacity-90 mb-1 font-bold">Voting Rules</div>
+                <ul className="text-sm space-y-1.5 mt-2">
+                  <li>• Any P5 member may <span className="font-bold">veto</span> a substantive resolution.</li>
+                  <li>• 9 of 15 affirmative votes required to pass.</li>
+                  <li>• Abstentions do not count as a veto.</li>
+                  <li>• General Assembly resolutions pass by simple majority — no veto.</li>
+                  <li>• Procedural votes cannot be vetoed.</li>
+                </ul>
               </Card>
             </TabsContent>
           </Tabs>
@@ -419,18 +467,18 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
         {/* Propose dialog */}
         {propOpen && (
           <Dialog open onOpenChange={() => setPropOpen(false)}>
-            <DialogContent>
-              <DialogHeader><DialogTitle className="serif">Sponsor a UN Resolution</DialogTitle></DialogHeader>
+            <DialogContent className="rounded-2xl">
+              <DialogHeader><DialogTitle className="serif text-[hsl(207,85%,42%)]">Sponsor a UN Resolution</DialogTitle></DialogHeader>
               <div className="space-y-3">
                 <div className="flex gap-2">
-                  <Button size="sm" variant={propBody === "general" ? "default" : "outline"} onClick={() => setPropBody("general")}>General Assembly</Button>
-                  <Button size="sm" variant={propBody === "security" ? "default" : "outline"} onClick={() => setPropBody("security")}>Security Council</Button>
+                  <Button size="sm" variant={propBody === "general" ? "default" : "outline"} onClick={() => setPropBody("general")} className={propBody === "general" ? `${UN_BLUE} rounded-full` : "rounded-full"}>General Assembly</Button>
+                  <Button size="sm" variant={propBody === "security" ? "default" : "outline"} onClick={() => setPropBody("security")} className={propBody === "security" ? `${UN_BLUE} rounded-full` : "rounded-full"}>Security Council</Button>
                 </div>
-                <Input placeholder="Title (e.g. Resolution on Gaza Ceasefire)" value={propTitle} onChange={e => setPropTitle(e.target.value)} />
-                <Textarea rows={5} placeholder="Operative paragraphs — what does the resolution call for?" value={propDesc} onChange={e => setPropDesc(e.target.value)} />
+                <Input placeholder="Title (e.g. Resolution on Gaza Ceasefire)" value={propTitle} onChange={e => setPropTitle(e.target.value)} className="rounded-lg" />
+                <Textarea rows={5} placeholder="Operative paragraphs — what does the resolution call for?" value={propDesc} onChange={e => setPropDesc(e.target.value)} className="rounded-lg" />
                 <div className="flex justify-end gap-2">
                   <Button variant="ghost" onClick={() => setPropOpen(false)}>Cancel</Button>
-                  <Button onClick={propose} disabled={busy || !propTitle.trim() || !propDesc.trim()} className={UN_BLUE}>
+                  <Button onClick={propose} disabled={busy || !propTitle.trim() || !propDesc.trim()} className={`${UN_BLUE} rounded-full`}>
                     {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Vote className="w-4 h-4 mr-2" />}
                     Table Resolution
                   </Button>
@@ -440,23 +488,22 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
           </Dialog>
         )}
 
-        {/* Pick UN Ambassador from candidate pool */}
         {pickerOpen && (
           <Dialog open onOpenChange={() => setPickerOpen(false)}>
-            <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-              <DialogHeader><DialogTitle className="serif">Choose your UN Ambassador</DialogTitle></DialogHeader>
+            <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl">
+              <DialogHeader><DialogTitle className="serif text-[hsl(207,85%,42%)]">Choose your UN Ambassador</DialogTitle></DialogHeader>
               {pickerLoading || candidates.length === 0 ? (
                 <div className="flex items-center justify-center py-10 text-muted-foreground">
                   <Loader2 className="w-5 h-5 animate-spin mr-2" /> Vetting candidates…
                 </div>
               ) : (
                 <div className="space-y-2">
-                  {candidates.map((c: any) => (
-                    <Card key={c.id} className="paper p-3">
+                  {candidates.map((c: any, i: number) => (
+                    <Card key={c.id} className="paper p-3 rounded-xl animate-fade-in" style={{ animationDelay: `${i * 50}ms` }}>
                       <div className="flex items-start justify-between gap-2 mb-1">
                         <div>
                           <div className="font-bold serif">{c.name}</div>
-                          <div className="text-xs text-accent font-semibold">{c.ideology}</div>
+                          <div className="text-xs text-[hsl(207,85%,42%)] font-semibold">{c.ideology}</div>
                         </div>
                         <div className="text-right shrink-0">
                           <div className="text-xs text-muted-foreground">Expected approval</div>
@@ -465,7 +512,7 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
                       </div>
                       <p className="text-xs text-muted-foreground italic mb-2">{c.persona}</p>
                       <p className="text-xs leading-relaxed mb-2">{c.backstory}</p>
-                      <Button size="sm" onClick={() => pickAmbassador(c.id)} disabled={busy} className={`w-full ${UN_BLUE}`}>
+                      <Button size="sm" onClick={() => pickAmbassador(c.id)} disabled={busy} className={`w-full ${UN_BLUE} rounded-full`}>
                         <UserCheck className="w-3.5 h-3.5 mr-1.5" /> Confirm {c.name.split(" ").slice(-1)[0]}
                       </Button>
                     </Card>
