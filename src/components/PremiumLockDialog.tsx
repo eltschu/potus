@@ -98,6 +98,41 @@ export const PremiumLockDialog = ({ feature, onClose }: { feature: string; onClo
                 </Button>
               </div>
 
+              {/* ULTIMATE upsell — second, top tier */}
+              <div className="mt-6 rounded-xl overflow-hidden border-2 border-[hsl(280_90%_65%)]/40 bg-gradient-to-br from-[hsl(270_70%_18%)] via-[hsl(250_70%_25%)] to-[hsl(220_75%_28%)] text-white p-5 shadow-[0_0_40px_-10px_hsl(270_80%_50%/0.6)]">
+                <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.35em] text-[hsl(280_100%_85%)] mb-2">
+                  <Sparkles className="w-3 h-3" /> Or go all the way · ULTIMATE tier
+                </div>
+                <div className="serif text-2xl font-black mb-2 bg-gradient-to-r from-[hsl(280_100%_85%)] via-white to-[hsl(220_100%_80%)] bg-clip-text text-transparent">
+                  Everything in Premium — plus the keys to the universe.
+                </div>
+                <ul className="grid sm:grid-cols-2 gap-1.5 text-xs">
+                  {[
+                    "Space Agency command center — satellites, Moon base, Mars",
+                    "God Mode mod always unlocked",
+                    "Early-access features the week they ship",
+                    "Custom UI color (top bar, accents, your seal)",
+                    "Purple-gradient ULTIMATE skin",
+                    "Priority everything",
+                  ].map((p, i) => (
+                    <li key={i} className="flex items-start gap-2"><Check className="w-3.5 h-3.5 text-[hsl(280_100%_80%)] shrink-0 mt-0.5" />{p}</li>
+                  ))}
+                </ul>
+                <div className="flex items-center justify-between mt-4 gap-3 flex-wrap">
+                  <div>
+                    <div className="serif text-3xl font-black">$14.99<span className="text-sm font-normal opacity-80">/mo</span></div>
+                    <div className="text-[10px] uppercase tracking-widest opacity-70">ULTIMATE · Includes Premium</div>
+                  </div>
+                  <Button
+                    size="lg"
+                    className="bg-white text-[hsl(270_80%_30%)] hover:bg-white/90 font-bold border-2 border-[hsl(280_90%_70%)]/50"
+                    onClick={() => toast.info("Ultimate tier checkout opens shortly.")}
+                  >
+                    <Sparkles className="w-4 h-4 mr-2" /> Go Ultimate
+                  </Button>
+                </div>
+              </div>
+
               <button
                 onClick={onClose}
                 className="mt-4 text-xs text-muted-foreground hover:text-foreground w-full text-center"

@@ -1,12 +1,12 @@
 import { useEffect, useState, useCallback } from "react";
 
-export type ViewMode = "admin" | "premium" | "regular";
+export type ViewMode = "admin" | "ultimate" | "premium" | "regular";
 const KEY = "potus.viewMode";
 
 const read = (): ViewMode => {
   if (typeof window === "undefined") return "admin";
   const v = localStorage.getItem(KEY);
-  return v === "premium" || v === "regular" ? v : "admin";
+  return v === "ultimate" || v === "premium" || v === "regular" ? v : "admin";
 };
 
 const listeners = new Set<() => void>();

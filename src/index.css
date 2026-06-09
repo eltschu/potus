@@ -132,4 +132,26 @@
   box-shadow: 0 0 0 1px hsl(48 100% 60% / 0.4), 0 8px 26px -6px hsl(48 100% 50% / 0.55);
 }
 
+/* ULTIMATE skin — purple/violet gradients, top-bar override, glowing borders. */
+.ultimate-skin {
+  --accent: 270 80% 65%;
+  --accent-glow: 280 100% 75%;
+  --ring: 270 80% 65%;
+}
+.ultimate-skin .presidential-bg {
+  background: linear-gradient(135deg, hsl(260 70% 18%) 0%, hsl(275 65% 32%) 50%, hsl(220 80% 32%) 100%);
+}
+.ultimate-skin .seal-border {
+  background:
+    linear-gradient(hsl(var(--card)), hsl(var(--card))) padding-box,
+    linear-gradient(135deg, hsl(270 85% 65%), hsl(220 90% 60%), hsl(290 80% 60%)) border-box;
+  box-shadow: 0 0 0 1px hsl(270 80% 60% / 0.2), 0 10px 30px -10px hsl(270 80% 55% / 0.5);
+}
+.ultimate-skin button[class*="bg-gradient-gold"],
+.ultimate-skin .bg-gradient-gold {
+  background: linear-gradient(135deg, hsl(270 80% 55%), hsl(220 85% 55%)) !important;
+  color: white !important;
+  box-shadow: 0 0 0 1px hsl(270 80% 60% / 0.4), 0 8px 26px -6px hsl(270 80% 50% / 0.55);
+}
+
 

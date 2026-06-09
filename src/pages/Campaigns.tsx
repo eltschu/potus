@@ -774,14 +774,19 @@ export default function Campaigns() {
                       applyPreset(p);
                       setStep("mods");
                     }}
-                    className="text-left p-2 rounded-md border border-border hover:border-accent hover:bg-accent/5 transition-all"
+                    className="group relative flex items-center gap-2 text-left p-2 rounded-md border border-border hover:border-accent hover:bg-accent/5 transition-all overflow-hidden"
                   >
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-base">{p.emoji}</span>
-                      <span className="text-[11px] font-bold">{p.shortName}</span>
-                      {!isPremium && <Lock className="w-2.5 h-2.5 ml-auto text-muted-foreground" />}
+                    {/* Flag thumbnail */}
+                    <div className="w-9 h-7 rounded-sm overflow-hidden ring-1 ring-border shrink-0 bg-white shadow-sm group-hover:scale-110 transition-transform">
+                      <img src={flagUS} alt="US flag" loading="lazy" width={1024} height={1024} className="w-full h-full object-cover" />
                     </div>
-                    <div className="text-[10px] text-muted-foreground mt-0.5 line-clamp-1">{p.era}</div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] font-bold truncate">{p.shortName}</span>
+                        {!isPremium && <Lock className="w-2.5 h-2.5 ml-auto text-muted-foreground shrink-0" />}
+                      </div>
+                      <div className="text-[10px] text-muted-foreground mt-0.5 line-clamp-1">{p.era}</div>
+                    </div>
                   </button>
                 ))}
               </div>
