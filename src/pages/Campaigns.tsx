@@ -14,6 +14,7 @@ import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { useIsPremium } from "@/hooks/useIsPremium";
 import { AdminPanel } from "@/components/AdminPanel";
 import { PremiumLockDialog } from "@/components/PremiumLockDialog";
+import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DEPT_LIST, DeptKey } from "@/lib/departments";
 import { POTUS_PRESETS, ERA_YEARS, type PotusPreset } from "@/lib/eras";
@@ -182,7 +183,7 @@ const SCENARIOS: Scenario[] = [
 export default function Campaigns() {
   const { signOut, user } = useAuth();
   const navigate = useNavigate();
-  const { isAdmin } = useIsAdmin();
+  const { isAdmin, realAdmin } = useIsAdmin();
   const { isPremium } = useIsPremium();
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -333,7 +334,8 @@ export default function Campaigns() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {isAdmin && (
+          <ViewModeSwitcher compact />
+          {realAdmin && (
             <Button variant="outline" onClick={() => setShowAdmin(true)} className="border-accent text-accent hover-scale">
               <Shield className="w-4 h-4 mr-2" />Admin Console
             </Button>
@@ -618,25 +620,37 @@ export default function Campaigns() {
           <h2 className="serif text-2xl font-bold mb-1">The State of the Union</h2>
           <p className="text-sm text-muted-foreground mb-6">Choose the world you inherit on day one. Each starting scenario changes opening stats, foreign relations, and the crises already on your desk.</p>
           <div className="grid sm:grid-cols-2 gap-3">
-            {SCENARIOS.map(s => (
-              <button
-                key={s.key}
-                type="button"
-                onClick={() => setScenarioKey(s.key)}
-                className={`paper p-5 rounded-md text-left transition-all border-2 ${
-                  scenarioKey === s.key ? "border-accent shadow-presidential" : "border-transparent hover:border-accent/50"
-                }`}
-              >
-                <div className="text-3xl mb-2">{s.emoji}</div>
-                <div className="serif font-bold">{s.label}</div>
-                <div className="text-xs text-muted-foreground mt-1">{s.desc}</div>
-                {s.events.length > 0 && (
-                  <div className="mt-2 text-[10px] uppercase tracking-wider text-accent font-semibold">
-                    Starts with {s.events.length} active crisis{s.events.length > 1 ? "es" : ""}
-                  </div>
-                )}
-              </button>
-            ))}
+            {SCENARIOS.map(s => {
+              const locked = !!s.premium && !isPremium;
+              const sel = scenarioKey === s.key;
+              return (
+                <button
+                  key={s.key}
+                  type="button"
+                  onClick={() => {
+                    if (locked) { setPremiumLock(`${s.label} Scenario`); return; }
+                    setScenarioKey(s.key);
+                  }}
+                  className={`relative paper p-5 rounded-md text-left transition-all border-2 overflow-hidden ${
+                    sel ? "border-accent shadow-presidential" : "border-transparent hover:border-accent/50"
+                  }`}
+                >
+                  {locked && (
+                    <span className="absolute top-2 right-2 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-gradient-to-r from-[hsl(220_85%_30%)] via-white to-[hsl(0_75%_45%)] text-[hsl(220_85%_15%)] shadow border border-white/40">
+                      🔒 Premium
+                    </span>
+                  )}
+                  <div className="text-3xl mb-2">{s.emoji}</div>
+                  <div className="serif font-bold">{s.label}</div>
+                  <div className="text-xs text-muted-foreground mt-1">{s.desc}</div>
+                  {s.events.length > 0 && (
+                    <div className="mt-2 text-[10px] uppercase tracking-wider text-accent font-semibold">
+                      Starts with {s.events.length} active crisis{s.events.length > 1 ? "es" : ""}
+                    </div>
+                  )}
+                </button>
+              );
+            })}
           </div>
           <div className="mt-6 flex gap-2">
             <Button onClick={() => setStep("year")} className="bg-gradient-presidential text-primary-foreground">
