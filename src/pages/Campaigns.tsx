@@ -489,7 +489,7 @@ export default function Campaigns() {
               <Button type="submit" disabled={busy} className="bg-gradient-presidential text-primary-foreground rounded-full px-6">
                 {busy ? "Confirming…" : mode === "potus" ? "Next: Your values →" : "Accept the appointment"}
               </Button>
-              <Button type="button" variant="ghost" onClick={() => setStep(mode === "secretary" ? "dept" : "mode")}>← Back</Button>
+              <Button type="button" variant="ghost" onClick={() => setStep(mode === "secretary" ? "dept" : mode === "potus" ? "preset" : "mode")}>← Back</Button>
               <Button type="button" variant="ghost" onClick={reset}>Cancel</Button>
             </div>
           </form>
