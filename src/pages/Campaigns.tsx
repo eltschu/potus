@@ -17,6 +17,7 @@ import { Plus, LogOut, ChevronRight, Shield, Trash2, Crown, Briefcase, Sparkles,
 import { toast } from "sonner";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { useIsPremium } from "@/hooks/useIsPremium";
+import { useIsUltimate } from "@/hooks/useIsUltimate";
 import { AdminPanel } from "@/components/AdminPanel";
 import { PremiumLockDialog } from "@/components/PremiumLockDialog";
 import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
@@ -24,7 +25,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { DEPT_LIST, DeptKey } from "@/lib/departments";
 import { POTUS_PRESETS, ERA_YEARS, type PotusPreset } from "@/lib/eras";
 
-const CAMPAIGN_CAP = 3;
+const FREE_CAMPAIGN_CAP = 3;
+const PREMIUM_CAMPAIGN_CAP = 5;
 const PARTIES_US = ["Democratic", "Republican", "Independent"];
 const PARTIES_UK = ["Labour", "Conservative", "Liberal Democrat", "Reform UK", "Green", "SNP"];
 const STATES = ["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","Florida","Georgia","Hawaii","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada","New Hampshire","New Jersey","New Mexico","New York","North Carolina","North Dakota","Ohio","Oklahoma","Oregon","Pennsylvania","Rhode Island","South Carolina","South Dakota","Tennessee","Texas","Utah","Vermont","Virginia","Washington","West Virginia","Wisconsin","Wyoming"];
@@ -204,6 +206,7 @@ export default function Campaigns() {
   const navigate = useNavigate();
   const { isAdmin, realAdmin } = useIsAdmin();
   const { isPremium } = useIsPremium();
+  const { isUltimate } = useIsUltimate();
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -226,7 +229,8 @@ export default function Campaigns() {
   const [hoverState, setHoverState] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<string | null>(null);
 
-  const atCap = !isAdmin && campaigns.length >= CAMPAIGN_CAP;
+  const cap = isUltimate ? Infinity : isPremium ? PREMIUM_CAMPAIGN_CAP : FREE_CAMPAIGN_CAP;
+  const atCap = !isAdmin && campaigns.length >= cap;
 
   const load = async () => {
     setLoading(true);
@@ -263,7 +267,7 @@ export default function Campaigns() {
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (atCap) { toast.error(`Limit of ${CAMPAIGN_CAP} active games reached.`); return; }
+    if (atCap) { toast.error(`Limit of ${cap} active games reached.`); return; }
     if (mode === "secretary" && !deptKey) { toast.error("Pick a department first."); return; }
     setBusy(true);
     try {
@@ -399,7 +403,9 @@ export default function Campaigns() {
             </Button>
             {!isAdmin && (
               <span className="text-xs text-muted-foreground">
-                {campaigns.length} of {CAMPAIGN_CAP} games used{atCap && " — delete one to start a new career"}
+                {isUltimate
+                  ? <>♾️ <b>Ultimate</b> — unlimited careers ({campaigns.length} active)</>
+                  : <>{campaigns.length} of {cap} games used{atCap && " — delete one to start a new career"}</>}
               </span>
             )}
           </div>
