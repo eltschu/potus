@@ -335,7 +335,9 @@ export default function Oval() {
         />
       )}
       {openDialog === "twitter" && <TwitterDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} />}
-      {openDialog === "cabinet" && <CabinetDialog campaign={campaign} onClose={() => { setOpenDialog(null); setAutoOpenSender(null); }} autoOpenSender={autoOpenSender} />}
+      {openDialog === "cabinet" && <CabinetDialog campaign={campaign} onClose={() => { setOpenDialog(null); setAutoOpenSender(null); }} autoOpenSender={autoOpenSender} onOpenGroupChats={() => setGroupChatsOpen(true)} />}
+      {groupChatsOpen && <GroupChatsDialog campaign={campaign} onClose={() => setGroupChatsOpen(false)} />}
+      {af1Meeting && <Af1MeetingDialog campaign={campaign} actorId={af1Meeting.actor_id} mode={af1Meeting.mode} onClose={() => setAf1Meeting(null)} />}
       {openDialog === "stats" && <StatsDialog campaign={campaign} onClose={() => setOpenDialog(null)} />}
       {openDialog === "foreign" && <ForeignDialog campaign={campaign} onClose={() => { setOpenDialog(null); setAutoOpenSender(null); }} autoOpenSender={autoOpenSender} />}
       {openDialog === "history" && <HistoryDialog campaign={campaign} onClose={() => setOpenDialog(null)} />}
