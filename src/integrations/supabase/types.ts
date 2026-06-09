@@ -216,6 +216,7 @@ export type Database = {
           current_week: number
           dept_budget: Json
           dept_stats: Json
+          election_minigame_played: boolean
           foreign_relations: Json
           game_status: string
           global_rankings: Json
@@ -224,6 +225,7 @@ export type Database = {
           last_sotu_week: number | null
           military_stats: Json
           mode: string
+          mods: Json
           party: string
           party_stability: number
           player_name: string | null
@@ -231,9 +233,11 @@ export type Database = {
           player_polling: Json
           polling: Json
           potus_persona: Json
+          preset_key: string | null
           president_name: string
           presidential_approval: number
           secretary_role: string | null
+          start_year: number
           state_approval: Json
           stats: Json
           term_number: number
@@ -256,6 +260,7 @@ export type Database = {
           current_week?: number
           dept_budget?: Json
           dept_stats?: Json
+          election_minigame_played?: boolean
           foreign_relations?: Json
           game_status?: string
           global_rankings?: Json
@@ -264,6 +269,7 @@ export type Database = {
           last_sotu_week?: number | null
           military_stats?: Json
           mode?: string
+          mods?: Json
           party: string
           party_stability?: number
           player_name?: string | null
@@ -271,9 +277,11 @@ export type Database = {
           player_polling?: Json
           polling?: Json
           potus_persona?: Json
+          preset_key?: string | null
           president_name: string
           presidential_approval?: number
           secretary_role?: string | null
+          start_year?: number
           state_approval?: Json
           stats?: Json
           term_number?: number
@@ -296,6 +304,7 @@ export type Database = {
           current_week?: number
           dept_budget?: Json
           dept_stats?: Json
+          election_minigame_played?: boolean
           foreign_relations?: Json
           game_status?: string
           global_rankings?: Json
@@ -304,6 +313,7 @@ export type Database = {
           last_sotu_week?: number | null
           military_stats?: Json
           mode?: string
+          mods?: Json
           party?: string
           party_stability?: number
           player_name?: string | null
@@ -311,9 +321,11 @@ export type Database = {
           player_polling?: Json
           polling?: Json
           potus_persona?: Json
+          preset_key?: string | null
           president_name?: string
           presidential_approval?: number
           secretary_role?: string | null
+          start_year?: number
           state_approval?: Json
           stats?: Json
           term_number?: number
@@ -825,6 +837,30 @@ export type Database = {
         }
         Relationships: []
       }
+      premium_users: {
+        Row: {
+          expires_at: string | null
+          granted_at: string
+          granted_by: string | null
+          source: string
+          user_id: string
+        }
+        Insert: {
+          expires_at?: string | null
+          granted_at?: string
+          granted_by?: string | null
+          source?: string
+          user_id: string
+        }
+        Update: {
+          expires_at?: string | null
+          granted_at?: string
+          granted_by?: string | null
+          source?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       replacement_pool: {
         Row: {
           backstory: string
@@ -1205,6 +1241,7 @@ export type Database = {
     }
     Functions: {
       admin_create_access_code: { Args: never; Returns: string }
+      admin_grant_premium: { Args: { _user_id: string }; Returns: undefined }
       admin_grant_weeks: {
         Args: { _amount: number; _user_id: string }
         Returns: undefined
@@ -1230,6 +1267,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      admin_revoke_premium: { Args: { _user_id: string }; Returns: undefined }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1238,6 +1276,7 @@ export type Database = {
         Returns: boolean
       }
       is_banned: { Args: { _user_id: string }; Returns: boolean }
+      is_premium: { Args: { _user_id: string }; Returns: boolean }
       redeem_access_code: { Args: { _code: string }; Returns: boolean }
       try_consume_week_advance: {
         Args: { _campaign_id: string }
