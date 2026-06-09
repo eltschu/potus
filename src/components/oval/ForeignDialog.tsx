@@ -221,6 +221,14 @@ export const ForeignDialog = ({ campaign, onClose, autoOpenSender }: any) => {
             </div>
           </>
         )}
+        {engageActor && (
+          <Af1EngagementDialog
+            campaign={campaign}
+            actor={engageActor}
+            onClose={() => setEngageActor(null)}
+            onScheduled={() => { /* AF1 state saved; Oval will pick it up after week advance */ }}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
