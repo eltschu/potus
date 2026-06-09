@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PresidentialSeal } from "@/components/PresidentialSeal";
-import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2 } from "lucide-react";
+import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2, Plane, Tent, BookLock, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { DecisionPanel } from "@/components/oval/DecisionPanel";
 import { PressConferenceDialog } from "@/components/oval/PressConferenceDialog";
@@ -25,10 +25,14 @@ import { GameOverDialog } from "@/components/oval/GameOverDialog";
 import { UNDialog } from "@/components/oval/UNDialog";
 import { InboxDialog } from "@/components/oval/InboxDialog";
 import { EventResponseDialog } from "@/components/oval/EventResponseDialog";
+import { ElectionMinigame } from "@/components/oval/ElectionMinigame";
+import { CheatConsole } from "@/components/oval/CheatConsole";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { PremiumLockDialog } from "@/components/PremiumLockDialog";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { useIsPremium } from "@/hooks/useIsPremium";
 import { getLocale } from "@/lib/locale";
+import { yearOf } from "@/lib/eras";
 
 export default function Oval() {
   const { id } = useParams<{ id: string }>();
