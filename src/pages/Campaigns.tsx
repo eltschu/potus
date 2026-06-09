@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PresidentialSeal } from "@/components/PresidentialSeal";
-import { IntroSplash } from "@/components/IntroSplash";
+
 import { Plus, LogOut, ChevronRight, Shield, Trash2, Crown, Briefcase, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -138,8 +138,9 @@ export default function Campaigns() {
   const [values, setValues] = useState<Record<string, Stance>>(() => Object.fromEntries(ISSUES.map(i => [i.key, "neutral" as Stance])));
   const [archetype, setArchetype] = useState<string>("mixed");
   const [scenarioKey, setScenarioKey] = useState<string>("peacetime");
-  const [showIntro, setShowIntro] = useState(() => typeof window !== "undefined" && sessionStorage.getItem("potus-intro") === "1");
-  useEffect(() => { if (showIntro) sessionStorage.removeItem("potus-intro"); }, [showIntro]);
+  useEffect(() => { sessionStorage.removeItem("potus-intro"); }, []);
+  const [hoverState, setHoverState] = useState<string | null>(null);
+  const [confirmState, setConfirmState] = useState<string | null>(null);
 
   const atCap = !isAdmin && campaigns.length >= CAMPAIGN_CAP;
 
@@ -235,7 +236,6 @@ export default function Campaigns() {
 
   return (
     <main className="min-h-screen p-6 sm:p-12 max-w-5xl mx-auto relative">
-      {showIntro && <IntroSplash onDone={() => setShowIntro(false)} />}
 
       {/* Ambient backdrop */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
