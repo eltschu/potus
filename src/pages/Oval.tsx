@@ -61,7 +61,8 @@ export default function Oval() {
   const [electionGame, setElectionGame] = useState(false);
   const [cheatOpen, setCheatOpen] = useState(false);
   const [spaceOpen, setSpaceOpen] = useState(false);
-  const { isAdmin } = useIsAdmin();
+  const { isAdmin, realAdmin } = useIsAdmin();
+  const [skipWeeks, setSkipWeeks] = useState<number>(1);
   const { isPremium } = useIsPremium();
   const { isUltimate } = useIsUltimate();
 
@@ -80,16 +81,23 @@ export default function Oval() {
 
   const advanceWeek = async () => {
     setAdvancing(true);
+    const n = realAdmin ? Math.max(1, Math.min(52, skipWeeks || 1)) : 1;
     try {
-      const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: "advance_week", campaign_id: id },
-      });
-      if (error) throw error;
-      if (data?.rate_limited) { setRateLimited(true); return; }
-      if (data?.error) throw new Error(data.error);
-      setLatestResult(data.result);
-      setLatestElection(data.election || null);
-      setShowResult(true);
+      let lastData: any = null;
+      for (let i = 0; i < n; i++) {
+        const { data, error } = await supabase.functions.invoke("potus-ai", {
+          body: { action: "advance_week", campaign_id: id },
+        });
+        if (error) throw error;
+        if (data?.rate_limited) { setRateLimited(true); break; }
+        if (data?.error) throw new Error(data.error);
+        lastData = data;
+      }
+      if (lastData) {
+        setLatestResult(lastData.result);
+        setLatestElection(lastData.election || null);
+        setShowResult(true);
+      }
       await load();
     } catch (e: any) {
       toast.error(e.message ?? "Failed to advance week");
@@ -223,9 +231,21 @@ export default function Oval() {
                   : `${decisions.length} decision${decisions.length === 1 ? "" : "s"} queued for this week.`}
               </p>
               <Button onClick={advanceWeek} disabled={advancing || gameOver || adminView} className="w-full bg-gradient-gold text-accent-foreground shadow-gold">
-                {advancing ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Simulating…</> : <><FastForward className="w-4 h-4 mr-2" /> {adminView ? "Locked (admin view)" : "Advance 1 Week"}</>}
+                {advancing ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Simulating…</> : <><FastForward className="w-4 h-4 mr-2" /> {adminView ? "Locked (admin view)" : `Advance ${realAdmin && skipWeeks > 1 ? skipWeeks : 1} Week${realAdmin && skipWeeks > 1 ? "s" : ""}`}</>}
               </Button>
-              {(isUltimate || isPremium) && (
+              {realAdmin && (
+                <div className="mt-2 flex items-center gap-2 p-2 rounded border border-dashed border-[hsl(180_100%_50%)]/50 bg-[hsl(180_100%_50%)]/5">
+                  <Shield className="w-3 h-3 text-[hsl(180_100%_50%)]" />
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Admin · skip</span>
+                  <input
+                    type="number" min={1} max={52} value={skipWeeks}
+                    onChange={e => setSkipWeeks(parseInt(e.target.value) || 1)}
+                    className="w-14 h-7 px-2 text-xs rounded border bg-background"
+                  />
+                  <span className="text-[10px] text-muted-foreground">weeks at once</span>
+                </div>
+              )}
+              {(isUltimate || isPremium) && !realAdmin && (
                 <p className="text-[10px] mt-2 text-center uppercase tracking-wider" style={{ color: isUltimate ? "hsl(280 90% 70%)" : "hsl(var(--accent))" }}>
                   {isUltimate ? "✦ Ultimate — 25 advances / 24h" : "★ Premium — 15 advances / 24h"}
                 </p>
