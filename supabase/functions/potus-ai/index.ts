@@ -475,6 +475,7 @@ Deno.serve(async (req) => {
       if (action === "tweet_reactions") return json(await tweetReactions(supabase, payload));
       if (action === "cabinet_chat") return json(await cabinetChat(supabase, payload));
       if (action === "cabinet_group_chat") return json(await cabinetGroupChat(supabase, payload));
+      if (action === "world_group_chat") return json(await worldGroupChat(supabase, payload));
       if (action === "world_chat") return json(await worldChat(supabase, payload));
       if (action === "situation_room_chat") return json(await situationRoomChat(supabase, payload));
       if (action === "appoint_from_pool") return json(await appointFromPool(supabase, payload));
@@ -3138,14 +3139,27 @@ CHARACTER FIDELITY (CRITICAL):
 // ============ CABINET GROUP CHAT ============
 // Like situation_room_chat but with the ENTIRE filled cabinet at the table.
 async function cabinetGroupChat(supabase: any, payload: any) {
-  const { campaign_id, message } = payload;
+  const { campaign_id, message, group_chat_id } = payload;
   const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
   if (!c) throw new Error("Not found");
 
-  const { data: cab } = await supabase.from("cabinet_members")
+  const scope = group_chat_id ? `group:${group_chat_id}` : "cabinet_group";
+
+  let advisorQuery = supabase.from("cabinet_members")
     .select("id, name, role, persona, approval, category, vacant")
-    .eq("campaign_id", campaign_id).eq("vacant", false)
-    .in("category", ["cabinet", "wh_staff"]);
+    .eq("campaign_id", campaign_id).eq("vacant", false);
+
+  if (group_chat_id) {
+    const { data: mem } = await supabase.from("group_chat_members")
+      .select("member_id").eq("group_chat_id", group_chat_id).eq("member_kind", "cabinet");
+    const ids = (mem || []).map((m: any) => m.member_id);
+    if (ids.length === 0) throw new Error("No cabinet members in this group.");
+    advisorQuery = advisorQuery.in("id", ids);
+  } else {
+    advisorQuery = advisorQuery.in("category", ["cabinet", "wh_staff"]);
+  }
+
+  const { data: cab } = await advisorQuery;
 
   const advisors = (cab || []).filter((m: any) => m.name && m.name !== "VACANT");
   if (advisors.length === 0) throw new Error("No cabinet members appointed yet.");
