@@ -8,8 +8,14 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ArrowLeft, Send, Loader2, Star } from "lucide-react";
 import { toast } from "sonner";
 import { WorldCountryMap } from "./WorldCountryMap";
+import { hasAf1Mod, af1UsedThisWeek } from "@/lib/af1";
+import { Af1EngagementDialog } from "./Af1EngagementDialog";
+import { Plane } from "lucide-react";
 
 export const ForeignDialog = ({ campaign, onClose, autoOpenSender }: any) => {
+  const af1On = hasAf1Mod(campaign);
+  const af1Used = af1On && af1UsedThisWeek(campaign.id, campaign.current_week);
+  const [engageActor, setEngageActor] = useState<any | null>(null);
   const [actors, setActors] = useState<any[]>([]);
   const [seeding, setSeeding] = useState(false);
   const [conflicts, setConflicts] = useState<any[]>([]);
@@ -47,6 +53,11 @@ export const ForeignDialog = ({ campaign, onClose, autoOpenSender }: any) => {
   }, [autoOpenSender, actors]);
 
   const open = async (a: any) => {
+    if (af1On) {
+      if (af1Used) { toast.error("Air Force One already engaged this week."); return; }
+      setEngageActor(a);
+      return;
+    }
     setActive(a);
     const { data } = await supabase.from("chat_messages").select("*")
       .eq("world_actor_id", a.id).order("created_at", { ascending: true });
@@ -109,6 +120,16 @@ export const ForeignDialog = ({ campaign, onClose, autoOpenSender }: any) => {
             {active ? `${active.name} · ${active.title}` : "Foreign Relations"}
           </DialogTitle>
         </DialogHeader>
+
+        {af1On && !active && (
+          <div className={`mx-4 mt-3 p-2.5 rounded border text-xs flex items-center gap-2 ${af1Used ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-accent/40 bg-accent/10"}`}>
+            <Plane className="w-4 h-4 shrink-0" />
+            <span>
+              <span className="font-bold">Air Force One mod:</span>{" "}
+              {af1Used ? "Already engaged a leader this week — advance the week first." : "Pick a leader to fly to them or invite them over. One per week."}
+            </span>
+          </div>
+        )}
 
         {!active ? (
           <div className="flex-1 overflow-hidden flex flex-col">
@@ -199,6 +220,14 @@ export const ForeignDialog = ({ campaign, onClose, autoOpenSender }: any) => {
               </Button>
             </div>
           </>
+        )}
+        {engageActor && (
+          <Af1EngagementDialog
+            campaign={campaign}
+            actor={engageActor}
+            onClose={() => setEngageActor(null)}
+            onScheduled={() => { /* AF1 state saved; Oval will pick it up after week advance */ }}
+          />
         )}
       </DialogContent>
     </Dialog>

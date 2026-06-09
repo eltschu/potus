@@ -44,6 +44,7 @@ type ModFlags = {
   speedrun?: boolean;
   election_minigame?: boolean;
   admin_mode?: boolean;
+  air_force_one?: boolean;
 };
 
 const ISSUES: { key: string; label: string; agree: string; disagree: string }[] = [
@@ -936,6 +937,7 @@ export default function Campaigns() {
               { key: "iron_will", label: "Iron Will", desc: "No approval losses from negative events. The country can't quit you.", emoji: "🛡️", premium: true, ultimate: false },
               { key: "speedrun", label: "Speedrun", desc: "AI is faster and snappier. Less reading, more deciding.", emoji: "⚡", premium: true, ultimate: false },
               { key: "god_mode", label: "God Mode", desc: "Cheat console in the Oval — edit your own stats live. Ultimate only.", emoji: "✨", premium: false, ultimate: true },
+              { key: "air_force_one", label: "Air Force One", desc: "Talk to foreign leaders only in person — fly there on AF1, or invite them over. One leader per week.", emoji: "✈️", premium: true, ultimate: false },
               ...(isAdmin ? [{ key: "admin_mode" as const, label: "Admin Mode", desc: "Full god mode plus skip-weeks. Admins only.", emoji: "🛠️", premium: false, ultimate: false }] : []),
             ] as { key: keyof ModFlags; label: string; desc: string; emoji: string; premium: boolean; ultimate: boolean }[]).map(m => {
               const lockedUlt = m.ultimate && !isUltimate;

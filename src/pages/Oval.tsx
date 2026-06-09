@@ -29,6 +29,9 @@ import { EventResponseDialog } from "@/components/oval/EventResponseDialog";
 import { ElectionMinigame } from "@/components/oval/ElectionMinigame";
 import { CheatConsole } from "@/components/oval/CheatConsole";
 import { SpaceAgencyDialog } from "@/components/oval/SpaceAgencyDialog";
+import { GroupChatsDialog } from "@/components/oval/GroupChatsDialog";
+import { Af1MeetingDialog } from "@/components/oval/Af1MeetingDialog";
+import { loadAf1, saveAf1, hasAf1Mod } from "@/lib/af1";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { PremiumLockDialog } from "@/components/PremiumLockDialog";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -61,6 +64,8 @@ export default function Oval() {
   const [electionGame, setElectionGame] = useState(false);
   const [cheatOpen, setCheatOpen] = useState(false);
   const [spaceOpen, setSpaceOpen] = useState(false);
+  const [groupChatsOpen, setGroupChatsOpen] = useState(false);
+  const [af1Meeting, setAf1Meeting] = useState<{ actor_id: string; mode: "visit" | "invite" } | null>(null);
   const { isAdmin, realAdmin } = useIsAdmin();
   const [skipWeeks, setSkipWeeks] = useState<number>(1);
   const { isPremium } = useIsPremium();
@@ -78,6 +83,16 @@ export default function Oval() {
     setUnreadInbox(ic || 0);
   };
   useEffect(() => { load(); }, [id]);
+
+  // After recap closes, auto-open AF1 meeting if one is in session.
+  useEffect(() => {
+    if (!campaign || showResult) return;
+    if (!hasAf1Mod(campaign)) return;
+    const s = loadAf1(campaign.id);
+    if (s.in_session && !af1Meeting) {
+      setAf1Meeting({ actor_id: s.in_session.actor_id, mode: s.in_session.mode });
+    }
+  }, [campaign, showResult, af1Meeting]);
 
   const buildSpaceContext = (): string | undefined => {
     try {
@@ -119,6 +134,15 @@ export default function Oval() {
         setShowResult(true);
       }
       await load();
+
+      // AF1: if a meeting was scheduled, promote pending → in_session so the meeting dialog opens after recap.
+      if (campaign && hasAf1Mod(campaign)) {
+        const s = loadAf1(id!);
+        if (s.pending) {
+          const next = { ...s, in_session: { actor_id: s.pending.actor_id, mode: s.pending.mode, started_week: (campaign.current_week || 1) + 1 }, pending: null };
+          saveAf1(id!, next);
+        }
+      }
     } catch (e: any) {
       toast.error(e.message ?? "Failed to advance week");
     } finally {
@@ -311,7 +335,9 @@ export default function Oval() {
         />
       )}
       {openDialog === "twitter" && <TwitterDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} />}
-      {openDialog === "cabinet" && <CabinetDialog campaign={campaign} onClose={() => { setOpenDialog(null); setAutoOpenSender(null); }} autoOpenSender={autoOpenSender} />}
+      {openDialog === "cabinet" && <CabinetDialog campaign={campaign} onClose={() => { setOpenDialog(null); setAutoOpenSender(null); }} autoOpenSender={autoOpenSender} onOpenGroupChats={() => setGroupChatsOpen(true)} />}
+      {groupChatsOpen && <GroupChatsDialog campaign={campaign} onClose={() => setGroupChatsOpen(false)} />}
+      {af1Meeting && <Af1MeetingDialog campaign={campaign} actorId={af1Meeting.actor_id} mode={af1Meeting.mode} onClose={() => setAf1Meeting(null)} />}
       {openDialog === "stats" && <StatsDialog campaign={campaign} onClose={() => setOpenDialog(null)} />}
       {openDialog === "foreign" && <ForeignDialog campaign={campaign} onClose={() => { setOpenDialog(null); setAutoOpenSender(null); }} autoOpenSender={autoOpenSender} />}
       {openDialog === "history" && <HistoryDialog campaign={campaign} onClose={() => setOpenDialog(null)} />}

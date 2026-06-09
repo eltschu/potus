@@ -4,10 +4,12 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Rocket, Satellite, Radio, Send, Loader2, Sparkles, Orbit, Telescope, Atom, UserCog, FlaskConical, CheckCircle2, Clock, Plus, X, DollarSign } from "lucide-react";
+import { Rocket, Satellite, Radio, Send, Loader2, Sparkles, Orbit, Telescope, Atom, UserCog, FlaskConical, CheckCircle2, Clock, Plus, X, DollarSign, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { UltimateTag } from "@/components/UltimateTag";
 import { yearOf, defaultSpaceBudgetBillions } from "@/lib/eras";
+import { Slider } from "@/components/ui/slider";
+import { spaceBudgetImpact, SPACE_BUDGET_SETUP_KEY } from "@/lib/spaceBudget";
 
 type Project = {
   id: string;
@@ -89,6 +91,38 @@ export const SpaceAgencyDialog = ({ campaign, onClose }: any) => {
   const [pendingBudget, setPendingBudget] = useState<{ amount: number; effectiveYear: number } | null>(() => loadPendingBudget(campaign.id));
   const [budgetDraft, setBudgetDraft] = useState<string>(String(budget));
   const [showAdminPicker, setShowAdminPicker] = useState(false);
+  const [setupDone, setSetupDone] = useState<boolean>(() => !!localStorage.getItem(SPACE_BUDGET_SETUP_KEY(campaign.id)));
+  const [setupBudget, setSetupBudget] = useState<number>(defaultBudget || 5);
+  const setupImpact = useMemo(() => spaceBudgetImpact(setupBudget, currentYear), [setupBudget, currentYear]);
+
+  const confirmInitialBudget = async () => {
+    setBudget(setupBudget);
+    saveBudget(campaign.id, setupBudget);
+    setBudgetDraft(String(setupBudget));
+    localStorage.setItem(SPACE_BUDGET_SETUP_KEY(campaign.id), "1");
+    setSetupDone(true);
+
+    if (setupImpact.approvalDelta !== 0 || setupImpact.debtDelta !== 0 || setupImpact.headline) {
+      try {
+        const newApproval = Math.max(0, Math.min(100, Number(campaign.approval) + setupImpact.approvalDelta));
+        const newDebt = Number(campaign.stats?.national_debt_trillion || 34.5) + setupImpact.debtDelta / 1000;
+        const updates: any = { approval: newApproval };
+        if (setupImpact.debtDelta) updates.stats = { ...(campaign.stats || {}), national_debt_trillion: Number(newDebt.toFixed(2)) };
+        await supabase.from("campaigns").update(updates).eq("id", campaign.id);
+        if (setupImpact.headline) {
+          await supabase.from("decisions").insert({
+            campaign_id: campaign.id, week: campaign.current_week, kind: "policy",
+            title: setupImpact.headline,
+            body: `Initial space program budget set at $${setupBudget}B for FY${currentYear}. ${setupImpact.flavor}`,
+            category: "Space",
+          } as any);
+        }
+        toast.success(`Budget locked at $${setupBudget}B${setupImpact.approvalDelta ? ` · approval ${setupImpact.approvalDelta > 0 ? "+" : ""}${setupImpact.approvalDelta}` : ""}${setupImpact.debtDelta ? ` · debt +$${setupImpact.debtDelta}B/yr` : ""}`);
+      } catch (e: any) { console.error(e); }
+    } else {
+      toast.success(`Budget locked at $${setupBudget}B — realistic, no political fallout.`);
+    }
+  };
 
   // Auto-advance project progress + apply pending budget on Jan 1 of effective year.
   useEffect(() => {
@@ -370,6 +404,45 @@ export const SpaceAgencyDialog = ({ campaign, onClose }: any) => {
                   </button>
                 ))}
               </div>
+            </div>
+          </div>
+        )}
+
+        {!setupDone && (
+          <div className="absolute inset-0 bg-black/85 z-50 flex items-center justify-center p-6 backdrop-blur-sm">
+            <div className="bg-gradient-to-br from-[hsl(260_50%_12%)] to-[hsl(230_55%_14%)] border-2 border-[hsl(280_90%_55%)] rounded-lg max-w-lg w-full p-6 shadow-[0_0_40px_-4px_hsl(270_80%_50%/0.7)]">
+              <div className="flex items-center gap-2 mb-2">
+                <Rocket className="w-5 h-5 text-[hsl(280_90%_75%)]" />
+                <h3 className="text-base font-bold text-[hsl(280_100%_88%)] tracking-wider uppercase">Set Annual Space Budget</h3>
+              </div>
+              <p className="text-xs text-zinc-400 mb-5">First fiscal year. Choose wisely — Congress, the markets, and the public are watching. Realistic for {currentYear}: <span className="text-[hsl(280_90%_75%)] font-bold">~${defaultBudget}B</span>.</p>
+              <div className="text-center mb-2">
+                <div className="text-4xl font-black text-[hsl(280_100%_88%)]">${setupBudget}B</div>
+                <div className="text-[10px] uppercase tracking-widest text-zinc-500 mt-1">FY{currentYear} annual outlay</div>
+              </div>
+              <Slider value={[setupBudget]} onValueChange={(v) => setSetupBudget(v[0])} min={1} max={300} step={1} className="my-4" />
+              <div className="flex justify-between text-[10px] text-zinc-500 mb-4"><span>$1B</span><span>$150B</span><span>$300B</span></div>
+              <div className={`p-3 rounded border text-xs mb-4 ${
+                setupImpact.band === "realistic" ? "border-[hsl(150_50%_40%)] bg-[hsl(150_30%_12%)] text-[hsl(150_70%_80%)]" :
+                setupImpact.band === "boondoggle" ? "border-[hsl(0_70%_50%)] bg-[hsl(0_60%_12%)] text-[hsl(0_90%_85%)]" :
+                "border-[hsl(40_70%_50%)] bg-[hsl(40_60%_12%)] text-[hsl(40_90%_85%)]"
+              }`}>
+                <div className="flex items-center gap-1.5 font-bold mb-1 uppercase tracking-wider text-[10px]">
+                  {setupImpact.band === "realistic" ? <CheckCircle2 className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
+                  {setupImpact.band}
+                </div>
+                <p>{setupImpact.flavor}</p>
+                {(setupImpact.approvalDelta !== 0 || setupImpact.debtDelta !== 0) && (
+                  <div className="mt-2 flex gap-3 text-[10px]">
+                    {setupImpact.approvalDelta !== 0 && <span>Approval {setupImpact.approvalDelta > 0 ? "+" : ""}{setupImpact.approvalDelta}</span>}
+                    {setupImpact.debtDelta !== 0 && <span>Debt +${setupImpact.debtDelta}B/yr</span>}
+                  </div>
+                )}
+              </div>
+              <Button onClick={confirmInitialBudget} className="w-full bg-gradient-to-br from-[hsl(270_70%_45%)] to-[hsl(220_80%_45%)] text-white font-bold">
+                Confirm budget · ${setupBudget}B
+              </Button>
+              <p className="text-[10px] text-center text-zinc-500 mt-2 italic">You can request next-year changes later. This sets the current FY.</p>
             </div>
           </div>
         )}
