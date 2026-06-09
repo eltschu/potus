@@ -224,8 +224,10 @@ export default function Oval() {
               <Button onClick={advanceWeek} disabled={advancing || gameOver || adminView} className="w-full bg-gradient-gold text-accent-foreground shadow-gold">
                 {advancing ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Simulating…</> : <><FastForward className="w-4 h-4 mr-2" /> {adminView ? "Locked (admin view)" : "Advance 1 Week"}</>}
               </Button>
-              {isPremium && (
-                <p className="text-[10px] text-accent mt-2 text-center uppercase tracking-wider">★ Premium — 15 advances / 24h</p>
+              {(isUltimate || isPremium) && (
+                <p className="text-[10px] mt-2 text-center uppercase tracking-wider" style={{ color: isUltimate ? "hsl(280 90% 70%)" : "hsl(var(--accent))" }}>
+                  {isUltimate ? "✦ Ultimate — 25 advances / 24h" : "★ Premium — 15 advances / 24h"}
+                </p>
               )}
             </Card>
 
@@ -288,7 +290,7 @@ export default function Oval() {
           <AlertDialogHeader>
             <AlertDialogTitle>Weekly limit reached</AlertDialogTitle>
             <AlertDialogDescription>
-              You've used all {isPremium ? 15 : 5} week advances in the last 24 hours.{isPremium ? "" : " Premium raises this to 15 / day."} The limit resets on a rolling 24-hour window, or an admin can grant you bonus weeks.
+              You've used all {isUltimate ? 25 : isPremium ? 15 : 5} week advances in the last 24 hours.{isUltimate ? "" : isPremium ? " Ultimate raises this to 25 / day." : " Premium raises this to 15 / day, Ultimate to 25."} The limit resets on a rolling 24-hour window, or an admin can grant you bonus weeks.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

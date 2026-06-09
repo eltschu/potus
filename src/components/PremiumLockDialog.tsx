@@ -6,6 +6,7 @@ import { toast } from "sonner";
 const PERKS = [
   "Unlock historical eras: 1945, 1963, 1991, 2001",
   "Play as real presidents: Trump, Obama, Bush, Reagan, JFK, FDR, Clinton",
+  "5 active careers (free tier: 3)",
   "15 week advances per 24h (3× the free cap)",
   "Premium AI model on every decision (smarter sims)",
   "God Mode — edit your own stats live",
@@ -84,7 +85,7 @@ export const PremiumLockDialog = ({ feature, onClose }: { feature: string; onClo
                     <Star className="w-3 h-3 fill-white" /> Founding Citizen Pricing
                   </div>
                   <div className="flex items-baseline gap-1 mt-1">
-                    <span className="serif text-5xl font-black">$5.99</span>
+                    <span className="serif text-5xl font-black">$9.99</span>
                     <span className="text-sm opacity-80">/ month</span>
                   </div>
                   <div className="text-xs opacity-70 mt-1">Cancel any time. No tariffs.</div>
