@@ -295,6 +295,7 @@ export default function Campaigns() {
         </div>
       </header>
       {showAdmin && <AdminPanel onClose={() => setShowAdmin(false)} />}
+      {premiumLock && <PremiumLockDialog feature={premiumLock} onClose={() => setPremiumLock(null)} />}
 
       {step === "list" && (
         <div className="mb-8 flex items-center gap-3 flex-wrap">
