@@ -193,7 +193,7 @@ export default function Oval() {
           <aside className="space-y-4">
             <Card className="paper p-5">
               <div className="flex items-center gap-2 text-sm font-semibold mb-2">
-                <Calendar className="w-4 h-4 text-accent" /> Week {campaign.current_week}
+                <Calendar className="w-4 h-4 text-accent" /> Week {campaign.current_week}, {displayYear}
               </div>
               <p className="text-xs text-muted-foreground mb-4">
                 {decisions.length === 0
@@ -203,6 +203,9 @@ export default function Oval() {
               <Button onClick={advanceWeek} disabled={advancing || gameOver || adminView} className="w-full bg-gradient-gold text-accent-foreground shadow-gold">
                 {advancing ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Simulating…</> : <><FastForward className="w-4 h-4 mr-2" /> {adminView ? "Locked (admin view)" : "Advance 1 Week"}</>}
               </Button>
+              {isPremium && (
+                <p className="text-[10px] text-accent mt-2 text-center uppercase tracking-wider">★ Premium — 15 advances / 24h</p>
+              )}
             </Card>
 
             <Card className="paper p-5">
