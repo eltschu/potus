@@ -311,8 +311,12 @@ export default function Campaigns() {
       const { data, error } = await supabase.from("campaigns").insert(baseInsert).select().single();
       if (error) throw error;
       if (stableMode === "potus") {
-        supabase.functions.invoke("potus-ai", { body: { action: "seed_cabinet", campaign_id: data.id, archetype, values_positions: values } });
-        supabase.functions.invoke("potus-ai", { body: { action: "seed_world", campaign_id: data.id, scenario: scenario.key, scenario_label: scenario.label } });
+        const preset = POTUS_PRESETS.find(p => p.key === presetKey) || null;
+        const historicalContext = preset
+          ? `HISTORICAL CAMPAIGN — accuracy critical. The player is ${preset.name} (${preset.shortName}), ${preset.party}, taking office in ${preset.year} (${preset.era}). Cabinet picks, world leaders, foreign relations, military posture, and active crises MUST match ${preset.year} reality. Use the actual people who served under ${preset.name} (real VP, SecState, SecDef, Chief of Staff, etc.) and the actual heads of state who governed other nations in ${preset.year}. Nuclear posture, tech level, and economic numbers should reflect ${preset.year}, not present day.`
+          : `Custom campaign starting in ${startYear}. World leaders, cabinet pool, relations, military tech and economic baseline MUST match ${startYear} reality — not present day.`;
+        supabase.functions.invoke("potus-ai", { body: { action: "seed_cabinet", campaign_id: data.id, archetype, values_positions: values, historical_context: historicalContext, start_year: startYear, preset_key: presetKey } });
+        supabase.functions.invoke("potus-ai", { body: { action: "seed_world", campaign_id: data.id, scenario: scenario.key, scenario_label: scenario.label, historical_context: historicalContext, start_year: startYear, preset_key: presetKey } });
         toast.success(isUK ? `${name} takes office as Prime Minister` : `${name} sworn in as President`);
       } else {
         await supabase.functions.invoke("potus-ai", {
@@ -336,16 +340,13 @@ export default function Campaigns() {
         <div className="absolute inset-0 opacity-[0.04]" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, hsl(var(--foreground)) 1px, transparent 0)", backgroundSize: "32px 32px" }} />
       </div>
 
-      <header className="flex items-center justify-between mb-12 animate-fade-in">
-        <div className="flex items-center gap-4">
+      <header className="flex items-center justify-between mb-6 animate-fade-in">
+        <div className="flex items-center gap-3">
           <div className="relative animate-float">
             <div className="absolute inset-0 bg-accent/30 blur-xl rounded-full animate-glow-pulse" />
-            <PresidentialSeal className="w-12 h-12 relative" />
+            <PresidentialSeal className="w-10 h-10 relative" />
           </div>
-          <div>
-            <h1 className="serif text-3xl font-bold">Your Administrations</h1>
-            <p className="text-sm text-muted-foreground">{user?.email}</p>
-          </div>
+          <p className="text-xs text-muted-foreground">{user?.email}</p>
         </div>
         <div className="flex items-center gap-2">
           <ViewModeSwitcher compact />
@@ -361,16 +362,43 @@ export default function Campaigns() {
       {premiumLock && <PremiumLockDialog feature={premiumLock} onClose={() => setPremiumLock(null)} />}
 
       {step === "list" && (
-        <div className="mb-8 flex items-center gap-3 flex-wrap">
-          <Button onClick={() => setStep("mode")} disabled={atCap} className="bg-gradient-presidential text-primary-foreground shadow-presidential">
-            <Plus className="w-4 h-4 mr-2" /> Begin a New Career
-          </Button>
-          {!isAdmin && (
-            <span className="text-xs text-muted-foreground">
-              {campaigns.length} of {CAMPAIGN_CAP} games used{atCap && " — delete one to begin a new career"}
-            </span>
-          )}
-        </div>
+        <>
+          {/* Big centered gradient title */}
+          <div className="text-center mb-10 mt-4 relative">
+            <div className="pointer-events-none absolute inset-0 -top-10 flex justify-center">
+              <div className="w-[560px] h-[220px] bg-accent/20 blur-3xl rounded-full animate-glow-pulse" />
+            </div>
+            <div className="relative inline-flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.4em] text-accent mb-4">
+              <span className="h-px w-10 bg-accent/60" />
+              <Sparkles className="w-3 h-3 animate-glow-pulse" />
+              Your Administrations
+              <Sparkles className="w-3 h-3 animate-glow-pulse" />
+              <span className="h-px w-10 bg-accent/60" />
+            </div>
+            <h1 className="relative serif font-black leading-[0.92] tracking-tight text-6xl sm:text-7xl lg:text-8xl animate-slide-up">
+              <span className="block bg-[linear-gradient(90deg,hsl(220_85%_35%),hsl(var(--foreground)),hsl(0_75%_45%))] bg-[length:200%_100%] bg-clip-text text-transparent animate-shimmer">
+                The Oval
+              </span>
+              <span className="block italic bg-[linear-gradient(90deg,hsl(var(--accent)),hsl(220_85%_45%),hsl(var(--accent)))] bg-[length:200%_100%] bg-clip-text text-transparent animate-shimmer" style={{ animationDelay: "0.9s" }}>
+                Office.
+              </span>
+            </h1>
+            <p className="text-sm sm:text-base text-muted-foreground italic serif mt-5 animate-fade-in" style={{ animationDelay: "200ms" }}>
+              Pick up where you left off — or begin a new career.
+            </p>
+          </div>
+
+          <div className="mb-8 flex items-center justify-center gap-3 flex-wrap animate-fade-in" style={{ animationDelay: "300ms" }}>
+            <Button onClick={() => setStep("mode")} disabled={atCap} size="lg" className="h-14 px-8 text-base font-bold bg-gradient-to-r from-[hsl(220_85%_45%)] via-white to-[hsl(0_75%_50%)] text-[hsl(220_85%_15%)] shadow-2xl hover:scale-[1.03] transition-transform rounded-full">
+              <Plus className="w-5 h-5 mr-2" /> Begin a New Career
+            </Button>
+            {!isAdmin && (
+              <span className="text-xs text-muted-foreground">
+                {campaigns.length} of {CAMPAIGN_CAP} games used{atCap && " — delete one to start a new career"}
+              </span>
+            )}
+          </div>
+        </>
       )}
 
       {step === "mode" && (
