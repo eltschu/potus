@@ -44,6 +44,7 @@ type ModFlags = {
   speedrun?: boolean;
   election_minigame?: boolean;
   admin_mode?: boolean;
+  air_force_one?: boolean;
 };
 
 const ISSUES: { key: string; label: string; agree: string; disagree: string }[] = [
