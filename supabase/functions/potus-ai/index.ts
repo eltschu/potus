@@ -738,6 +738,36 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
   const { data: existing } = await supabase.from("cabinet_members")
     .select("role").eq("campaign_id", campaignId);
   const haveRoles = new Set((existing || []).map((r: any) => (r.role || "").toLowerCase()));
+
+  // ===== HARDCODED HISTORICAL CABINET =====
+  // If preset_key matches a real-president preset (and country is US), insert
+  // the real cabinet rows first and skip AI for those roles.
+  if (presetKey && !isUK) {
+    const hist = cabinetForPreset(presetKey);
+    if (hist && hist.length) {
+      const histRows = hist
+        .filter(h => !haveRoles.has(h.role.toLowerCase()))
+        .map(h => {
+          const meta = STAFF_LIST.find(r => r.role.toLowerCase() === h.role.toLowerCase());
+          if (!meta) return null;
+          return {
+            campaign_id: campaignId, role: meta.role, name: h.name,
+            persona: h.persona, backstory: h.backstory,
+            category: meta.category ?? "other",
+            appointable: meta.appointable ?? true,
+            appointed: !h.vacant,
+            approval: h.vacant ? 0 : 55 + Math.floor(Math.random() * 20),
+            vacant: !!h.vacant,
+          };
+        })
+        .filter(Boolean);
+      if (histRows.length) {
+        await supabase.from("cabinet_members").upsert(histRows, { onConflict: "campaign_id,role", ignoreDuplicates: true });
+        for (const r of histRows as any[]) haveRoles.add(r.role.toLowerCase());
+      }
+    }
+  }
+
   const missing = STAFF_LIST.filter(r => !haveRoles.has(r.role.toLowerCase()));
 
   if (missing.length === 0) {
