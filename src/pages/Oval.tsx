@@ -57,7 +57,7 @@ export default function Oval() {
   const [respondEvent, setRespondEvent] = useState<any | null>(null);
   const [unreadInbox, setUnreadInbox] = useState(0);
   const [rateLimited, setRateLimited] = useState(false);
-  const [premiumLock, setPremiumLock] = useState<string | null>(null);
+  const [premiumLock, setPremiumLock] = useState<{ feature: string; tier?: "premium" | "ultimate" } | null>(null);
   const [electionGame, setElectionGame] = useState(false);
   const [cheatOpen, setCheatOpen] = useState(false);
   const [spaceOpen, setSpaceOpen] = useState(false);
@@ -105,7 +105,7 @@ export default function Oval() {
   const lock = (fn: () => void) => () => { if (adminView) { toast.error("Read-only: admin inspection mode"); return; } fn(); };
   const premiumGate = (feature: string, fn: () => void) => () => {
     if (adminView) { toast.error("Read-only: admin inspection mode"); return; }
-    if (!isPremium) { setPremiumLock(feature); return; }
+    if (!isPremium) { setPremiumLock({ feature }); return; }
     fn();
   };
   const mods = (campaign.mods || {}) as Record<string, boolean>;
@@ -197,7 +197,7 @@ export default function Oval() {
                 <ActionTile icon={Sparkles} label={mods.admin_mode ? "Admin Console" : "God Mode"} desc="Edit your stats. Bend the simulation." onClick={lock(() => setCheatOpen(true))} highlight />
               )}
               <button
-                onClick={lock(() => { if (!isUltimate) { setPremiumLock("Space Agency (ULTIMATE tier)"); return; } setSpaceOpen(true); })}
+                onClick={lock(() => { if (!isUltimate) { setPremiumLock({ feature: "Space Agency Command", tier: "ultimate" }); return; } setSpaceOpen(true); })}
                 className="relative text-left p-4 rounded-md transition-all hover:-translate-y-0.5 overflow-hidden bg-gradient-to-br from-[hsl(270_70%_25%)] via-[hsl(250_75%_30%)] to-[hsl(220_80%_30%)] text-white shadow-lg border-2 border-[hsl(280_90%_65%)]/50 hover:shadow-[0_0_30px_-6px_hsl(270_80%_55%/0.7)]"
               >
                 <span className="absolute top-2 right-2 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-white/90 text-[hsl(270_80%_30%)]">
@@ -281,7 +281,7 @@ export default function Oval() {
       {respondEvent && <EventResponseDialog campaign={campaign} event={respondEvent} onClose={() => { setRespondEvent(null); load(); }} />}
 
       {gameOver && !showResult && <GameOverDialog status={campaign.game_status} election={latestElection} />}
-      {premiumLock && <PremiumLockDialog feature={premiumLock} onClose={() => setPremiumLock(null)} />}
+      {premiumLock && <PremiumLockDialog feature={premiumLock.feature} tier={premiumLock.tier} onClose={() => setPremiumLock(null)} />}
       {electionGame && <ElectionMinigame campaign={campaign} onClose={() => setElectionGame(false)} onChange={load} />}
       {cheatOpen && <CheatConsole campaign={campaign} isAdmin={!!mods.admin_mode} onClose={() => setCheatOpen(false)} onChange={load} />}
       {spaceOpen && <SpaceAgencyDialog campaign={campaign} onClose={() => setSpaceOpen(false)} />}

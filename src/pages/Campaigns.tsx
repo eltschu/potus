@@ -226,7 +226,7 @@ export default function Campaigns() {
   const [startYear, setStartYear] = useState<number>(2026);
   const [presetKey, setPresetKey] = useState<string | null>(null);
   const [mods, setMods] = useState<ModFlags>({ election_minigame: true });
-  const [premiumLock, setPremiumLock] = useState<string | null>(null);
+  const [premiumLock, setPremiumLock] = useState<{ feature: string; tier?: "premium" | "ultimate" } | null>(null);
   useEffect(() => { sessionStorage.removeItem("potus-intro"); }, []);
   const [hoverState, setHoverState] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<string | null>(null);
@@ -374,7 +374,7 @@ export default function Campaigns() {
       </header>
       <HighlightSettingsDialog open={showSettings} onClose={() => setShowSettings(false)} />
       {showAdmin && <AdminPanel onClose={() => setShowAdmin(false)} />}
-      {premiumLock && <PremiumLockDialog feature={premiumLock} onClose={() => setPremiumLock(null)} />}
+      {premiumLock && <PremiumLockDialog feature={premiumLock.feature} tier={premiumLock.tier} onClose={() => setPremiumLock(null)} />}
 
       {step === "list" && (
         <>
@@ -698,7 +698,7 @@ export default function Campaigns() {
                   key={s.key}
                   type="button"
                   onClick={() => {
-                    if (premLocked) { setPremiumLock(`${s.label} Scenario`); return; }
+                    if (premLocked) { setPremiumLock({ feature: `${s.label} Scenario` }); return; }
                     if (yearLocked) { toast.error(`${s.label} only available starting in ${s.years!.join(" or ")}.`); return; }
                     setScenarioKey(s.key);
                   }}
@@ -782,7 +782,7 @@ export default function Campaigns() {
                     key={p.key}
                     type="button"
                     onClick={() => {
-                      if (!isPremium) { setPremiumLock(`${p.shortName} Preset`); return; }
+                      if (!isPremium) { setPremiumLock({ feature: `${p.shortName} Preset` }); return; }
                       applyPreset(p);
                       setStep("mods");
                     }}
@@ -831,7 +831,7 @@ export default function Campaigns() {
                   key={y.year}
                   type="button"
                   onClick={() => {
-                    if (locked) { setPremiumLock(`Historical Year ${y.year}`); return; }
+                    if (locked) { setPremiumLock({ feature: `Historical Year ${y.year}` }); return; }
                     setStartYear(y.year);
                   }}
                   className={`relative text-left paper p-5 rounded-xl border-2 transition-all overflow-hidden ${
