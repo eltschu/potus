@@ -89,6 +89,14 @@ export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
     setGrantInput(g => ({ ...g, [uid]: "" }));
   };
 
+  const togglePremium = async (u: AdminUser) => {
+    const fn = u.is_premium ? "admin_revoke_premium" : "admin_grant_premium";
+    const { error } = await supabase.rpc(fn, { _user_id: u.user_id });
+    if (error) return toast.error(error.message);
+    toast.success(u.is_premium ? "Premium revoked." : "Premium gifted.");
+    load();
+  };
+
   const generateCode = async () => {
     const { data, error } = await supabase.rpc("admin_create_access_code");
     if (error) return toast.error(error.message);
