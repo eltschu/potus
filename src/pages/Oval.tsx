@@ -266,7 +266,7 @@ export default function Oval() {
           <AlertDialogHeader>
             <AlertDialogTitle>Weekly limit reached</AlertDialogTitle>
             <AlertDialogDescription>
-              You've used all 5 week advances in the last 24 hours. The limit resets on a rolling 24-hour window, or an admin can grant you bonus weeks.
+              You've used all {isPremium ? 15 : 5} week advances in the last 24 hours.{isPremium ? "" : " Premium raises this to 15 / day."} The limit resets on a rolling 24-hour window, or an admin can grant you bonus weeks.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
