@@ -4,24 +4,25 @@ import { Lock, Sparkles, Crown, Check, Star } from "lucide-react";
 import { toast } from "sonner";
 
 const PERKS = [
-  "Unlock the full Cabinet & Staff war room",
-  "Unlock the Situation Room — full military command",
-  "Unlimited week advances (no 24h rate-limit)",
+  "Unlock historical eras: 1945, 1963, 1991, 2001",
+  "Play as real presidents: Trump, Obama, Bush, Reagan, JFK, FDR, Clinton",
+  "15 week advances per 24h (3× the free cap)",
   "Premium AI model on every decision (smarter sims)",
-  "Exclusive scenarios: Cold War II, AI Singularity, Climate Collapse",
-  "Run for a third term — constitutional amendment unlocked",
+  "God Mode — edit your own stats live",
+  "Iron Will & Speedrun gameplay mods",
   "Air Force One: travel diplomacy mini-game",
   "Camp David retreats — private foreign-leader summits",
   "Classified PDB (President's Daily Brief) every morning",
+  "Run for a third term — constitutional amendment unlocked",
   "Sign executive orders by voice (coming soon)",
   "Multi-language ambassador chats",
-  "Custom presidential seal & branding",
+  "Custom presidential seal & gold UI accents",
   "Priority support + early-access features",
   "Premium-only achievements & end-of-term legacy report",
   "Press conference replays + downloadable transcripts",
-  "Historical mode: replay 1945, 1968, 2001, 2008, 2020",
-  "Hidden character archetypes for cabinet (Defector, Mole, Whistleblower)",
-  "Custom flag overlays and gold-plated UI accents",
+  "Historical mode: replay 1968, 2008, 2020",
+  "Hidden character archetypes (Defector, Mole, Whistleblower)",
+  "Premium scenarios: Cold War II, AI Singularity, Climate Collapse",
 ];
 
 export const PremiumLockDialog = ({ feature, onClose }: { feature: string; onClose: () => void }) => {
