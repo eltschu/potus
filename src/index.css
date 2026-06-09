@@ -107,7 +107,8 @@
     box-shadow: var(--shadow-paper);
   }
   .presidential-bg {
-    background: var(--gradient-presidential);
+    background-color: hsl(220 50% 14%);
+    background-image: var(--gradient-presidential);
     color: hsl(var(--primary-foreground));
   }
 }
