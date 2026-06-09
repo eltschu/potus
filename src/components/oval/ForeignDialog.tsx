@@ -121,6 +121,16 @@ export const ForeignDialog = ({ campaign, onClose, autoOpenSender }: any) => {
           </DialogTitle>
         </DialogHeader>
 
+        {af1On && !active && (
+          <div className={`mx-4 mt-3 p-2.5 rounded border text-xs flex items-center gap-2 ${af1Used ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-accent/40 bg-accent/10"}`}>
+            <Plane className="w-4 h-4 shrink-0" />
+            <span>
+              <span className="font-bold">Air Force One mod:</span>{" "}
+              {af1Used ? "Already engaged a leader this week — advance the week first." : "Pick a leader to fly to them or invite them over. One per week."}
+            </span>
+          </div>
+        )}
+
         {!active ? (
           <div className="flex-1 overflow-hidden flex flex-col">
             {seeding && (
