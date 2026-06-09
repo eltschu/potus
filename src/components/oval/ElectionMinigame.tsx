@@ -86,7 +86,7 @@ export const ElectionMinigame = ({ campaign, onClose, onChange }: any) => {
     }
     const { error } = await supabase
       .from("campaigns")
-      .update({ approval: newApproval, state_approval: stateApproval, election_minigame_played: true })
+      .update({ approval: newApproval, state_approval: stateApproval, election_minigame_played: true } as any)
       .eq("id", campaign.id);
     setBusy(false);
     if (error) return toast.error(error.message);
