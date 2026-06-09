@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Shield, Ban, CheckCircle2, Trash2, Eye, ChevronDown, ChevronRight, Loader2, KeyRound, Plus, Copy, Clock } from "lucide-react";
+import { Shield, Ban, CheckCircle2, Trash2, Eye, ChevronDown, ChevronRight, Loader2, KeyRound, Plus, Copy, Clock, Crown, X } from "lucide-react";
 import { toast } from "sonner";
 
 type AdminUser = {
