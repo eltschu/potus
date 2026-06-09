@@ -16,13 +16,13 @@ export type PotusPreset = {
 };
 
 export const POTUS_PRESETS: PotusPreset[] = [
-  { key: "fdr_45", name: "Franklin D. Roosevelt", shortName: "FDR '45", party: "Democratic", state: "New York", year: 1945, era: "End of WWII", emoji: "🎩", blurb: "Final term. War in the Pacific. Cold War on the horizon.", approval: 66, cabinetArchetype: "experienced", scenarioKey: "worldwar" },
-  { key: "jfk_61", name: "John F. Kennedy", shortName: "JFK '61", party: "Democratic", state: "Massachusetts", year: 1961, era: "Camelot", emoji: "🚀", blurb: "Space race, Berlin Wall, Cuba 90 miles away.", approval: 72, cabinetArchetype: "young", scenarioKey: "worldwar" },
-  { key: "reagan_81", name: "Ronald Reagan", shortName: "Reagan '81", party: "Republican", state: "California", year: 1981, era: "Morning in America", emoji: "🇺🇸", blurb: "Stagflation, Soviets, Star Wars.", approval: 51, cabinetArchetype: "loyalists", scenarioKey: "recession" },
-  { key: "clinton_93", name: "Bill Clinton", shortName: "Clinton '93", party: "Democratic", state: "Arkansas", year: 1993, era: "Unipolar Moment", emoji: "🎷", blurb: "Peace dividend, balanced budgets, dotcom boom.", approval: 58, cabinetArchetype: "mixed", scenarioKey: "peacetime" },
+  { key: "fdr_45", name: "Franklin D. Roosevelt", shortName: "FDR '45", party: "Democratic", state: "New York", year: 1945, era: "End of WWII", emoji: "🎩", blurb: "Final term. Pacific war raging, Yalta just signed, the bomb months away.", approval: 66, cabinetArchetype: "experienced", scenarioKey: "wwii" },
+  { key: "jfk_61", name: "John F. Kennedy", shortName: "JFK '61", party: "Democratic", state: "Massachusetts", year: 1961, era: "Camelot", emoji: "🚀", blurb: "Space race, Berlin Wall, Cuba 90 miles away.", approval: 72, cabinetArchetype: "young", scenarioKey: "cold_war" },
+  { key: "reagan_81", name: "Ronald Reagan", shortName: "Reagan '81", party: "Republican", state: "California", year: 1981, era: "Morning in America", emoji: "🇺🇸", blurb: "Stagflation, Soviets, Star Wars.", approval: 51, cabinetArchetype: "loyalists", scenarioKey: "cold_war" },
+  { key: "clinton_93", name: "Bill Clinton", shortName: "Clinton '93", party: "Democratic", state: "Arkansas", year: 1993, era: "Unipolar Moment", emoji: "🎷", blurb: "Peace dividend, balanced budgets, dotcom boom.", approval: 58, cabinetArchetype: "mixed", scenarioKey: "gilded_calm" },
   { key: "bush_01", name: "George W. Bush", shortName: "Bush '01", party: "Republican", state: "Texas", year: 2001, era: "War on Terror", emoji: "🦅", blurb: "Inherited peace. Three months later, the towers fell.", approval: 57, cabinetArchetype: "experienced", scenarioKey: "terror" },
   { key: "obama_09", name: "Barack Obama", shortName: "Obama '09", party: "Democratic", state: "Illinois", year: 2009, era: "Hope & Change", emoji: "🇺🇸", blurb: "Great Recession. Wall Street on fire. Hope for sale.", approval: 68, cabinetArchetype: "mixed", scenarioKey: "recession" },
-  { key: "trump_17", name: "Donald Trump", shortName: "Trump '17", party: "Republican", state: "Florida", year: 2017, era: "America First", emoji: "🇺🇸", blurb: "Drain the swamp. Trade wars. Twitter at 3am.", approval: 46, cabinetArchetype: "populist", scenarioKey: "civil_unrest" },
+  { key: "trump_17", name: "Donald Trump", shortName: "Trump '17", party: "Republican", state: "Florida", year: 2017, era: "America First", emoji: "🇺🇸", blurb: "Drain the swamp. Trade wars. Twitter at 3am.", approval: 46, cabinetArchetype: "populist", scenarioKey: "america_first" },
 ];
 
 export type EraYear = {

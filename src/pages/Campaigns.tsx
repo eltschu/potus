@@ -14,6 +14,7 @@ import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { useIsPremium } from "@/hooks/useIsPremium";
 import { AdminPanel } from "@/components/AdminPanel";
 import { PremiumLockDialog } from "@/components/PremiumLockDialog";
+import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DEPT_LIST, DeptKey } from "@/lib/departments";
 import { POTUS_PRESETS, ERA_YEARS, type PotusPreset } from "@/lib/eras";
@@ -63,39 +64,82 @@ type Scenario = {
   statOverrides?: Record<string, number>;
   relationOverrides?: Record<string, number>;
   approval?: number;
+  premium?: boolean;
   events: { title: string; description: string; severity: string }[];
 };
 
 const SCENARIOS: Scenario[] = [
-  {
-    key: "peacetime", label: "Peace & Prosperity", emoji: "🌅",
-    desc: "Stable economy, friendly allies, no crises. A clean slate to build your legacy.",
-    events: [],
-  },
-  {
-    key: "recession", label: "Economic Downfall", emoji: "📉",
+  { key: "peacetime", label: "Peace & Prosperity", emoji: "🌅",
+    desc: "Stable economy, friendly allies, no crises. A clean slate to build your legacy.", events: [] },
+  { key: "recession", label: "Great Recession", emoji: "📉",
     desc: "Markets crashed weeks before inauguration. Unemployment surging, debt out of control.",
     statOverrides: { gdp_growth: -2.4, unemployment: 8.7, inflation: 6.5, consumer_confidence: 32, market_index: -18, national_debt_trillion: 38.2 },
     approval: 44,
     events: [
       { title: "Banking Sector in Freefall", description: "Three regional banks collapsed last week. Treasury demands an emergency response.", severity: "critical" },
       { title: "Mass Layoffs Sweep the Rust Belt", description: "Major auto and steel employers announce 80,000+ job cuts.", severity: "high" },
-    ],
-  },
-  {
-    key: "epidemic", label: "Global Pandemic", emoji: "🦠",
+    ] },
+  { key: "wwii", label: "WWII Endgame", emoji: "🪖",
+    desc: "Allied victory in sight in Europe. Pacific war still raging. The bomb is months away.",
+    statOverrides: { gdp_growth: 8.1, unemployment: 1.9, inflation: 2.3, consumer_confidence: 71, market_index: 12 },
+    relationOverrides: { "United Kingdom": 96, "Soviet Union": 60, Germany: 5, Japan: 4, France: 88 },
+    approval: 66,
+    events: [
+      { title: "Pacific Invasion Plans on Your Desk", description: "Joint Chiefs request a decision on Operation Downfall vs. continued bombing.", severity: "critical" },
+      { title: "Manhattan Project Brief", description: "Oppenheimer reports the device is ready for the Trinity test.", severity: "critical" },
+      { title: "Stalin Tests Yalta Lines", description: "Soviet forces push past agreed occupation zones in Poland.", severity: "high" },
+    ] },
+  { key: "cold_war", label: "Cold War Brink", emoji: "☢️",
+    desc: "Two superpowers, one trigger. Berlin, Cuba, and Moscow all blink at once.",
+    statOverrides: { market_index: -4, consumer_confidence: 51 },
+    relationOverrides: { "Soviet Union": 8, Cuba: 5, "United Kingdom": 88, France: 78, Germany: 70 },
+    approval: 60,
+    events: [
+      { title: "Soviet Missiles Spotted", description: "U-2 photos show medium-range nuclear missiles staging within strike range.", severity: "critical" },
+      { title: "Berlin Crossing Closed", description: "East German guards seal the last corridor. Tanks face off at Checkpoint Charlie.", severity: "high" },
+    ] },
+  { key: "terror", label: "War on Terror", emoji: "💣",
+    desc: "Coordinated attacks on US soil. Intelligence agencies scrambling, civil liberties on the line.",
+    statOverrides: { consumer_confidence: 40, market_index: -6 },
+    relationOverrides: { "Saudi Arabia": 45, Israel: 78, Afghanistan: 5, Iraq: 10 },
+    approval: 58,
+    events: [
+      { title: "Coordinated Attacks Hit Three Cities", description: "Death toll rising. FBI requests sweeping surveillance powers.", severity: "critical" },
+      { title: "Sleeper Cells Identified in Suburbs", description: "DHS demands warrantless detention authority.", severity: "high" },
+      { title: "Public Demands Retaliation", description: "Polls show 71% support military strikes — target unclear.", severity: "high" },
+    ] },
+  { key: "civil_unrest", label: "Civil Unrest", emoji: "🔥",
+    desc: "Cities on fire. Polarization at historic highs. Half the country thinks you stole the election.",
+    statOverrides: { consumer_confidence: 35 }, approval: 41,
+    events: [
+      { title: "National Guard Deployed in 6 States", description: "Governors split on federal intervention. Protests turning violent.", severity: "critical" },
+      { title: "Domestic Extremism Surges", description: "FBI warns of armed militias organizing openly.", severity: "high" },
+    ] },
+  { key: "gilded_calm", label: "End of History", emoji: "🕊️",
+    desc: "Soviet Union gone. America unrivaled. Surplus on the books, only opportunity ahead.",
+    statOverrides: { gdp_growth: 3.8, unemployment: 4.1, inflation: 2.1, consumer_confidence: 73, market_index: 14 },
+    relationOverrides: { Russia: 65, China: 55 }, approval: 60,
+    events: [
+      { title: "Balkans on the Brink", description: "Ethnic cleansing reports out of Bosnia. UN paralyzed; allies look to Washington.", severity: "high" },
+    ] },
+  { key: "america_first", label: "America First", emoji: "🏛️",
+    desc: "Populist mandate, trade wars on three fronts, the press at war with the West Wing.",
+    statOverrides: { consumer_confidence: 49, market_index: 6 },
+    relationOverrides: { China: 28, Mexico: 38, Canada: 70, "North Korea": 8 }, approval: 46,
+    events: [
+      { title: "Travel Ban Litigation", description: "Federal judges block the executive order. Base wants escalation.", severity: "high" },
+      { title: "China Tariff Retaliation", description: "Beijing slaps $50B in counter-tariffs on soybeans and Boeing.", severity: "moderate" },
+    ] },
+  // ───── Premium scenarios ─────
+  { key: "epidemic", label: "Global Pandemic", emoji: "🦠", premium: true,
     desc: "A novel pathogen is spreading fast. Hospitals overwhelmed, schools shuttered, public terrified.",
     statOverrides: { gdp_growth: -1.2, unemployment: 6.5, consumer_confidence: 38 },
-    relationOverrides: { China: 25 },
-    approval: 48,
+    relationOverrides: { China: 25 }, approval: 48,
     events: [
       { title: "Outbreak Declared National Emergency", description: "CDC reports exponential case growth in 14 states. ICU capacity at 90%.", severity: "critical" },
-      { title: "Vaccine Race Underway", description: "Pharma giants compete for federal contracts. Public demands answers.", severity: "high" },
-      { title: "Border Closure Pressure", description: "Governors demand travel restrictions. Allies furious.", severity: "moderate" },
-    ],
-  },
-  {
-    key: "worldwar", label: "Brink of World War", emoji: "⚔️",
+      { title: "Vaccine Race Underway", description: "Pharma giants compete for federal contracts.", severity: "high" },
+    ] },
+  { key: "worldwar", label: "Brink of World War", emoji: "⚔️", premium: true,
     desc: "Great powers mobilizing. Treaty obligations dragging the US toward open conflict.",
     statOverrides: { market_index: -8, consumer_confidence: 42 },
     relationOverrides: { Russia: 12, China: 22, "United Kingdom": 88, France: 84, Germany: 80, Japan: 86 },
@@ -103,39 +147,43 @@ const SCENARIOS: Scenario[] = [
     events: [
       { title: "Russian Forces Cross NATO Border", description: "Article 5 invoked. Allies demand US troop commitments within 72 hours.", severity: "critical" },
       { title: "Chinese Naval Buildup in Taiwan Strait", description: "Pacific Command requests rules of engagement.", severity: "critical" },
-      { title: "Draft Reinstatement Bill Filed", description: "Hawkish senators push for mandatory service. Streets erupt.", severity: "high" },
-    ],
-  },
-  {
-    key: "terror", label: "Terror Wave", emoji: "💣",
-    desc: "Coordinated attacks on US soil. Intelligence agencies scrambling, civil liberties on the line.",
-    statOverrides: { consumer_confidence: 40, market_index: -6 },
-    relationOverrides: { "Saudi Arabia": 45, Israel: 78 },
-    approval: 58,
+    ] },
+  { key: "climate", label: "Climate Catastrophe", emoji: "🌪️", premium: true,
+    desc: "Once-a-century storms every month. Coastal cities flooding, breadbaskets drying, refugees in the millions.",
+    statOverrides: { gdp_growth: -0.4, consumer_confidence: 39, market_index: -5 }, approval: 50,
     events: [
-      { title: "Coordinated Attacks Hit Three Cities", description: "Death toll rising. FBI requests sweeping surveillance powers.", severity: "critical" },
-      { title: "Sleeper Cells Identified in Suburbs", description: "DHS demands warrantless detention authority.", severity: "high" },
-      { title: "Public Demands Retaliation", description: "Polls show 71% support military strikes — target unclear.", severity: "high" },
-    ],
-  },
-  {
-    key: "civil_unrest", label: "Civil Unrest", emoji: "🔥",
-    desc: "Cities on fire. Polarization at historic highs. Half the country thinks you stole the election.",
-    statOverrides: { consumer_confidence: 35 },
-    approval: 41,
+      { title: "Cat-6 Hurricane Strikes Gulf Coast", description: "Three states declare emergency. FEMA already overstretched.", severity: "critical" },
+      { title: "Western Mega-Drought", description: "Lake Mead at dead pool. Seven states demand federal water rationing.", severity: "high" },
+    ] },
+  { key: "cyber", label: "Cyber Pearl Harbor", emoji: "💻", premium: true,
+    desc: "Coordinated cyberattack just took down the grid, banks, and 911 across half the country.",
+    statOverrides: { market_index: -14, consumer_confidence: 30 },
+    relationOverrides: { Russia: 10, China: 18, "North Korea": 5 }, approval: 49,
     events: [
-      { title: "National Guard Deployed in 6 States", description: "Governors split on federal intervention. Protests turning violent.", severity: "critical" },
-      { title: "Domestic Extremism Surges", description: "FBI warns of armed militias organizing openly.", severity: "high" },
-      { title: "Supreme Court Legitimacy Crisis", description: "Both parties refuse to accept upcoming rulings.", severity: "moderate" },
-    ],
-  },
+      { title: "East Coast Grid Dark", description: "NSA traces attack to a state actor. The Pentagon wants kinetic options on the table.", severity: "critical" },
+      { title: "Banking System Frozen", description: "ATMs offline for 48 hours. Treasury fears bank runs when systems reboot.", severity: "critical" },
+    ] },
+  { key: "asteroid", label: "Planet Killer Inbound", emoji: "☄️", premium: true,
+    desc: "NASA confirmed last night: a 2km object will impact Earth in 18 months. You haven't told the public.",
+    statOverrides: { market_index: -2, consumer_confidence: 60 }, approval: 62,
+    events: [
+      { title: "Classified NASA Briefing", description: "Probability of impact: 97%. Decision needed on disclosure and deflection.", severity: "critical" },
+      { title: "Russia and China Want In", description: "Foreign intel picked up the signal. They demand a joint mission — or they'll go public.", severity: "high" },
+    ] },
+  { key: "civil_war_2", label: "Second Civil War", emoji: "🏴", premium: true,
+    desc: "Three states have refused federal court orders. Militias controlling counties. The Republic is fraying.",
+    statOverrides: { consumer_confidence: 24, market_index: -22 }, approval: 38,
+    events: [
+      { title: "Texas Mobilizes State Guard", description: "Governor orders troops to block federal agents. Standoff at the border.", severity: "critical" },
+      { title: "Joint Chiefs Request Clarity", description: "Pentagon brass quietly asks who they're supposed to obey if it comes to that.", severity: "critical" },
+    ] },
 ];
 
 
 export default function Campaigns() {
   const { signOut, user } = useAuth();
   const navigate = useNavigate();
-  const { isAdmin } = useIsAdmin();
+  const { isAdmin, realAdmin } = useIsAdmin();
   const { isPremium } = useIsPremium();
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -286,7 +334,8 @@ export default function Campaigns() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {isAdmin && (
+          <ViewModeSwitcher compact />
+          {realAdmin && (
             <Button variant="outline" onClick={() => setShowAdmin(true)} className="border-accent text-accent hover-scale">
               <Shield className="w-4 h-4 mr-2" />Admin Console
             </Button>
@@ -571,25 +620,37 @@ export default function Campaigns() {
           <h2 className="serif text-2xl font-bold mb-1">The State of the Union</h2>
           <p className="text-sm text-muted-foreground mb-6">Choose the world you inherit on day one. Each starting scenario changes opening stats, foreign relations, and the crises already on your desk.</p>
           <div className="grid sm:grid-cols-2 gap-3">
-            {SCENARIOS.map(s => (
-              <button
-                key={s.key}
-                type="button"
-                onClick={() => setScenarioKey(s.key)}
-                className={`paper p-5 rounded-md text-left transition-all border-2 ${
-                  scenarioKey === s.key ? "border-accent shadow-presidential" : "border-transparent hover:border-accent/50"
-                }`}
-              >
-                <div className="text-3xl mb-2">{s.emoji}</div>
-                <div className="serif font-bold">{s.label}</div>
-                <div className="text-xs text-muted-foreground mt-1">{s.desc}</div>
-                {s.events.length > 0 && (
-                  <div className="mt-2 text-[10px] uppercase tracking-wider text-accent font-semibold">
-                    Starts with {s.events.length} active crisis{s.events.length > 1 ? "es" : ""}
-                  </div>
-                )}
-              </button>
-            ))}
+            {SCENARIOS.map(s => {
+              const locked = !!s.premium && !isPremium;
+              const sel = scenarioKey === s.key;
+              return (
+                <button
+                  key={s.key}
+                  type="button"
+                  onClick={() => {
+                    if (locked) { setPremiumLock(`${s.label} Scenario`); return; }
+                    setScenarioKey(s.key);
+                  }}
+                  className={`relative paper p-5 rounded-md text-left transition-all border-2 overflow-hidden ${
+                    sel ? "border-accent shadow-presidential" : "border-transparent hover:border-accent/50"
+                  }`}
+                >
+                  {locked && (
+                    <span className="absolute top-2 right-2 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-gradient-to-r from-[hsl(220_85%_30%)] via-white to-[hsl(0_75%_45%)] text-[hsl(220_85%_15%)] shadow border border-white/40">
+                      🔒 Premium
+                    </span>
+                  )}
+                  <div className="text-3xl mb-2">{s.emoji}</div>
+                  <div className="serif font-bold">{s.label}</div>
+                  <div className="text-xs text-muted-foreground mt-1">{s.desc}</div>
+                  {s.events.length > 0 && (
+                    <div className="mt-2 text-[10px] uppercase tracking-wider text-accent font-semibold">
+                      Starts with {s.events.length} active crisis{s.events.length > 1 ? "es" : ""}
+                    </div>
+                  )}
+                </button>
+              );
+            })}
           </div>
           <div className="mt-6 flex gap-2">
             <Button onClick={() => setStep("year")} className="bg-gradient-presidential text-primary-foreground">

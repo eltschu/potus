@@ -4,7 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PresidentialSeal } from "@/components/PresidentialSeal";
-import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2, Plane, Tent, BookLock, Sparkles } from "lucide-react";
+import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2, Sparkles } from "lucide-react";
+import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
 import { toast } from "sonner";
 import { DecisionPanel } from "@/components/oval/DecisionPanel";
 import { PressConferenceDialog } from "@/components/oval/PressConferenceDialog";
@@ -126,9 +127,12 @@ export default function Oval() {
               <p className="text-xs text-primary-foreground/60 truncate">{campaign.party} · {campaign.home_state} · Term {campaign.term_number} · Week {campaign.current_week}, {displayYear}{isPremium && <span className="ml-2 px-1 py-0.5 rounded bg-accent/20 text-accent text-[9px] font-bold uppercase tracking-wider">Premium</span>}</p>
             </div>
           </div>
-          <div className="text-right shrink-0">
-            <div className="text-2xl sm:text-3xl serif font-bold text-accent">{Math.round(campaign.approval)}%</div>
-            <div className="text-[10px] uppercase tracking-wider text-primary-foreground/60">Approval</div>
+          <div className="flex items-center gap-3 shrink-0">
+            <ViewModeSwitcher compact />
+            <div className="text-right">
+              <div className="text-2xl sm:text-3xl serif font-bold text-accent">{Math.round(campaign.approval)}%</div>
+              <div className="text-[10px] uppercase tracking-wider text-primary-foreground/60">Approval</div>
+            </div>
           </div>
         </div>
         <StatsRibbon campaign={campaign} />
@@ -182,9 +186,6 @@ export default function Oval() {
               {godOrAdmin && (
                 <ActionTile icon={Sparkles} label={mods.admin_mode ? "Admin Console" : "God Mode"} desc="Edit your stats. Bend the simulation." onClick={lock(() => setCheatOpen(true))} highlight />
               )}
-              <ActionTile icon={Plane} label="Air Force One Diplomacy" desc="Fly to foreign capitals for one-on-one summits." onClick={premiumGate("Air Force One Diplomacy", () => toast.info("Coming soon."))} premium={!isPremium} />
-              <ActionTile icon={Tent} label="Camp David Retreats" desc="Private weekend summits with allied heads of state." onClick={premiumGate("Camp David Retreats", () => toast.info("Coming soon."))} premium={!isPremium} />
-              <ActionTile icon={BookLock} label="Classified PDB" desc="Receive the President's Daily Brief every morning." onClick={premiumGate("Classified PDB", () => toast.info("Coming soon."))} premium={!isPremium} />
             </div>
 
             <PendingDecisions decisions={decisions} onChange={load} />
