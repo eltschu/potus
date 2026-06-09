@@ -20,6 +20,7 @@ import { useIsPremium } from "@/hooks/useIsPremium";
 import { useIsUltimate } from "@/hooks/useIsUltimate";
 import { AdminPanel } from "@/components/AdminPanel";
 import { PremiumLockDialog } from "@/components/PremiumLockDialog";
+import { HighlightSettingsDialog } from "@/components/HighlightSettingsDialog";
 import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DEPT_LIST, DeptKey } from "@/lib/departments";
@@ -211,6 +212,7 @@ export default function Campaigns() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<Step>("list");
+  const [showSettings, setShowSettings] = useState(false);
   const [mode, setMode] = useState<Mode>("potus");
   const [deptKey, setDeptKey] = useState<DeptKey | null>(null);
   const [name, setName] = useState("");
