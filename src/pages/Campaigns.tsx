@@ -635,23 +635,31 @@ export default function Campaigns() {
           <p className="text-sm text-muted-foreground mb-6">Choose the world you inherit on day one. Each starting scenario changes opening stats, foreign relations, and the crises already on your desk.</p>
           <div className="grid sm:grid-cols-2 gap-3">
             {SCENARIOS.map(s => {
-              const locked = !!s.premium && !isPremium;
+              const yearLocked = !!(s.years && !s.years.includes(startYear));
+              const premLocked = !!s.premium && !isPremium;
+              const locked = premLocked || yearLocked;
               const sel = scenarioKey === s.key;
               return (
                 <button
                   key={s.key}
                   type="button"
                   onClick={() => {
-                    if (locked) { setPremiumLock(`${s.label} Scenario`); return; }
+                    if (premLocked) { setPremiumLock(`${s.label} Scenario`); return; }
+                    if (yearLocked) { toast.error(`${s.label} only available starting in ${s.years!.join(" or ")}.`); return; }
                     setScenarioKey(s.key);
                   }}
                   className={`relative paper p-5 rounded-md text-left transition-all border-2 overflow-hidden ${
                     sel ? "border-accent shadow-presidential" : "border-transparent hover:border-accent/50"
-                  }`}
+                  } ${locked ? "opacity-70" : ""}`}
                 >
-                  {locked && (
+                  {premLocked && (
                     <span className="absolute top-2 right-2 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-gradient-to-r from-[hsl(220_85%_30%)] via-white to-[hsl(0_75%_45%)] text-[hsl(220_85%_15%)] shadow border border-white/40">
                       🔒 Premium
+                    </span>
+                  )}
+                  {!premLocked && yearLocked && (
+                    <span className="absolute top-2 right-2 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border">
+                      🔒 {s.years!.join("/")}
                     </span>
                   )}
                   <div className="text-3xl mb-2">{s.emoji}</div>
@@ -667,10 +675,10 @@ export default function Campaigns() {
             })}
           </div>
           <div className="mt-6 flex gap-2">
-            <Button onClick={() => setStep("year")} className="bg-gradient-presidential text-primary-foreground">
-              Next: Choose your year →
+            <Button onClick={() => setStep("mods")} className="bg-gradient-presidential text-primary-foreground">
+              Next: Mods & rules →
             </Button>
-            <Button variant="ghost" onClick={() => setStep("cabinet")}>← Back</Button>
+            <Button variant="ghost" onClick={() => setStep("year")}>← Back</Button>
             <Button variant="ghost" onClick={reset}>Cancel</Button>
           </div>
         </Card>
