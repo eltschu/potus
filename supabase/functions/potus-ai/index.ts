@@ -1,6 +1,7 @@
 // POTUS Simulator AI brain.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { cabinetForPreset, headsOfStateForYear } from "./historical.ts";
 
 // Per-request locale context — set once in the dispatcher (when we know which
 // campaign is being acted on) and read inside callAI so every AI call in this
