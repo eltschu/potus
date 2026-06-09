@@ -792,10 +792,10 @@ export default function Campaigns() {
             })}
           </div>
           <div className="mt-6 flex gap-2">
-            <Button onClick={() => setStep("mods")} className="bg-gradient-presidential text-primary-foreground">
-              Next: Mods & rules →
+            <Button onClick={() => { setScenarioKey("peacetime"); setStep("scenario"); }} className="bg-gradient-presidential text-primary-foreground">
+              Next: Choose your scenario →
             </Button>
-            <Button variant="ghost" onClick={() => setStep("scenario")}>← Back</Button>
+            <Button variant="ghost" onClick={() => setStep("cabinet")}>← Back</Button>
             <Button variant="ghost" onClick={reset}>Cancel</Button>
           </div>
         </Card>
