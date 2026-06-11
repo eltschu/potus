@@ -3321,10 +3321,14 @@ Strict in-character. Never speak as a composite. War only with extreme provocati
                || leaders.find((l: any) => norm(l.country || "").length && norm(l.country) === wantName);
     if (!match) continue;
     validated.push({ name: match.name, role: match.title, content: r.content });
-    await supabase.from("chat_messages").insert({
+    const { error: insErr } = await supabase.from("chat_messages").insert({
       campaign_id, role: "assistant", content: r.content, scope,
       sender_name: match.name, sender_role: match.title, world_actor_id: match.id,
     });
+    if (insErr) console.error("worldGroupChat insert error:", insErr);
+  }
+  if (validated.length === 0) {
+    validated.push({ name: leaders[0].name, role: leaders[0].title, content: "(Line went quiet. Try again with a clearer ask.)" });
   }
   return { ok: true, replies: validated };
 }
