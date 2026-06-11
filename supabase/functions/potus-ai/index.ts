@@ -3246,10 +3246,15 @@ CHARACTER FIDELITY (CRITICAL): Each advisor's view must come from THEIR specific
                || advisors.find((a: any) => wantRole && norm(a.role).includes(wantRole));
     if (!match) continue;
     validated.push({ name: match.name, role: match.role, content: r.content });
-    await supabase.from("chat_messages").insert({
+    const { error: insErr } = await supabase.from("chat_messages").insert({
       campaign_id, role: "assistant", content: r.content, scope,
       sender_name: match.name, sender_role: match.role, cabinet_member_id: match.id,
     });
+    if (insErr) console.error("cabinetGroupChat insert error:", insErr);
+  }
+  if (validated.length === 0) {
+    // Surface a friendly placeholder so the client never gets a silent empty payload.
+    validated.push({ name: "Chief of Staff", role: "Chief of Staff", content: "(The room is quiet — try rephrasing or being more specific.)" });
   }
   return { ok: true, replies: validated };
 }
