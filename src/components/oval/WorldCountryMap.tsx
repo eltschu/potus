@@ -86,7 +86,7 @@ export const WorldCountryMap = ({ actors, conflicts, onSelect, year }: Props) =>
                   geography={geo}
                   fill={fill}
                   stroke={stroke}
-                  strokeWidth={0.5}
+                  strokeWidth={0.9}
                   onClick={() => onSelect(country, actor)}
                   style={{
                     default: { outline: "none", cursor: "pointer" },
