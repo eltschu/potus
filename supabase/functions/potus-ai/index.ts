@@ -3246,10 +3246,15 @@ CHARACTER FIDELITY (CRITICAL): Each advisor's view must come from THEIR specific
                || advisors.find((a: any) => wantRole && norm(a.role).includes(wantRole));
     if (!match) continue;
     validated.push({ name: match.name, role: match.role, content: r.content });
-    await supabase.from("chat_messages").insert({
+    const { error: insErr } = await supabase.from("chat_messages").insert({
       campaign_id, role: "assistant", content: r.content, scope,
       sender_name: match.name, sender_role: match.role, cabinet_member_id: match.id,
     });
+    if (insErr) console.error("cabinetGroupChat insert error:", insErr);
+  }
+  if (validated.length === 0) {
+    // Surface a friendly placeholder so the client never gets a silent empty payload.
+    validated.push({ name: "Chief of Staff", role: "Chief of Staff", content: "(The room is quiet — try rephrasing or being more specific.)" });
   }
   return { ok: true, replies: validated };
 }
@@ -3316,10 +3321,14 @@ Strict in-character. Never speak as a composite. War only with extreme provocati
                || leaders.find((l: any) => norm(l.country || "").length && norm(l.country) === wantName);
     if (!match) continue;
     validated.push({ name: match.name, role: match.title, content: r.content });
-    await supabase.from("chat_messages").insert({
+    const { error: insErr } = await supabase.from("chat_messages").insert({
       campaign_id, role: "assistant", content: r.content, scope,
       sender_name: match.name, sender_role: match.title, world_actor_id: match.id,
     });
+    if (insErr) console.error("worldGroupChat insert error:", insErr);
+  }
+  if (validated.length === 0) {
+    validated.push({ name: leaders[0].name, role: leaders[0].title, content: "(Line went quiet. Try again with a clearer ask.)" });
   }
   return { ok: true, replies: validated };
 }

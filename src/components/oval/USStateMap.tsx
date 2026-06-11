@@ -76,8 +76,9 @@ export const USStateMap = ({ stateApproval, fallbackApproval }: { stateApproval:
                   key={geo.rsmKey}
                   geography={geo}
                   fill={fill}
-                  stroke="hsl(var(--background))"
-                  strokeWidth={0.6}
+                  stroke="hsl(220 35% 12%)"
+                  strokeWidth={1.1}
+                  strokeLinejoin="round"
                   style={{
                     default: { outline: "none" },
                     hover: { outline: "none", opacity: 0.85 },
