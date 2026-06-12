@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PresidentialSeal } from "@/components/PresidentialSeal";
-import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2, Sparkles, Rocket, Shield } from "lucide-react";
+import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2, Sparkles, Rocket, Shield, Radio as RadioIcon, Tv as TvIcon, Handshake } from "lucide-react";
 import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
 import { toast } from "sonner";
 import { DecisionPanel } from "@/components/oval/DecisionPanel";
@@ -15,6 +15,8 @@ import { ActiveEvents } from "@/components/oval/ActiveEvents";
 import { PendingDecisions } from "@/components/oval/PendingDecisions";
 import { WeekResultDialog } from "@/components/oval/WeekResultDialog";
 import { TwitterDialog } from "@/components/oval/TwitterDialog";
+import { AddressDialog } from "@/components/oval/AddressDialog";
+import { OrganizationsDialog } from "@/components/oval/OrganizationsDialog";
 import { CabinetDialog } from "@/components/oval/CabinetDialog";
 import { StatsDialog } from "@/components/oval/StatsDialog";
 import { ForeignDialog } from "@/components/oval/ForeignDialog";
@@ -39,6 +41,7 @@ import { useIsPremium } from "@/hooks/useIsPremium";
 import { useIsUltimate } from "@/hooks/useIsUltimate";
 import { getLocale } from "@/lib/locale";
 import { yearOf, spaceProgramAvailable } from "@/lib/eras";
+import { mediumForYear } from "@/lib/orgs";
 import { useHighlightSettings } from "@/lib/uiSettings";
 
 export default function Oval() {
@@ -55,7 +58,7 @@ export default function Oval() {
   const [latestResult, setLatestResult] = useState<any>(null);
   const [latestElection, setLatestElection] = useState<any>(null);
   const [showResult, setShowResult] = useState(false);
-  const [openDialog, setOpenDialog] = useState<null | "twitter" | "cabinet" | "stats" | "foreign" | "history" | "situation" | "congress" | "campaign" | "un" | "inbox">(null);
+  const [openDialog, setOpenDialog] = useState<null | "twitter" | "address" | "cabinet" | "stats" | "foreign" | "history" | "situation" | "congress" | "campaign" | "un" | "inbox" | "orgs">(null);
   const [autoOpenSender, setAutoOpenSender] = useState<any | null>(null);
   const [respondEvent, setRespondEvent] = useState<any | null>(null);
   const [unreadInbox, setUnreadInbox] = useState(0);
@@ -231,12 +234,21 @@ export default function Oval() {
             <div className="grid sm:grid-cols-2 gap-3">
               <ActionTile icon={FileText} label="Issue Policy" desc={L.code === "UK" ? "Sign a directive or push legislation through Parliament." : "Sign an executive order or push legislation."} onClick={lock(() => setDecisionKind("policy"))} />
               <ActionTile icon={Megaphone} label="Address the Nation" desc={L.code === "UK" ? "Issue a statement or face the lobby press." : "Issue a statement or face the press corps."} onClick={lock(() => setStatementChooser(true))} />
-              <ActionTile icon={Twitter} label="Twitter / X" desc="Tweet, read replies, see what they're saying." onClick={() => setOpenDialog("twitter")} highlight />
+              {(() => {
+                const med = mediumForYear(displayYear);
+                const Icon = med === "radio" ? RadioIcon : med === "tv" ? TvIcon : Twitter;
+                const label = med === "radio" ? "Fireside Radio" : med === "tv" ? "TV Broadcast" : "Post on X";
+                const desc = med === "radio" ? "Address the nation by wireless. Hear back from across America."
+                  : med === "tv" ? "Live from the Oval. Networks cut in. The country watches."
+                  : "Post, read replies, see who's mad.";
+                return <ActionTile icon={Icon} label={label} desc={desc} onClick={() => setOpenDialog("address")} highlight />;
+              })()}
               <ActionTile icon={Users} label={`${L.cabinetWord} & ${L.staffWord}`} desc={L.code === "UK" ? "Chat with Deputy PM, Chancellor, Foreign Secretary, CDS, more." : "Chat with VP, Sec. of State, Joint Chiefs, more."} onClick={lock(() => setOpenDialog("cabinet"))} />
               <ActionTile icon={Landmark} label={L.legislature} desc={L.code === "UK" ? `Seats, approval, deliver an address to ${L.legislature}.` : "Seats, approval, deliver State of the Union."} onClick={() => setOpenDialog("congress")} />
               <ActionTile icon={BarChart3} label="Economy & Stats" desc={`GDP, debt, inflation, polling, ${L.legislature.toLowerCase()}.`} onClick={() => setOpenDialog("stats")} />
               <ActionTile icon={Globe} label="Foreign Relations" desc="Chat with world heads of state — every nation." onClick={() => setOpenDialog("foreign")} />
               <ActionTile icon={Globe2} label="United Nations" desc="Sponsor resolutions, vote, brief your UN Ambassador." onClick={() => setOpenDialog("un")} />
+              <ActionTile icon={Handshake} label="Organizations" desc="NATO, G7, OPEC, BRICS — manage memberships and petition to join." onClick={() => setOpenDialog("orgs")} />
               <ActionTile icon={Mail} label={`Inbox${unreadInbox > 0 ? ` (${unreadInbox})` : ""}`} desc="Messages from officials and world leaders." onClick={() => setOpenDialog("inbox")} highlight={unreadInbox > 0} />
               <ActionTile icon={Crosshair} label="Situation Room" desc={L.code === "UK" ? "Order military action. Brief with COBR and the CDS." : "Order military action. Brief with the brass."} onClick={lock(() => setOpenDialog("situation"))} highlight />
               {campaign.campaign_mode && (
@@ -340,6 +352,8 @@ export default function Oval() {
         />
       )}
       {openDialog === "twitter" && <TwitterDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} />}
+      {openDialog === "address" && <AddressDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} />}
+      {openDialog === "orgs" && <OrganizationsDialog campaign={campaign} onClose={() => setOpenDialog(null)} onOpenUN={() => setOpenDialog("un")} />}
       {openDialog === "cabinet" && <CabinetDialog campaign={campaign} onClose={() => { setOpenDialog(null); setAutoOpenSender(null); }} autoOpenSender={autoOpenSender} onOpenGroupChats={() => setGroupChatsOpen(true)} />}
       {groupChatsOpen && <GroupChatsDialog campaign={campaign} onClose={() => setGroupChatsOpen(false)} />}
       {af1Meeting && <Af1MeetingDialog campaign={campaign} actorId={af1Meeting.actor_id} mode={af1Meeting.mode} onClose={() => setAf1Meeting(null)} />}
