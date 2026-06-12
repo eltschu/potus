@@ -9,15 +9,13 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Send, Globe2, Vote, Shield, UserCheck, Plus, ArrowLeft, Clock, Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import { unscP5, unscE10 } from "@/lib/orgs";
+import { yearOf } from "@/lib/eras";
 
 // UN colors: signature pale blue, white, olive
 const UN_BLUE = "bg-[hsl(207,85%,42%)] hover:bg-[hsl(207,85%,38%)] text-white";
 const UN_PALE = "bg-[hsl(207,80%,96%)]";
 const UN_TINT = "bg-[hsl(207,60%,92%)]";
-
-// Current Security Council E10 (rotating non-permanent)
-const E10 = ["Algeria","Guyana","South Korea","Sierra Leone","Slovenia","Denmark","Greece","Pakistan","Panama","Somalia"];
-const P5 = ["United States","China","Russia","United Kingdom","France"];
 
 const hoursLeft = (createdAt: string) => {
   const diff = 24 - (Date.now() - new Date(createdAt).getTime()) / 36e5;
@@ -25,6 +23,9 @@ const hoursLeft = (createdAt: string) => {
 };
 
 export const UNDialog = ({ campaign, onClose, onChange }: any) => {
+  const year = yearOf(campaign.start_year || 2026, campaign.current_week || 1);
+  const P5 = unscP5(year);
+  const E10 = unscE10(year);
   const [sg, setSg] = useState<any>(null);
   const [resolutions, setResolutions] = useState<any[]>([]);
   const [activeRes, setActiveRes] = useState<any | null>(null);
