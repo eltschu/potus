@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Heart, Repeat2, MessageCircle, Loader2, BadgeCheck, Share, BarChart2, X as XIcon } from "lucide-react";
+import { Heart, Repeat2, MessageCircle, Loader2, BadgeCheck, Share, BarChart2, X as XIcon, Search } from "lucide-react";
 import { toast } from "sonner";
 
 export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) => {
@@ -90,20 +90,25 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto p-0 bg-black text-white border-zinc-800">
+      <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto p-0 bg-black text-white border-zinc-700">
         {/* X header */}
-        <div className="sticky top-0 z-10 bg-black/80 backdrop-blur-md border-b border-zinc-800 px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <XIcon className="w-6 h-6" strokeWidth={3} />
-            <span className="font-bold text-lg">Home</span>
+        <div className="sticky top-0 z-20 bg-black/90 backdrop-blur-md border-b border-zinc-700 px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <XIcon className="w-6 h-6 fill-white" strokeWidth={3} />
+            <div>
+              <h2 className="font-bold text-base">Home</h2>
+              <p className="text-xs text-zinc-500">For you • Following</p>
+            </div>
           </div>
-          <span className="text-xs text-zinc-500">For you · Following</span>
+          <button className="p-2 hover:bg-zinc-900 rounded-full transition-colors">
+            <Search className="w-5 h-5 text-zinc-400" />
+          </button>
         </div>
 
         {/* Compose */}
-        <div className="border-b border-zinc-800 px-4 py-3">
-          <div className="flex gap-3">
-            <div className="w-10 h-10 rounded-full bg-blue-500 shrink-0 flex items-center justify-center font-bold text-white">
+        <div className="border-b border-zinc-700 px-4 py-4 hover:bg-zinc-950/50 transition-colors">
+          <div className="flex gap-4">
+            <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-cyan-500 shrink-0 flex items-center justify-center font-bold text-white text-lg">
               {(authorName?.[0] || "?").toUpperCase()}
             </div>
             <div className="flex-1">
@@ -111,13 +116,15 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
                 placeholder="What is happening?!"
                 value={content}
                 onChange={e => setContent(e.target.value.slice(0, 280))}
-                rows={2}
-                className="resize-none border-0 bg-transparent text-white placeholder:text-zinc-500 focus-visible:ring-0 px-0 text-xl"
+                rows={3}
+                className="resize-none border-0 bg-transparent text-white placeholder:text-zinc-500 focus-visible:ring-0 px-0 text-xl font-normal"
               />
-              <div className="flex items-center justify-between mt-2 pt-2 border-t border-zinc-900">
-                <span className="text-xs text-zinc-500">{280 - content.length} chars left</span>
+              <div className="flex items-center justify-between mt-4 pt-4 border-t border-zinc-800">
+                <span className={`text-sm font-semibold ${280 - content.length < 20 ? "text-orange-400" : "text-zinc-500"}`}>
+                  {280 - content.length}
+                </span>
                 <Button onClick={tweet} disabled={busy || !content.trim()}
-                  className="bg-white text-black hover:bg-zinc-200 rounded-full font-bold px-5">
+                  className="bg-sky-500 hover:bg-sky-600 text-white rounded-full font-bold px-6 py-2 text-base disabled:opacity-50 disabled:cursor-not-allowed transition-all">
                   {busy ? "Posting…" : "Post"}
                 </Button>
               </div>
@@ -128,15 +135,16 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
         {/* Feed */}
         <div className="divide-y divide-zinc-800">
           {top.length === 0 && (
-            <div className="p-12 text-center text-zinc-500 text-sm">
-              The timeline is quiet. Post something — or advance the week to see what people are saying.
+            <div className="p-16 text-center text-zinc-500 text-sm">
+              <p className="text-base mb-2">The timeline is quiet.</p>
+              <p className="text-xs">Post something — or advance the week to see what people are saying.</p>
             </div>
           )}
           {top.map(t => (
             <div key={t.id}>
               <TweetCard t={t} loading={reactingTo === t.id} />
               {repliesByParent[t.id]?.length > 0 && (
-                <div className="border-t border-zinc-900 bg-zinc-950">
+                <div className="border-t border-zinc-900 bg-black">
                   {repliesByParent[t.id].slice().reverse().map(r => <TweetCard key={r.id} t={r} reply />)}
                 </div>
               )}
@@ -148,52 +156,64 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
   );
 };
 
-const TYPE_BADGE: Record<string, { color: string; label: string }> = {
-  potus: { color: "text-blue-400", label: "Government" },
-  pundit: { color: "text-amber-400", label: "Media" },
-  politician: { color: "text-blue-500", label: "Politician" },
-  foreign: { color: "text-purple-400", label: "Government" },
-  public: { color: "", label: "" },
+const TYPE_BADGE: Record<string, { color: string; bgColor: string; label: string }> = {
+  potus: { color: "text-sky-500", bgColor: "bg-sky-500/10", label: "President" },
+  pundit: { color: "text-amber-400", bgColor: "bg-amber-400/10", label: "Media" },
+  politician: { color: "text-sky-500", bgColor: "bg-sky-500/10", label: "Politician" },
+  foreign: { color: "text-purple-400", bgColor: "bg-purple-400/10", label: "Government" },
+  public: { color: "", bgColor: "", label: "" },
 };
 
 function TweetCard({ t, reply, loading }: any) {
   const verified = t.author_type !== "public";
   const meta = TYPE_BADGE[t.author_type] || TYPE_BADGE.public;
   const initials = t.author_name?.[0]?.toUpperCase() || "?";
+  
   return (
-    <div className={`px-4 py-3 hover:bg-zinc-950 transition-colors cursor-pointer ${reply ? "pl-12" : ""}`}>
+    <div className={`px-4 py-3 hover:bg-zinc-900/40 transition-colors cursor-pointer border-transparent hover:border-zinc-700 group ${reply ? "pl-16" : ""}`}>
       <div className="flex items-start gap-3">
-        <div className={`${reply ? "w-9 h-9 text-sm" : "w-11 h-11"} rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold shrink-0`}>
+        <div className={`${reply ? "w-9 h-9 text-xs" : "w-12 h-12"} rounded-full bg-gradient-to-br from-blue-500 via-cyan-500 to-sky-500 flex items-center justify-center text-white font-bold shrink-0 shadow-md`}>
           {initials}
         </div>
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-1 text-sm flex-wrap">
-            <span className="font-bold truncate text-white">{t.author_name}</span>
-            {verified && <BadgeCheck className={`w-4 h-4 shrink-0 ${meta.color || "text-blue-400"}`} fill="currentColor" />}
-            <span className="text-zinc-500 truncate">{t.author_handle}</span>
-            <span className="text-zinc-500">·</span>
-            <span className="text-xs text-zinc-500">W{t.week}</span>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="font-bold truncate text-white group-hover:underline text-sm">{t.author_name}</span>
+            {verified && (
+              <div className="flex items-center gap-0.5">
+                <BadgeCheck className={`w-4 h-4 shrink-0 ${meta.color || "text-sky-500"}`} fill="currentColor" />
+                <span className={`text-xs ${meta.color || "text-sky-500"} font-medium`}>{meta.label}</span>
+              </div>
+            )}
+            <span className="text-zinc-500 text-sm truncate">{t.author_handle}</span>
+            <span className="text-zinc-500 text-sm">·</span>
+            <span className="text-xs text-zinc-500">Week {t.week}</span>
           </div>
-          <p className="text-[15px] whitespace-pre-wrap mt-0.5 text-white leading-snug">{t.content}</p>
-          <div className="flex items-center justify-between mt-3 max-w-md text-zinc-500">
-            <button className="flex items-center gap-1.5 group hover:text-blue-400 transition-colors text-xs">
-              <div className="p-1.5 rounded-full group-hover:bg-blue-500/10"><MessageCircle className="w-4 h-4" /></div>
+          <p className="text-base whitespace-pre-wrap mt-2 text-white leading-normal">{t.content}</p>
+          <div className="flex items-center justify-between mt-3 max-w-sm text-zinc-500 text-sm">
+            <button className="flex items-center gap-2 group/btn hover:text-sky-500 transition-colors">
+              <div className="p-2 rounded-full group-hover/btn:bg-sky-500/10"><MessageCircle className="w-4 h-4" /></div>
+              <span className="text-xs group-hover/btn:text-sky-500">{fmt(Math.max(1, Math.floor(t.likes / 5)))}</span>
             </button>
-            <button className="flex items-center gap-1.5 group hover:text-green-400 transition-colors text-xs">
-              <div className="p-1.5 rounded-full group-hover:bg-green-500/10"><Repeat2 className="w-4 h-4" /></div>
-              {fmt(t.retweets)}
+            <button className="flex items-center gap-2 group/btn hover:text-green-500 transition-colors">
+              <div className="p-2 rounded-full group-hover/btn:bg-green-500/10"><Repeat2 className="w-4 h-4" /></div>
+              <span className="text-xs group-hover/btn:text-green-500">{fmt(t.retweets)}</span>
             </button>
-            <button className="flex items-center gap-1.5 group hover:text-pink-500 transition-colors text-xs">
-              <div className="p-1.5 rounded-full group-hover:bg-pink-500/10"><Heart className="w-4 h-4" /></div>
-              {fmt(t.likes)}
+            <button className="flex items-center gap-2 group/btn hover:text-red-500 transition-colors">
+              <div className="p-2 rounded-full group-hover/btn:bg-red-500/10"><Heart className="w-4 h-4" /></div>
+              <span className="text-xs group-hover/btn:text-red-500">{fmt(t.likes)}</span>
             </button>
-            <button className="flex items-center gap-1.5 group hover:text-blue-400 transition-colors text-xs">
-              <div className="p-1.5 rounded-full group-hover:bg-blue-500/10"><BarChart2 className="w-4 h-4" /></div>
-              {fmt((t.likes + t.retweets) * 7)}
+            <button className="flex items-center gap-2 group/btn hover:text-sky-500 transition-colors">
+              <div className="p-2 rounded-full group-hover/btn:bg-sky-500/10"><BarChart2 className="w-4 h-4" /></div>
+              <span className="text-xs group-hover/btn:text-sky-500">{fmt((t.likes + t.retweets) * 7)}</span>
             </button>
-            <button className="hover:text-blue-400 transition-colors p-1.5 rounded-full hover:bg-blue-500/10"><Share className="w-4 h-4" /></button>
+            <button className="p-2 rounded-full hover:bg-sky-500/10 hover:text-sky-500 transition-colors"><Share className="w-4 h-4" /></button>
           </div>
-          {loading && <div className="flex items-center gap-1 text-amber-400 text-xs mt-2"><Loader2 className="w-3 h-3 animate-spin" /> generating replies…</div>}
+          {loading && (
+            <div className="flex items-center gap-2 text-sky-400 text-xs mt-2 font-medium">
+              <Loader2 className="w-3 h-3 animate-spin" />
+              Generating replies…
+            </div>
+          )}
         </div>
       </div>
     </div>
