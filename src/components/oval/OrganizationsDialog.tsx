@@ -16,12 +16,15 @@ export const OrganizationsDialog = ({ campaign, onClose, onOpenUN }: any) => {
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="max-w-5xl h-[92vh] flex flex-col p-0 border-0 overflow-hidden bg-gradient-to-b from-slate-950 to-slate-900 text-white">
-        <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Globe2 className="w-6 h-6 text-cyan-300" />
+        <div className="px-6 py-5 border-b border-white/10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="rounded-3xl bg-cyan-500/10 p-3 text-cyan-300 shadow-[0_0_30px_rgba(34,211,238,0.16)]">
+              <Globe2 className="w-6 h-6" />
+            </div>
             <div>
-              <div className="text-[10px] uppercase tracking-[0.4em] text-cyan-300/70">International Organizations · {year}</div>
-              <h2 className="serif text-2xl font-bold">Multilateral Affairs</h2>
+              <div className="text-[10px] uppercase tracking-[0.35em] text-cyan-300/70">International Organizations · {year}</div>
+              <h2 className="serif text-3xl font-bold tracking-tight">Multilateral Affairs</h2>
+              <p className="mt-2 max-w-2xl text-sm text-white/70">Review global institutions, monitor membership, and open the United Nations chamber directly from here.</p>
             </div>
           </div>
           {active && (
@@ -32,13 +35,15 @@ export const OrganizationsDialog = ({ campaign, onClose, onOpenUN }: any) => {
         </div>
 
         {!active ? (
-          <div className="flex-1 overflow-y-auto p-5 grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="flex-1 overflow-y-auto p-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {orgs.map(o => (
               <OrgCard key={o.key} org={o} year={year} onOpen={() => o.key === "un" ? onOpenUN?.() : setActive(o)} />
             ))}
           </div>
         ) : (
-          <OrgDetail org={active} year={year} approval={campaign.approval ?? 50} campaign={campaign} onOpenUN={onOpenUN} />
+          <div className="flex-1 overflow-y-auto p-5">
+            <OrgDetail org={active} year={year} approval={campaign.approval ?? 50} campaign={campaign} onOpenUN={onOpenUN} />
+          </div>
         )}
       </DialogContent>
     </Dialog>
@@ -48,20 +53,37 @@ export const OrganizationsDialog = ({ campaign, onClose, onOpenUN }: any) => {
 function OrgCard({ org, year, onOpen }: { org: OrgDef; year: number; onOpen: () => void }) {
   const leader = orgLeader(org, year);
   const isMember = org.usMember;
+  const isUN = org.key === "un";
+
   return (
     <button onClick={onOpen}
-      className="text-left rounded-xl p-4 border transition-all hover:-translate-y-0.5 hover:shadow-2xl group"
-      style={{ background: `linear-gradient(135deg, hsl(${org.theme.primary} / 0.25), hsl(${org.theme.primary} / 0.05))`, borderColor: org.theme.border }}>
-      <div className="flex items-start justify-between gap-2 mb-2">
-        <div className="text-3xl">{org.theme.emoji}</div>
-        {isMember
-          ? <Badge className="bg-emerald-600/90 text-white text-[10px]">US MEMBER</Badge>
-          : <Badge variant="outline" className="text-[10px] border-white/30 text-white/70">Non-member</Badge>}
+      className="group text-left rounded-3xl border border-white/10 bg-white/5 p-5 transition-all duration-200 hover:-translate-y-1 hover:border-cyan-400/40 hover:shadow-[0_20px_70px_rgba(34,211,238,0.12)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/40"
+      style={{ background: `linear-gradient(135deg, hsl(${org.theme.primary} / 0.18), hsl(${org.theme.primary} / 0.05))` }}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="h-11 w-11 rounded-2xl bg-white/10 flex items-center justify-center text-2xl shadow-sm" style={{ color: `hsl(${org.theme.primary})` }}>{org.theme.emoji}</div>
+          <div>
+            <div className="font-semibold text-sm text-white">{org.shortName}</div>
+            <div className="text-[10px] uppercase tracking-[0.35em] text-white/50">{org.name}</div>
+          </div>
+        </div>
+        <Badge className={isMember ? "bg-emerald-500 text-white text-[10px]" : "bg-white/5 text-white/70 text-[10px] border border-white/10"}>
+          {isMember ? "US MEMBER" : "Non-member"}
+        </Badge>
       </div>
-      <div className="font-bold text-base serif" style={{ color: `hsl(${org.theme.primary})` }}>{org.shortName}</div>
-      <div className="text-[11px] uppercase tracking-wider text-white/50 mb-1">{org.name}</div>
-      <p className="text-xs text-white/70 line-clamp-2">{org.blurb}</p>
-      {leader && <div className="text-[10px] text-white/50 mt-2 truncate">{leader.title}: <span className="text-white/80">{leader.name}</span></div>}
+
+      <p className="mt-4 text-sm leading-6 text-white/70 line-clamp-3">{org.blurb}</p>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-white/60">
+        {leader && <span className="rounded-full bg-white/5 px-2 py-1">Leader: {leader.name}</span>}
+        <span className="rounded-full bg-white/5 px-2 py-1">{org.founded} founded</span>
+        {isUN && <span className="rounded-full bg-cyan-500/15 px-2 py-1 text-cyan-200">Open UN Chamber</span>}
+      </div>
+
+      <div className="mt-5 flex items-center justify-between">
+        <span className="text-[11px] uppercase tracking-[0.35em] text-white/50">{isUN ? "Security Council" : "Global body"}</span>
+        <span className="text-[11px] text-sky-300">{isUN ? "Tap to enter" : "Explore"}</span>
+      </div>
     </button>
   );
 }
@@ -88,86 +110,102 @@ function OrgDetail({ org, year, approval, campaign, onOpenUN }: { org: OrgDef; y
 
   return (
     <div className="flex-1 overflow-y-auto">
-      <div className={`px-6 py-6 bg-gradient-to-br ${org.theme.bg} relative`}>
-        <div className="absolute inset-0 opacity-10" style={{ backgroundImage: "radial-gradient(circle at center, white 1px, transparent 1px)", backgroundSize: "16px 16px" }} />
-        <div className="relative flex items-start gap-4">
-          <div className="text-6xl">{org.theme.emoji}</div>
-          <div className="flex-1">
+      <div className={`rounded-[32px] p-6 bg-gradient-to-br ${org.theme.bg} relative overflow-hidden mb-6`}>
+        <div className="absolute inset-0 opacity-10" style={{ backgroundImage: "radial-gradient(circle at center, white 1px, transparent 1px)", backgroundSize: "18px 18px" }} />
+        <div className="relative grid gap-6 lg:grid-cols-[auto_1fr] items-start">
+          <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-white/10 text-5xl shadow-xl" style={{ color: `hsl(${org.theme.primary})` }}>{org.theme.emoji}</div>
+          <div>
             <div className="text-[10px] uppercase tracking-[0.4em] text-white/70">Founded {org.founded}{org.dissolved ? ` · Dissolved ${org.dissolved}` : ""}</div>
-            <h2 className="serif text-3xl font-black text-white drop-shadow">{org.name}</h2>
-            <p className="text-sm text-white/80 mt-1 italic">{org.theme.motto || org.blurb}</p>
+            <h2 className="serif text-4xl font-black text-white drop-shadow-sm mt-3">{org.name}</h2>
+            <p className="text-sm text-white/80 mt-3 max-w-3xl italic">{org.theme.motto || org.blurb}</p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <Badge className={org.usMember ? "bg-emerald-500 text-white" : "bg-white/10 text-white border border-white/15"}>
+                {org.usMember ? "★ US MEMBER" : "Non-member"}
+              </Badge>
+              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] uppercase tracking-[0.35em] text-white/70">{org.shortName}</span>
+            </div>
           </div>
-          {org.usMember
-            ? <Badge className="bg-emerald-500 text-white shrink-0">★ US MEMBER</Badge>
-            : <Badge variant="outline" className="border-white/40 text-white shrink-0">Non-member</Badge>}
         </div>
       </div>
 
-      <div className="p-5 grid md:grid-cols-3 gap-4">
-        <Card className="md:col-span-2 p-4 bg-white/5 border-white/10 text-white">
-          <div className="text-[10px] uppercase tracking-wider text-white/50 mb-1">Leadership · {year}</div>
-          {leader ? (
-            <>
-              <div className="font-bold text-lg">{leader.name}</div>
-              <div className="text-xs text-white/70">{leader.title}</div>
-            </>
-          ) : <div className="text-sm text-white/60 italic">No standing leader.</div>}
+      <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
+        <Card className="p-5 bg-white/5 border-white/10 text-white">
+          <div className="flex flex-col gap-6">
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-white/50 mb-2">Leadership · {year}</div>
+              {leader ? (
+                <>
+                  <div className="font-bold text-2xl">{leader.name}</div>
+                  <div className="text-sm text-white/70 mt-1">{leader.title}</div>
+                </>
+              ) : (
+                <div className="text-sm text-white/60 italic">No standing leader.</div>
+              )}
+            </div>
 
-          <div className="text-[10px] uppercase tracking-wider text-white/50 mt-4 mb-2">Membership snapshot</div>
-          <div className="flex flex-wrap gap-1.5">
-            {members.map((m, i) => (
-              <span key={i} className="text-[11px] px-2 py-0.5 rounded-full" style={{ background: `hsl(${org.theme.primary} / 0.25)`, color: "white", border: `1px solid hsl(${org.theme.primary} / 0.5)` }}>{m}</span>
-            ))}
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-white/50 mb-2">Membership snapshot</div>
+              <div className="flex flex-wrap gap-2">
+                {members.map((m, i) => (
+                  <span key={i} className="rounded-full bg-white/5 px-3 py-1 text-[11px] text-white/80" style={{ border: `1px solid hsl(${org.theme.primary} / 0.35)` }}>{m}</span>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-white/50 mb-2">Operations available</div>
+              <ul className="text-sm space-y-2 text-white/80">
+                {org.features.map(f => <li key={f} className="flex items-start gap-2"><span className="mt-1 text-sky-300">▸</span>{f}</li>)}
+              </ul>
+            </div>
+
+            {org.key === "un" && (
+              <Button size="sm" onClick={onOpenUN} className="mt-4 w-full bg-cyan-500 text-white hover:bg-cyan-400">
+                <Send className="w-3.5 h-3.5 mr-1.5" /> Open the UN Chamber
+              </Button>
+            )}
           </div>
-
-          <div className="text-[10px] uppercase tracking-wider text-white/50 mt-4 mb-2">Operations available</div>
-          <ul className="text-xs space-y-1 text-white/80">
-            {org.features.map(f => <li key={f}>▸ {f}</li>)}
-          </ul>
-
-          {org.key === "un" && (
-            <Button size="sm" onClick={onOpenUN}
-              className="mt-4 text-white" style={{ background: `hsl(${org.theme.primary})` }}>
-              <Send className="w-3.5 h-3.5 mr-1.5" /> Open the UN Chamber
-            </Button>
-          )}
         </Card>
 
-        <Card className="p-4 bg-white/5 border-white/10 text-white">
-          <div className="text-[10px] uppercase tracking-wider text-white/50 mb-1">Membership status</div>
-          {org.usMember ? (
-            <div className="flex items-center gap-2 text-emerald-300 mt-1">
-              <CheckCircle2 className="w-5 h-5" /> <span className="font-bold">United States is a member</span>
-            </div>
-          ) : (
-            <>
-              <div className="text-sm text-white/80 mt-1">
-                The US is not a member. Estimated acceptance odds if you petition:
-              </div>
-              <div className="text-3xl font-black mt-2" style={{ color: chance >= 60 ? "hsl(140 60% 60%)" : chance >= 25 ? "hsl(42 90% 60%)" : "hsl(0 70% 60%)" }}>
-                {chance}%
-              </div>
-              <div className="text-[10px] text-white/50">
-                {chance < 20 && "Diplomatically improbable."}
-                {chance >= 20 && chance < 60 && "Long shot — would require leverage."}
-                {chance >= 60 && "Likely acceptance."}
-              </div>
-              {!reqResult ? (
-                <Button size="sm" onClick={requestJoin} disabled={busy}
-                  className="mt-3 w-full" style={{ background: `hsl(${org.theme.primary})` }}>
-                  {busy ? <><Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> Petitioning…</> : "Request Membership"}
-                </Button>
-              ) : (
-                <div className={`mt-3 p-2 rounded text-xs ${reqResult.accepted ? "bg-emerald-900/40 border border-emerald-500/40" : "bg-red-900/40 border border-red-500/40"}`}>
-                  {reqResult.accepted ? (
-                    <><CheckCircle2 className="w-4 h-4 inline mr-1" /> Accepted. Diplomatic memo dispatched — formal accession at next session.</>
-                  ) : (
-                    <><XCircle className="w-4 h-4 inline mr-1" /> Petition declined. Try again later or shore up relations first.</>
-                  )}
+        <Card className="p-5 bg-white/5 border-white/10 text-white">
+          <div className="space-y-4">
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-white/50 mb-2">Membership status</div>
+              {org.usMember ? (
+                <div className="flex items-center gap-2 text-emerald-300">
+                  <CheckCircle2 className="w-5 h-5" /> <span className="font-semibold">United States is a member</span>
                 </div>
+              ) : (
+                <div className="text-sm text-white/80">The US is not a member. Estimated acceptance odds if you petition:</div>
               )}
-            </>
-          )}
+            </div>
+
+            {!org.usMember && (
+              <>
+                <div className="text-5xl font-black" style={{ color: chance >= 60 ? "hsl(140 60% 60%)" : chance >= 25 ? "hsl(42 90% 60%)" : "hsl(0 70% 60%)" }}>
+                  {chance}%
+                </div>
+                <div className="text-[10px] text-white/50">
+                  {chance < 20 && "Diplomatically improbable."}
+                  {chance >= 20 && chance < 60 && "Long shot — would require leverage."}
+                  {chance >= 60 && "Likely acceptance."}
+                </div>
+                {!reqResult ? (
+                  <Button size="sm" onClick={requestJoin} disabled={busy} className="mt-3 w-full bg-sky-500 text-white hover:bg-sky-400">
+                    {busy ? <><Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> Petitioning…</> : "Request Membership"}
+                  </Button>
+                ) : (
+                  <div className={`mt-3 rounded-xl border p-3 text-xs ${reqResult.accepted ? "border-emerald-500/40 bg-emerald-900/30" : "border-red-500/40 bg-red-900/30"}`}>
+                    {reqResult.accepted ? (
+                      <><CheckCircle2 className="w-4 h-4 inline mr-1" /> Accepted. Diplomatic memo dispatched — formal accession at next session.</>
+                    ) : (
+                      <><XCircle className="w-4 h-4 inline mr-1" /> Petition declined. Try again later or shore up relations first.</>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
         </Card>
       </div>
 
