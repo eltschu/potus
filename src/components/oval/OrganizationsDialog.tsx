@@ -35,10 +35,34 @@ export const OrganizationsDialog = ({ campaign, onClose, onOpenUN }: any) => {
         </div>
 
         {!active ? (
-          <div className="flex-1 overflow-y-auto p-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {orgs.map(o => (
-              <OrgCard key={o.key} org={o} year={year} onOpen={() => o.key === "un" ? onOpenUN?.() : setActive(o)} />
-            ))}
+          <div className="flex-1 overflow-hidden p-5 grid gap-5 lg:grid-cols-[320px_1fr]">
+            <div className="overflow-y-auto rounded-[28px] border border-white/10 bg-slate-950/80 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.25)]">
+              <div className="mb-4 border-b border-white/10 pb-4">
+                <p className="text-[10px] uppercase tracking-[0.35em] text-slate-400">Organizations</p>
+                <h3 className="mt-3 text-xl font-semibold text-white">Browse the global menu</h3>
+              </div>
+              <div className="space-y-3">
+                {orgs.map(o => (
+                  <OrgCard key={o.key} org={o} year={year} onOpen={() => o.key === "un" ? onOpenUN?.() : setActive(o)} />
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-[28px] border border-white/10 bg-slate-950/70 p-8 text-slate-300 shadow-[0_24px_80px_rgba(0,0,0,0.22)]">
+              <p className="text-[10px] uppercase tracking-[0.35em] text-slate-400">Organization details</p>
+              <h3 className="mt-3 text-3xl font-bold text-white">Select an institution</h3>
+              <p className="mt-5 leading-7 text-slate-400">This view now behaves like a classic vertical menu. Pick an institution from the left to inspect its leader, membership, and operations. The UN entry opens the UN Chamber instantly.</p>
+              <div className="mt-8 grid gap-4">
+                <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
+                  <div className="text-sm uppercase tracking-[0.35em] text-slate-400">Quick tip</div>
+                  <p className="mt-3 text-sm text-slate-200">The list is ordered by global relevance. UN is highlighted for direct chamber access.</p>
+                </div>
+                <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
+                  <div className="text-sm uppercase tracking-[0.35em] text-slate-400">Navigation</div>
+                  <p className="mt-3 text-sm text-slate-200">Use the left menu to open each organization. Use the back button once you select an organization to return to the menu.</p>
+                </div>
+              </div>
+            </div>
           </div>
         ) : (
           <div className="flex-1 overflow-y-auto p-5">
@@ -57,32 +81,22 @@ function OrgCard({ org, year, onOpen }: { org: OrgDef; year: number; onOpen: () 
 
   return (
     <button onClick={onOpen}
-      className="group text-left rounded-[28px] border border-white/10 bg-slate-950/70 p-6 shadow-[0_18px_60px_rgba(0,0,0,0.18)] transition-all duration-200 hover:-translate-y-1 hover:border-sky-400/40 hover:bg-slate-900/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/30"
-      style={{ background: `linear-gradient(154deg, hsl(${org.theme.primary} / 0.2), rgba(15,23,42,0.95) 70%)` }}>
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="grid h-14 w-14 place-items-center rounded-3xl bg-white/10 text-3xl shadow-lg" style={{ color: `hsl(${org.theme.primary})` }}>{org.theme.emoji}</div>
-          <div>
-            <p className="text-xs uppercase tracking-[0.35em] text-slate-400">{org.shortName}</p>
-            <h3 className="text-lg font-semibold text-white">{org.name}</h3>
-          </div>
+      className="group flex w-full items-center justify-between gap-4 rounded-3xl border border-white/10 bg-slate-950/80 px-5 py-4 text-left transition-all duration-200 hover:border-sky-400/40 hover:bg-slate-900/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/20">
+      <div className="flex items-center gap-4">
+        <div className="grid h-14 w-14 place-items-center rounded-3xl bg-white/5 text-3xl" style={{ color: `hsl(${org.theme.primary})` }}>{org.theme.emoji}</div>
+        <div>
+          <p className="text-[11px] uppercase tracking-[0.35em] text-slate-400">{org.shortName}</p>
+          <h3 className="text-base font-semibold text-white">{org.name}</h3>
+          <p className="mt-2 max-w-[280px] text-sm leading-6 text-slate-400 line-clamp-2">{org.blurb}</p>
         </div>
+      </div>
+
+      <div className="flex flex-col items-end gap-2">
         <Badge className={isMember ? "bg-emerald-500 text-white text-[10px]" : "bg-white/5 text-white/70 text-[10px] border border-white/10"}>
           {isMember ? "US MEMBER" : "Non-member"}
         </Badge>
-      </div>
-
-      <p className="mt-5 text-sm leading-7 text-slate-200 line-clamp-3">{org.blurb}</p>
-
-      <div className="mt-5 flex flex-wrap gap-2 text-[11px] text-slate-300">
-        {leader && <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">Leader: {leader.name}</span>}
-        <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">Founded {org.founded}</span>
-        {isUN && <span className="rounded-full border border-cyan-400/30 bg-cyan-500/10 px-3 py-1 text-cyan-200">UN Chamber</span>}
-      </div>
-
-      <div className="mt-6 flex items-center justify-between text-[11px] uppercase tracking-[0.35em] text-slate-400">
-        <span>{isUN ? "United Nations" : "Global body"}</span>
-        <span className="text-sky-300">{isUN ? "Open" : "View"}</span>
+        {isUN && <span className="rounded-full bg-cyan-500/10 px-3 py-1 text-xs uppercase tracking-[0.35em] text-cyan-200">UN</span>}
+        <span className="text-[11px] text-slate-400">{leader ? leader.name : `${org.founded} founded`}</span>
       </div>
     </button>
   );
