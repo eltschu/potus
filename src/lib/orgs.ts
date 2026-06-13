@@ -169,7 +169,7 @@ const ALL_ORGS: OrgDef[] = [
     ],
     leaderByEra: [{ from: 1975, title: "Rotating Presidency", name: "Annual host nation" }],
     usMember: true, usCanJoin: true, baselineAcceptance: 100,
-    theme: { primary: "42 90% 50%", accent: "42 90% 90%", bg: "from-[hsl(42,90%,45%)] to-[hsl(28,85%,40%)]", border: "hsl(42 90% 60%)", emoji: "🏛️" },
+    theme: { primary: "42 90% 50%", accent: "42 90% 90%", bg: "from-[hsl(42,90%,45%)] to-[hsl(28,85%,40%)]", border: "hsl(42 90% 60%)", emoji: "🏛️", flag: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a2/G7_logo.svg/240px-G7_logo.svg.png" },
     blurb: "Seven economies at a round table. Family photo at the end.",
     features: ["Summit communiqué", "Bilateral pull-asides"],
   },
