@@ -247,7 +247,9 @@ export default function Oval() {
                 const desc = med === "radio" ? "Address the nation by wireless. Hear back from across America."
                   : med === "tv" ? "Live from the Oval. Networks cut in. The country watches."
                   : "Post, read replies, see who's mad.";
-                return <ActionTile icon={Icon} label={label} desc={desc} onClick={() => setOpenDialog("address")} highlight />;
+                // Modern X era → reopen the full classic Twitter feed UI.
+                const target = med === "x" ? "twitter" : "address";
+                return <ActionTile icon={Icon} label={label} desc={desc} onClick={() => setOpenDialog(target as any)} highlight />;
               })()}
               <ActionTile icon={Users} label={`${L.cabinetWord} & ${L.staffWord}`} desc={L.code === "UK" ? "Chat with Deputy PM, Chancellor, Foreign Secretary, CDS, more." : "Chat with VP, Sec. of State, Joint Chiefs, more."} onClick={lock(() => setOpenDialog("cabinet"))} />
               <ActionTile icon={Landmark} label={L.legislature} desc={L.code === "UK" ? `Seats, approval, deliver an address to ${L.legislature}.` : "Seats, approval, deliver State of the Union."} onClick={() => setOpenDialog("congress")} />
