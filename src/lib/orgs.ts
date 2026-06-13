@@ -209,7 +209,7 @@ const ALL_ORGS: OrgDef[] = [
     members: [{ from: 2009, list: ["Brazil","Russia","India","China"] }, { from: 2011, list: ["+ South Africa"] }, { from: 2024, list: ["+ Iran, UAE, Egypt, Ethiopia"] }],
     leaderByEra: [{ from: 2009, title: "Rotating chair", name: "Annual host" }],
     usMember: false, usCanJoin: false, baselineAcceptance: 0,
-    theme: { primary: "350 70% 40%", accent: "350 50% 90%", bg: "from-[hsl(350,70%,38%)] to-[hsl(20,70%,30%)]", border: "hsl(350 60% 55%)", emoji: "🔻" },
+    theme: { primary: "350 70% 40%", accent: "350 50% 90%", bg: "from-[hsl(350,70%,38%)] to-[hsl(20,70%,30%)]", border: "hsl(350 60% 55%)", emoji: "🔻", flag: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1f/BRICS_logo.svg/240px-BRICS_logo.svg.png" },
     blurb: "The bloc explicitly not built around Washington.",
     features: ["Counter-bloc intel"],
   },
