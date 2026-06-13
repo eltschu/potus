@@ -229,7 +229,7 @@ const ALL_ORGS: OrgDef[] = [
     members: [{ from: 1963, list: ["32 founding African states (as OAU)"] }, { from: 2002, list: ["AU established · 55 members"] }],
     leaderByEra: [{ from: 2002, title: "Commission Chairperson", name: "Alpha Oumar Konaré" }, { from: 2017, title: "Chairperson", name: "Moussa Faki" }, { from: 2025, title: "Chairperson", name: "Mahmoud Ali Youssouf" }],
     usMember: false, usCanJoin: false, baselineAcceptance: 5,
-    theme: { primary: "120 50% 32%", accent: "48 90% 55%", bg: "from-[hsl(120,50%,30%)] to-[hsl(35,75%,32%)]", border: "hsl(48 90% 55%)", emoji: "🦁" },
+    theme: { primary: "120 50% 32%", accent: "48 90% 55%", bg: "from-[hsl(120,50%,30%)] to-[hsl(35,75%,32%)]", border: "hsl(48 90% 55%)", emoji: "🦁", flag: "https://upload.wikimedia.org/wikipedia/commons/thumb/5/55/Flag_of_the_African_Union.svg/240px-Flag_of_the_African_Union.svg.png" },
     blurb: "Addis Ababa. 55 African nations, one continental voice.",
     features: ["Continental envoy", "Peacekeeping requests"],
   },
