@@ -264,11 +264,10 @@ export default function Oval() {
               )}
               {electionEligible && (
                 <button onClick={lock(() => setElectionGame(true))}
-                  className="relative text-left p-4 rounded-md transition-all hover:-translate-y-0.5 overflow-hidden text-[hsl(220_85%_15%)] shadow-lg border-2 border-white/60 hover:shadow-2xl animate-glow-pulse"
+                  className="relative text-left p-4 rounded-md transition-all hover:-translate-y-0.5 overflow-hidden text-[hsl(220_85%_15%)] shadow-[0_0_24px_-4px_hsl(0_85%_55%/0.55),0_0_24px_-4px_hsl(220_85%_55%/0.55)] border-2 border-white/70 hover:shadow-2xl animate-shimmer"
                   style={{
-                    background: "linear-gradient(110deg, hsl(220 85% 30%) 0%, hsl(220 60% 55%) 25%, #fff 50%, hsl(0 65% 60%) 75%, hsl(0 75% 45%) 100%)",
+                    backgroundImage: "linear-gradient(110deg, hsl(220 85% 30%) 0%, hsl(220 60% 55%) 25%, #fff 50%, hsl(0 65% 60%) 75%, hsl(0 75% 45%) 100%)",
                     backgroundSize: "200% 100%",
-                    animation: "election-shimmer 4s ease-in-out infinite, glow-pulse 2.4s ease-in-out infinite",
                   }}>
                   <span className="absolute top-2 right-2 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-white/90 text-[hsl(0_75%_35%)] shadow-md">ELECTION</span>
                   <Vote className="w-5 h-5 mb-2" />
