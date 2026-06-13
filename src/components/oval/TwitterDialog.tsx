@@ -201,7 +201,9 @@ function TweetCard({ t, reply, loading }: any) {
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1 text-sm flex-wrap">
             <span className="font-bold truncate text-white">{t.author_name}</span>
-            {verified && <BadgeCheck className="w-4 h-4 shrink-0 text-sky-500" fill="currentColor" />}
+            {verified && (t.author_type === "politician" || t.author_type === "foreign"
+              ? <VerifiedGold className="w-4 h-4 shrink-0" />
+              : <VerifiedX className="w-4 h-4 shrink-0" />)}
             {meta.emoji && <span>{meta.emoji}</span>}
             <span className="text-zinc-500 truncate">{t.author_handle}</span>
             <span className="text-zinc-500">·</span>
