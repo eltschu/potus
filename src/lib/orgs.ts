@@ -120,7 +120,7 @@ const ALL_ORGS: OrgDef[] = [
       { from: 2024, title: "Secretary General", name: "Mark Rutte" },
     ],
     usMember: true, usCanJoin: true, baselineAcceptance: 100,
-    theme: { primary: "215 70% 30%", accent: "215 50% 90%", bg: "from-[hsl(215,70%,28%)] to-[hsl(215,60%,18%)]", border: "hsl(215 30% 60%)", emoji: "⚔️", motto: "Animus in consulendo liber." },
+    theme: { primary: "215 70% 30%", accent: "215 50% 90%", bg: "from-[hsl(215,70%,28%)] to-[hsl(215,60%,18%)]", border: "hsl(215 30% 60%)", emoji: "⚔️", motto: "Animus in consulendo liber.", flag: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/49/Flag_of_NATO.svg/240px-Flag_of_NATO.svg.png" },
     blurb: "Article 5. An attack on one is an attack on all.",
     features: ["Article 5 alert", "Joint exercises", "SACEUR comms"],
   },
