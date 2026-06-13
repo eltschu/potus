@@ -3,7 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Heart, Repeat2, MessageCircle, Loader2, BadgeCheck, Share, BarChart2, X as XIcon } from "lucide-react";
+import { Heart, Repeat2, MessageCircle, Loader2, Share, BarChart2, X as XIcon } from "lucide-react";
+import { VerifiedX, VerifiedGold } from "@/components/icons/VerifiedX";
 import { toast } from "sonner";
 
 export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) => {
