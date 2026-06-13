@@ -263,11 +263,17 @@ export default function Oval() {
                 <ActionTile icon={Vote} label="Campaign HQ" desc="Hire staff, hold rallies, run ads. Win re-election." onClick={() => setOpenDialog("campaign")} highlight />
               )}
               {electionEligible && (
-                <button onClick={lock(() => setElectionGame(true))} className="relative text-left p-4 rounded-md transition-all hover:-translate-y-0.5 overflow-hidden bg-gradient-to-br from-[hsl(220_85%_30%)] via-white to-[hsl(0_75%_45%)] text-[hsl(220_85%_15%)] shadow-lg border-2 border-white/40 hover:shadow-2xl">
-                  <span className="absolute top-2 right-2 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-white/80 text-[hsl(0_75%_35%)] animate-glow-pulse">ELECTION</span>
+                <button onClick={lock(() => setElectionGame(true))}
+                  className="relative text-left p-4 rounded-md transition-all hover:-translate-y-0.5 overflow-hidden text-[hsl(220_85%_15%)] shadow-lg border-2 border-white/60 hover:shadow-2xl animate-glow-pulse"
+                  style={{
+                    background: "linear-gradient(110deg, hsl(220 85% 30%) 0%, hsl(220 60% 55%) 25%, #fff 50%, hsl(0 65% 60%) 75%, hsl(0 75% 45%) 100%)",
+                    backgroundSize: "200% 100%",
+                    animation: "election-shimmer 4s ease-in-out infinite, glow-pulse 2.4s ease-in-out infinite",
+                  }}>
+                  <span className="absolute top-2 right-2 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-white/90 text-[hsl(0_75%_35%)] shadow-md">ELECTION</span>
                   <Vote className="w-5 h-5 mb-2" />
-                  <div className="font-black serif text-base">Swing-State Sprint</div>
-                  <div className="text-xs text-[hsl(220_85%_15%)]/80 mt-1">The election is weeks away. Run the final tour.</div>
+                  <div className="font-black serif text-base drop-shadow-sm">Swing-State Sprint</div>
+                  <div className="text-xs text-[hsl(220_85%_15%)]/85 mt-1">The election is weeks away. Run the final tour.</div>
                 </button>
               )}
               {godOrAdmin && (
