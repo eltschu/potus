@@ -189,7 +189,7 @@ const ALL_ORGS: OrgDef[] = [
     members: [{ from: 1948, list: ["23 GATT founders"] }, { from: 1995, list: ["WTO established · 164 members today"] }],
     leaderByEra: [{ from: 1948, title: "GATT Director-General", name: "Eric Wyndham White" }, { from: 1995, title: "WTO DG", name: "Renato Ruggiero" }, { from: 2005, title: "WTO DG", name: "Pascal Lamy" }, { from: 2013, title: "WTO DG", name: "Roberto Azevêdo" }, { from: 2021, title: "WTO DG", name: "Ngozi Okonjo-Iweala" }],
     usMember: true, usCanJoin: true, baselineAcceptance: 100,
-    theme: { primary: "150 50% 35%", accent: "150 40% 90%", bg: "from-[hsl(150,50%,32%)] to-[hsl(170,45%,22%)]", border: "hsl(150 40% 55%)", emoji: "📦" },
+    theme: { primary: "150 50% 35%", accent: "150 40% 90%", bg: "from-[hsl(150,50%,32%)] to-[hsl(170,45%,22%)]", border: "hsl(150 40% 55%)", emoji: "📦", flag: "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e0/WTO_logo.svg/240px-WTO_logo.svg.png" },
     blurb: "The global tariff referee.",
     features: ["File trade dispute", "Tariff schedule"],
   },
