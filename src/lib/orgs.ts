@@ -55,6 +55,8 @@ export type OrgTheme = {
   border: string;
   emoji: string;
   motto?: string;
+  /** Flag image URL — used as the rectangular flag badge on the org list. */
+  flag?: string;
 };
 
 export type OrgDef = {
@@ -63,7 +65,7 @@ export type OrgDef = {
   shortName: string;
   founded: number;
   dissolved?: number;
-  category: "security" | "economic" | "regional" | "diplomatic" | "energy";
+  category: "security" | "economic" | "regional" | "diplomatic" | "energy" | "finance";
   members: { from: number; list: string[] }[];   // membership snapshots
   leaderByEra: { from: number; title: string; name: string }[];
   usMember: boolean;
