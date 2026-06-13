@@ -179,7 +179,7 @@ const ALL_ORGS: OrgDef[] = [
     members: [{ from: 1999, list: ["G7 + Argentina, Australia, Brazil, China, India, Indonesia, Mexico, Russia, Saudi Arabia, South Africa, S. Korea, Turkey, EU"] }, { from: 2023, list: ["+ African Union"] }],
     leaderByEra: [{ from: 1999, title: "Rotating Presidency", name: "Annual host nation" }],
     usMember: true, usCanJoin: true, baselineAcceptance: 100,
-    theme: { primary: "190 70% 40%", accent: "190 50% 92%", bg: "from-[hsl(190,75%,38%)] to-[hsl(210,65%,32%)]", border: "hsl(190 60% 60%)", emoji: "🌐" },
+    theme: { primary: "190 70% 40%", accent: "190 50% 92%", bg: "from-[hsl(190,75%,38%)] to-[hsl(210,65%,32%)]", border: "hsl(190 60% 60%)", emoji: "🌐", flag: "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2c/G20_emblem.svg/240px-G20_emblem.svg.png" },
     blurb: "Where the developed and developing worlds actually sit together.",
     features: ["Currency coordination", "Climate finance"],
   },
