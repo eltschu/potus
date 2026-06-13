@@ -82,6 +82,11 @@ export default function Oval() {
       supabase.from("decisions").select("*").eq("campaign_id", id).order("created_at", { ascending: false }),
       supabase.from("inbox_messages").select("id", { count: "exact", head: true }).eq("campaign_id", id).eq("read", false),
     ]);
+    if (c) {
+      // Backfill military stockpile so values never appear missing in the
+      // Situation Room UI even when the AI returns a partial update.
+      c.military_stats = withMilitaryDefaults(c.military_stats, c.country);
+    }
     setCampaign(c);
     setDecisions((d || []).filter((x: any) => x.week === c?.current_week));
     setUnreadInbox(ic || 0);
