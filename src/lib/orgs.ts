@@ -130,7 +130,7 @@ const ALL_ORGS: OrgDef[] = [
     members: [{ from: 1955, list: ["USSR","Poland","East Germany","Czechoslovakia","Hungary","Romania","Bulgaria","Albania (to 1968)"] }],
     leaderByEra: [{ from: 1955, title: "C-in-C, Joint Armed Forces", name: "Marshal Konev" }, { from: 1976, title: "C-in-C", name: "Viktor Kulikov" }, { from: 1989, title: "C-in-C", name: "Pyotr Lushev" }],
     usMember: false, usCanJoin: false, baselineAcceptance: 0,
-    theme: { primary: "0 70% 35%", accent: "0 50% 90%", bg: "from-[hsl(0,70%,30%)] to-[hsl(20,60%,20%)]", border: "hsl(0 40% 50%)", emoji: "☭" },
+    theme: { primary: "0 70% 35%", accent: "0 50% 90%", bg: "from-[hsl(0,70%,30%)] to-[hsl(20,60%,20%)]", border: "hsl(0 40% 50%)", emoji: "☭", flag: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/Flag_of_the_Soviet_Union.svg/240px-Flag_of_the_Soviet_Union.svg.png" },
     blurb: "The other side of the Iron Curtain.",
     features: ["Eastern Bloc intel"],
   },
