@@ -93,7 +93,7 @@ const ALL_ORGS: OrgDef[] = [
       { from: 2017, title: "Secretary-General", name: "António Guterres" },
     ],
     usMember: true, usCanJoin: true, baselineAcceptance: 100,
-    theme: { primary: "207 85% 42%", accent: "207 80% 96%", bg: "from-[hsl(207,85%,42%)] to-[hsl(207,75%,52%)]", border: "hsl(207 30% 80%)", emoji: "🕊️", motto: "To save succeeding generations from the scourge of war." },
+    theme: { primary: "207 85% 42%", accent: "207 80% 96%", bg: "from-[hsl(207,85%,42%)] to-[hsl(207,75%,52%)]", border: "hsl(207 30% 80%)", emoji: "🕊️", motto: "To save succeeding generations from the scourge of war.", flag: "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2f/Flag_of_the_United_Nations.svg/240px-Flag_of_the_United_Nations.svg.png" },
     blurb: "The chamber. 193 nations, one veto pen.",
     features: ["Resolutions", "Security Council", "US Mission"],
   },
