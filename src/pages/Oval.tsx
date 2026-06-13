@@ -43,6 +43,7 @@ import { getLocale } from "@/lib/locale";
 import { yearOf, spaceProgramAvailable } from "@/lib/eras";
 import { mediumForYear } from "@/lib/orgs";
 import { useHighlightSettings } from "@/lib/uiSettings";
+import { withMilitaryDefaults } from "@/lib/militaryDefaults";
 
 export default function Oval() {
   const { id } = useParams<{ id: string }>();
