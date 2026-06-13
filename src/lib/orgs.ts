@@ -199,7 +199,7 @@ const ALL_ORGS: OrgDef[] = [
     members: [{ from: 1960, list: ["Saudi Arabia","Iraq","Iran","Kuwait","Venezuela"] }, { from: 1971, list: ["+ Libya, UAE, Algeria, Nigeria"] }, { from: 2016, list: ["OPEC+ adds Russia, Mexico, Oman, Kazakhstan"] }],
     leaderByEra: [{ from: 1960, title: "Secretary General", name: "Fuad Rouhani" }, { from: 1995, title: "Secretary General", name: "Rilwanu Lukman" }, { from: 2016, title: "Secretary General", name: "Mohammed Barkindo" }, { from: 2022, title: "Secretary General", name: "Haitham Al Ghais" }],
     usMember: false, usCanJoin: false, baselineAcceptance: 0,
-    theme: { primary: "30 95% 40%", accent: "0 0% 8%", bg: "from-[hsl(30,95%,40%)] to-[hsl(0,0%,12%)]", border: "hsl(30 90% 55%)", emoji: "🛢️" },
+    theme: { primary: "30 95% 40%", accent: "0 0% 8%", bg: "from-[hsl(30,95%,40%)] to-[hsl(0,0%,12%)]", border: "hsl(30 90% 55%)", emoji: "🛢️", flag: "https://upload.wikimedia.org/wikipedia/commons/thumb/0/05/Flag_of_OPEC.svg/240px-Flag_of_OPEC.svg.png" },
     blurb: "Vienna. They set the price of every gallon you'll ever pump.",
     features: ["Oil price ticker", "Production quota intel"],
   },
