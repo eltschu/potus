@@ -219,7 +219,7 @@ const ALL_ORGS: OrgDef[] = [
     members: [{ from: 1967, list: ["Indonesia","Malaysia","Philippines","Singapore","Thailand"] }, { from: 1999, list: ["10 members incl. Vietnam, Laos, Myanmar, Cambodia, Brunei"] }],
     leaderByEra: [{ from: 1976, title: "Secretary-General", name: "Rotating · current: Kao Kim Hourn" }],
     usMember: false, usCanJoin: false, baselineAcceptance: 15, // observer/dialogue partner realistic
-    theme: { primary: "170 60% 35%", accent: "170 50% 90%", bg: "from-[hsl(170,60%,32%)] to-[hsl(200,55%,25%)]", border: "hsl(170 50% 55%)", emoji: "🌾" },
+    theme: { primary: "170 60% 35%", accent: "170 50% 90%", bg: "from-[hsl(170,60%,32%)] to-[hsl(200,55%,25%)]", border: "hsl(170 50% 55%)", emoji: "🌾", flag: "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2a/Flag_of_ASEAN.svg/240px-Flag_of_ASEAN.svg.png" },
     blurb: "Ten Southeast Asian capitals, consensus or nothing.",
     features: ["Dialogue partner status", "South China Sea brief"],
   },
