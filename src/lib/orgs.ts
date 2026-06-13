@@ -154,7 +154,7 @@ const ALL_ORGS: OrgDef[] = [
       { from: 2019, title: "Commission President", name: "Ursula von der Leyen" },
     ],
     usMember: false, usCanJoin: false, baselineAcceptance: 0,
-    theme: { primary: "220 75% 38%", accent: "48 95% 60%", bg: "from-[hsl(220,75%,38%)] to-[hsl(220,60%,28%)]", border: "hsl(48 95% 60%)", emoji: "⭐" },
+    theme: { primary: "220 75% 38%", accent: "48 95% 60%", bg: "from-[hsl(220,75%,38%)] to-[hsl(220,60%,28%)]", border: "hsl(48 95% 60%)", emoji: "⭐", flag: "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Flag_of_Europe.svg/240px-Flag_of_Europe.svg.png" },
     blurb: "Brussels. Single market, single currency, single migraine.",
     features: ["Trade pact lookups", "Commission liaison"],
   },
