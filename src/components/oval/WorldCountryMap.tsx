@@ -80,10 +80,10 @@ export const WorldCountryMap = ({ actors, conflicts, onSelect, year }: Props) =>
         height={440}
         style={{ width: "100%", height: "auto" }}
       >
-        <Geographies geography={GEO_URL}>
+        <Geographies geography={historicalGeoUrl(year ?? 0)}>
           {({ geographies }) =>
             geographies.map((geo) => {
-              const raw = geo.properties.name as string;
+              const raw = (geo.properties.name || geo.properties.NAME || geo.properties.name_en || "") as string;
               const modern = norm(raw);
               const country = eraAlias[modern] || modern;
               const key = country.toLowerCase();
