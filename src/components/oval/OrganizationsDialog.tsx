@@ -114,16 +114,23 @@ function OrgRow({ org, year, onOpen }: { org: OrgDef; year: number; onOpen: () =
 
 function OrgFlag({ org, className }: { org: OrgDef; className?: string }) {
   const [err, setErr] = useState(false);
+  const base = `${className} rounded-lg overflow-hidden ring-1 ring-white/40 shadow-[0_4px_14px_-2px_rgba(0,0,0,0.6)]`;
   if (org.theme.flag && !err) {
     return (
-      <img src={org.theme.flag} alt={`${org.shortName} flag`} loading="lazy"
+      <img
+        src={org.theme.flag}
+        alt={`${org.shortName} flag`}
+        loading="lazy"
+        referrerPolicy="no-referrer"
         onError={() => setErr(true)}
-        className={`${className} object-cover`} />
+        className={`${base} object-cover bg-white`}
+      />
     );
   }
   return (
-    <div className={`${className} grid place-items-center text-lg`} style={{ color: `hsl(${org.theme.primary})` }}>
-      <FlagIcon className="w-5 h-5" />
+    <div className={`${base} grid place-items-center font-black text-white text-xs bg-gradient-to-br`}
+      style={{ backgroundImage: `linear-gradient(135deg, hsl(${org.theme.primary}), hsl(${org.theme.primary} / 0.55))` }}>
+      {org.shortName.slice(0, 2).toUpperCase()}
     </div>
   );
 }
