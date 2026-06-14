@@ -1,16 +1,36 @@
 import { useEffect, useState } from "react";
+import { ComposableMap, Geographies, Geography } from "react-simple-maps";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Megaphone, Tv, DollarSign, Users } from "lucide-react";
+import { Loader2, Megaphone, Tv, DollarSign, Users, X } from "lucide-react";
 import { toast } from "sonner";
 
-const STATES = ["AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA","HI","ID","IL","IN","IA","KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ","NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT","VA","WA","WV","WI","WY"];
+const US_GEO = "https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json";
+
+const NAME_TO_ABBR: Record<string, string> = {
+  Alabama:"AL",Alaska:"AK",Arizona:"AZ",Arkansas:"AR",California:"CA",Colorado:"CO",Connecticut:"CT",Delaware:"DE",Florida:"FL",Georgia:"GA",
+  Hawaii:"HI",Idaho:"ID",Illinois:"IL",Indiana:"IN",Iowa:"IA",Kansas:"KS",Kentucky:"KY",Louisiana:"LA",Maine:"ME",Maryland:"MD",
+  Massachusetts:"MA",Michigan:"MI",Minnesota:"MN",Mississippi:"MS",Missouri:"MO",Montana:"MT",Nebraska:"NE",Nevada:"NV","New Hampshire":"NH","New Jersey":"NJ",
+  "New Mexico":"NM","New York":"NY","North Carolina":"NC","North Dakota":"ND",Ohio:"OH",Oklahoma:"OK",Oregon:"OR",Pennsylvania:"PA","Rhode Island":"RI","South Carolina":"SC",
+  "South Dakota":"SD",Tennessee:"TN",Texas:"TX",Utah:"UT",Vermont:"VT",Virginia:"VA",Washington:"WA","West Virginia":"WV",Wisconsin:"WI",Wyoming:"WY",
+  "District of Columbia":"DC",
+};
+
+function fillFor(v: number | undefined): string {
+  if (v === undefined || v === null || Number.isNaN(v)) return "hsl(220 8% 32%)";
+  if (v >= 65) return "hsl(220 75% 38%)";
+  if (v >= 55) return "hsl(218 70% 52%)";
+  if (v >= 50) return "hsl(213 70% 68%)";
+  if (v >= 45) return "hsl(0 60% 70%)";
+  if (v >= 35) return "hsl(0 70% 52%)";
+  return "hsl(0 78% 38%)";
+}
+
 
 export const CampaignDialog = ({ campaign, onClose, onChange }: any) => {
   const [staff, setStaff] = useState<any[]>([]);
