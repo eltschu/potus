@@ -43,17 +43,6 @@ export const PresidentialSeal = ({ className = "w-16 h-16" }: Props) => {
           })}
         </g>
 
-        <path d="M15 64 C 15 73, 24 78, 36 78 H66 C 78 78, 87 73, 87 64 C 87 55, 78 50, 66 50 H36 C 24 50, 15 55, 15 64 Z" fill="#FFFFFF" stroke="#4F3811" strokeWidth="1" />
-        <path d="M18 64 C 18 58, 22 53, 28 53 H74 C 80 53, 84 58, 84 64 V76 H18 V64 Z" fill="#002868" />
-        <g fill="#C8102E">
-          <rect x="24" y="58" width="4" height="16" />
-          <rect x="30" y="58" width="4" height="16" />
-          <rect x="36" y="58" width="4" height="16" />
-          <rect x="42" y="58" width="4" height="16" />
-          <rect x="48" y="58" width="4" height="16" />
-          <rect x="54" y="58" width="4" height="16" />
-          <rect x="60" y="58" width="4" height="16" />
-        </g>
 
         <g transform="translate(51 35)">
           <ellipse cx="0" cy="0" rx="22" ry="14" fill="#FFFFFF" stroke="#4F3811" strokeWidth="1" />
