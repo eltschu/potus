@@ -85,7 +85,15 @@ function leanFill(l: number): string {
   return "hsl(0 80% 35%)";
 }
 
+// Statehood / EV rules for time-accurate map.
+function activeForYear(ab: string, year: number): boolean {
+  if ((ab === "AK" || ab === "HI") && year < 1959) return false; // statehood Jan/Aug 1959
+  if (ab === "DC" && year < 1961) return false;                  // 23rd Amendment, 1961
+  return true;
+}
+
 export const ElectionMinigame = ({ campaign, onClose, onChange }: any) => {
+  const electionYear: number = (campaign.start_year || 2026) + Math.floor(((campaign.current_week || 1) - 1) / 52);
   const [cp, setCp] = useState(0);
   const [day, setDay] = useState(1);
   const maxDays = 14;
@@ -93,6 +101,7 @@ export const ElectionMinigame = ({ campaign, onClose, onChange }: any) => {
     const out: Record<string, number> = {};
     const sa = campaign.state_approval || {};
     for (const ab of Object.keys(STATE_DATA)) {
+      if (!activeForYear(ab, electionYear)) continue;
       const base = STATE_DATA[ab].base;
       const approvBias = Number.isFinite(sa[ab]) ? Math.round((sa[ab] - 50) / 8) : 0;
       out[ab] = Math.max(-12, Math.min(12, base + approvBias));
