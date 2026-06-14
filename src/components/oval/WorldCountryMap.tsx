@@ -1,7 +1,18 @@
 import { ComposableMap, Geographies, Geography } from "react-simple-maps";
 import { countryAliasesForYear } from "@/lib/eras";
 
-const GEO_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json";
+// Modern (default) borders.
+const MODERN_GEO = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json";
+
+// Historical world basemaps from aourednik/historical-basemaps (GeoJSON, properties.NAME).
+// We snap the current in-game year to the closest available historical snapshot.
+const HIST_YEARS = [1880, 1900, 1914, 1920, 1930, 1938, 1945, 1960, 1965, 1994, 2000, 2010];
+function historicalGeoUrl(year: number): string {
+  if (!year || year >= 2015) return MODERN_GEO;
+  let best = HIST_YEARS[0];
+  for (const y of HIST_YEARS) if (Math.abs(y - year) < Math.abs(best - year)) best = y;
+  return `https://raw.githubusercontent.com/aourednik/historical-basemaps/master/geojson/world_${best}.geojson`;
+}
 
 const ALIASES: Record<string, string> = {
   "United States of America": "United States",
@@ -69,10 +80,10 @@ export const WorldCountryMap = ({ actors, conflicts, onSelect, year }: Props) =>
         height={440}
         style={{ width: "100%", height: "auto" }}
       >
-        <Geographies geography={GEO_URL}>
+        <Geographies geography={historicalGeoUrl(year ?? 0)}>
           {({ geographies }) =>
             geographies.map((geo) => {
-              const raw = geo.properties.name as string;
+              const raw = (geo.properties.name || geo.properties.NAME || geo.properties.name_en || "") as string;
               const modern = norm(raw);
               const country = eraAlias[modern] || modern;
               const key = country.toLowerCase();

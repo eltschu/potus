@@ -1,16 +1,36 @@
 import { useEffect, useState } from "react";
+import { ComposableMap, Geographies, Geography } from "react-simple-maps";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Megaphone, Tv, DollarSign, Users } from "lucide-react";
 import { toast } from "sonner";
 
-const STATES = ["AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA","HI","ID","IL","IN","IA","KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ","NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT","VA","WA","WV","WI","WY"];
+const US_GEO = "https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json";
+
+const NAME_TO_ABBR: Record<string, string> = {
+  Alabama:"AL",Alaska:"AK",Arizona:"AZ",Arkansas:"AR",California:"CA",Colorado:"CO",Connecticut:"CT",Delaware:"DE",Florida:"FL",Georgia:"GA",
+  Hawaii:"HI",Idaho:"ID",Illinois:"IL",Indiana:"IN",Iowa:"IA",Kansas:"KS",Kentucky:"KY",Louisiana:"LA",Maine:"ME",Maryland:"MD",
+  Massachusetts:"MA",Michigan:"MI",Minnesota:"MN",Mississippi:"MS",Missouri:"MO",Montana:"MT",Nebraska:"NE",Nevada:"NV","New Hampshire":"NH","New Jersey":"NJ",
+  "New Mexico":"NM","New York":"NY","North Carolina":"NC","North Dakota":"ND",Ohio:"OH",Oklahoma:"OK",Oregon:"OR",Pennsylvania:"PA","Rhode Island":"RI","South Carolina":"SC",
+  "South Dakota":"SD",Tennessee:"TN",Texas:"TX",Utah:"UT",Vermont:"VT",Virginia:"VA",Washington:"WA","West Virginia":"WV",Wisconsin:"WI",Wyoming:"WY",
+  "District of Columbia":"DC",
+};
+
+function fillFor(v: number | undefined): string {
+  if (v === undefined || v === null || Number.isNaN(v)) return "hsl(220 8% 32%)";
+  if (v >= 65) return "hsl(220 75% 38%)";
+  if (v >= 55) return "hsl(218 70% 52%)";
+  if (v >= 50) return "hsl(213 70% 68%)";
+  if (v >= 45) return "hsl(0 60% 70%)";
+  if (v >= 35) return "hsl(0 70% 52%)";
+  return "hsl(0 78% 38%)";
+}
+
 
 export const CampaignDialog = ({ campaign, onClose, onChange }: any) => {
   const [staff, setStaff] = useState<any[]>([]);
@@ -114,35 +134,80 @@ export const CampaignDialog = ({ campaign, onClose, onChange }: any) => {
           </TabsContent>
 
           <TabsContent value="ground" className="flex-1 overflow-y-auto p-4 space-y-3">
-            <Card className="paper p-4 space-y-3">
-              <div className="text-xs uppercase tracking-wider text-accent font-semibold">Launch action</div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {[
-                  { k: "rally", l: "Rally ($8M)", icon: Megaphone },
-                  { k: "ad", l: "TV Ads ($5M)", icon: Tv },
-                  { k: "fundraiser", l: "Fundraiser (+$10M)", icon: DollarSign },
-                  { k: "debate_prep", l: "Debate Prep ($2M)", icon: Users },
-                ].map(o => (
-                  <button key={o.k} onClick={() => setActionType(o.k as any)}
-                    className={`paper p-2 rounded text-xs ${actionType === o.k ? "seal-border" : ""}`}>
-                    <o.icon className="w-4 h-4 mb-1 mx-auto text-accent" />
-                    {o.l}
-                  </button>
-                ))}
+            <Card className="paper p-3 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="text-xs uppercase tracking-wider text-accent font-semibold">Campaign Map · Click a state</div>
+                <button onClick={() => { setActionType("fundraiser"); launch(); }} disabled={busy}
+                  className="text-[11px] px-2 py-1 rounded bg-success/20 border border-success/40 text-success font-bold hover:bg-success/30">
+                  <DollarSign className="w-3 h-3 inline mr-1" />National Fundraiser
+                </button>
               </div>
-              {actionType !== "fundraiser" && (
-                <select value={state} onChange={e => setState(e.target.value)} className="bg-background border rounded px-3 py-2 text-sm w-full">
-                  {STATES.map(s => <option key={s}>{s}</option>)}
-                </select>
-              )}
-              {actionType !== "fundraiser" && (
+              <div className="rounded bg-black/40 border border-border/40 p-1">
+                <ComposableMap projection="geoAlbersUsa" width={800} height={460} style={{ width: "100%", height: "auto" }}>
+                  <Geographies geography={US_GEO}>
+                    {({ geographies }) =>
+                      geographies.map((geo) => {
+                        const name = geo.properties.name as string;
+                        const ab = NAME_TO_ABBR[name];
+                        const val = ab ? Number((campaign.state_approval || {})[ab]) : undefined;
+                        const fill = fillFor(Number.isFinite(val) ? val : undefined);
+                        const sel = ab && state === ab;
+                        return (
+                          <Geography
+                            key={geo.rsmKey}
+                            geography={geo}
+                            fill={fill}
+                            stroke={sel ? "hsl(42 90% 60%)" : "hsl(220 35% 10%)"}
+                            strokeWidth={sel ? 2 : 0.7}
+                            onClick={() => ab && setState(ab)}
+                            style={{
+                              default: { outline: "none", cursor: "pointer" },
+                              hover: { outline: "none", filter: "brightness(1.2)" },
+                              pressed: { outline: "none" },
+                            }}
+                          >
+                            <title>{ab ? `${name} (${ab}) · approval ${Number.isFinite(val) ? val : "—"}` : name}</title>
+                          </Geography>
+                        );
+                      })
+                    }
+                  </Geographies>
+                </ComposableMap>
+                <div className="flex items-center justify-center gap-2 mt-1 text-[10px] text-muted-foreground flex-wrap">
+                  <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(220 75% 38%)" }} />strong</span>
+                  <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(213 70% 68%)" }} />lean</span>
+                  <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(0 60% 70%)" }} />slipping</span>
+                  <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(0 78% 38%)" }} />hostile</span>
+                </div>
+              </div>
+
+              <div className="rounded border border-border/40 p-3 space-y-2 bg-background/40">
+                <div className="flex items-center justify-between">
+                  <div className="text-sm font-bold">Selected state: <span className="text-accent">{state}</span></div>
+                  <Badge variant="outline" className="text-[10px]">Approval {Number.isFinite(Number((campaign.state_approval||{})[state])) ? Math.round(Number((campaign.state_approval||{})[state])) : "—"}</Badge>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { k: "rally", l: "Rally", sub: "$8M", icon: Megaphone },
+                    { k: "ad", l: "TV Ads", sub: "$5M", icon: Tv },
+                    { k: "debate_prep", l: "Debate Prep", sub: "$2M", icon: Users },
+                  ].map(o => (
+                    <button key={o.k} onClick={() => setActionType(o.k as any)}
+                      className={`paper p-2 rounded text-xs flex flex-col items-center gap-1 ${actionType === o.k ? "seal-border" : ""}`}>
+                      <o.icon className="w-4 h-4 text-accent" />
+                      <span className="font-bold">{o.l}</span>
+                      <span className="text-[10px] text-muted-foreground">{o.sub}</span>
+                    </button>
+                  ))}
+                </div>
                 <Textarea rows={2} placeholder="Message / theme of the event…" value={message} onChange={e => setMessage(e.target.value)} />
-              )}
-              <Button onClick={launch} disabled={busy} className="w-full bg-gradient-gold text-accent-foreground">
-                {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null} Schedule for this week
-              </Button>
+                <Button onClick={launch} disabled={busy} className="w-full bg-gradient-gold text-accent-foreground">
+                  {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null} Schedule {actionType} in {state}
+                </Button>
+              </div>
             </Card>
           </TabsContent>
+
 
           <TabsContent value="log" className="flex-1 overflow-y-auto p-4 space-y-2">
             {actions.length === 0 ? <p className="text-sm text-muted-foreground italic">No actions yet.</p>
