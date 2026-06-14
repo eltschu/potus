@@ -275,30 +275,43 @@ export const ElectionMinigame = ({ campaign, onClose, onChange }: any) => {
               <div className="relative p-4 sm:p-6 space-y-4">
                 {/* MAP */}
                 <div className="rounded-lg bg-black/30 border border-white/10 p-2">
+                  <div className="flex items-center justify-between px-2 py-1 mb-1 rounded bg-white/5 text-[10px] tracking-[0.3em] uppercase text-white/70">
+                    <span>Electoral Map · {electionYear}</span>
+                    <span className="text-white/40 italic normal-case tracking-normal">
+                      {electionYear < 1959 ? "Pre-statehood: AK & HI not on the board" : electionYear < 1961 ? "DC has no electors until 1961" : "50 states + DC"}
+                    </span>
+                  </div>
                   <ComposableMap projection="geoAlbersUsa" width={900} height={520} style={{ width: "100%", height: "auto" }}>
                     <Geographies geography={GEO_URL}>
                       {({ geographies }) =>
                         geographies.map((geo) => {
                           const name = geo.properties.name as string;
                           const ab = NAME_TO_ABBR[name];
-                          const lean = ab ? states[ab] : 0;
-                          const fill = leanFill(lean);
+                          const isActive = ab ? activeForYear(ab, electionYear) : false;
+                          const lean = ab && isActive ? states[ab] : 0;
+                          const fill = isActive ? leanFill(lean) : "hsl(220 8% 22%)";
                           const sel = ab && activeState === ab;
                           return (
                             <Geography
                               key={geo.rsmKey}
                               geography={geo}
                               fill={fill}
-                              stroke={sel ? "hsl(42 90% 60%)" : "hsl(0 0% 0% / 0.4)"}
+                              stroke={sel ? "hsl(42 90% 60%)" : "hsl(0 0% 0% / 0.45)"}
                               strokeWidth={sel ? 2 : 0.6}
-                              onClick={() => ab && setActiveState(ab)}
+                              onClick={() => ab && isActive && setActiveState(ab)}
                               style={{
-                                default: { outline: "none", cursor: "pointer" },
-                                hover:   { outline: "none", opacity: 0.85, filter: "brightness(1.15)" },
+                                default: { outline: "none", cursor: isActive ? "pointer" : "not-allowed", opacity: isActive ? 1 : 0.35 },
+                                hover:   { outline: "none", opacity: isActive ? 0.85 : 0.35, filter: isActive ? "brightness(1.15)" : "none" },
                                 pressed: { outline: "none" },
                               }}
                             >
-                              <title>{ab ? `${name} (${ab}) · ${STATE_DATA[ab].ev} EV · lean ${lean > 0 ? "+" : ""}${lean}` : name}</title>
+                              <title>
+                                {ab
+                                  ? isActive
+                                    ? `${name} (${ab}) · ${STATE_DATA[ab].ev} EV · lean ${lean > 0 ? "+" : ""}${lean}`
+                                    : `${name} — not a state in ${electionYear}`
+                                  : name}
+                              </title>
                             </Geography>
                           );
                         })
