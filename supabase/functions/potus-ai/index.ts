@@ -3020,16 +3020,29 @@ async function appointCampaignStaff(supabase: any, payload: any) {
 
 async function campaignAction(supabase: any, payload: any) {
   const { campaign_id, action_type, state, message } = payload;
-  const { data: c } = await supabase.from("campaigns").select("current_week, campaign_funds, campaign_mode").eq("id", campaign_id).single();
+  const { data: c } = await supabase.from("campaigns").select("current_week, campaign_funds, campaign_mode, state_approval").eq("id", campaign_id).single();
   if (!c?.campaign_mode) throw new Error("Campaign mode not active.");
-  const cost = action_type === "rally" ? 8 : action_type === "ad" ? 5 : action_type === "fundraiser" ? -10 : 2;
-  if ((c.campaign_funds ?? 0) < Math.max(0, cost)) throw new Error("Insufficient campaign funds.");
+  if (!state) throw new Error("Campaign actions are state-targeted. Pick a state on the map.");
+
+  let cost: number;
+  let raised: number | null = null;
+  if (action_type === "fundraiser") {
+    const approval = Number((c.state_approval || {})[state]);
+    const a = Number.isFinite(approval) ? approval : 40;
+    // $2M (deep hostile) → $30M (cult-of-personality), gated by donor enthusiasm in-state.
+    raised = Math.max(2, Math.min(30, Math.round(2 + (a - 30) * 0.4)));
+    cost = -raised; // negative cost = funds inflow
+  } else {
+    cost = action_type === "rally" ? 8 : action_type === "ad" ? 5 : 2;
+    if ((c.campaign_funds ?? 0) < cost) throw new Error("Insufficient campaign funds.");
+  }
   await supabase.from("campaign_actions").insert({
     campaign_id, week: c.current_week, action_type, state, message, cost: Math.max(0, cost),
   });
   await supabase.from("campaigns").update({ campaign_funds: (c.campaign_funds ?? 0) - cost }).eq("id", campaign_id);
-  return { ok: true };
+  return { ok: true, raised };
 }
+
 
 // ============ CHAT ENDPOINTS ============
 async function tweetReactions(supabase: any, payload: any) {
