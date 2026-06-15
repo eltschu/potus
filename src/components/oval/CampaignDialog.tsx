@@ -147,13 +147,7 @@ export const CampaignDialog = ({ campaign, onClose, onChange }: any) => {
 
           <TabsContent value="ground" className="flex-1 overflow-y-auto p-4 space-y-3">
             <Card className="paper p-3 space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="text-xs uppercase tracking-wider text-accent font-semibold">Campaign Map · Click a state</div>
-                <button onClick={() => { setActionType("fundraiser"); launch(); }} disabled={busy}
-                  className="text-[11px] px-2 py-1 rounded bg-success/20 border border-success/40 text-success font-bold hover:bg-success/30">
-                  <DollarSign className="w-3 h-3 inline mr-1" />National Fundraiser
-                </button>
-              </div>
+              <div className="text-xs uppercase tracking-wider text-accent font-semibold">Campaign Map · Click a state to operate</div>
               <div className="rounded bg-black/40 border border-border/40 p-1">
                 <ComposableMap projection="geoAlbersUsa" width={800} height={460} style={{ width: "100%", height: "auto" }}>
                   <Geographies geography={US_GEO}>
