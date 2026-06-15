@@ -190,10 +190,11 @@ export const CampaignDialog = ({ campaign, onClose, onChange }: any) => {
               <div className="rounded border border-border/40 p-3 space-y-2 bg-background/40">
                 <div className="flex items-center justify-between">
                   <div className="text-sm font-bold">Selected state: <span className="text-accent">{state}</span></div>
-                  <Badge variant="outline" className="text-[10px]">Approval {Number.isFinite(Number((campaign.state_approval||{})[state])) ? Math.round(Number((campaign.state_approval||{})[state])) : "—"}</Badge>
+                  <Badge variant="outline" className="text-[10px]">Approval {Number.isFinite(approvalIn(state)) ? Math.round(approvalIn(state)) : "—"}</Badge>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-4 gap-2">
                   {[
+                    { k: "fundraiser", l: "Fundraiser", sub: `+$${fundraiserPreview(state)}M`, icon: DollarSign },
                     { k: "rally", l: "Rally", sub: "$8M", icon: Megaphone },
                     { k: "ad", l: "TV Ads", sub: "$5M", icon: Tv },
                     { k: "debate_prep", l: "Debate Prep", sub: "$2M", icon: Users },
@@ -202,10 +203,15 @@ export const CampaignDialog = ({ campaign, onClose, onChange }: any) => {
                       className={`paper p-2 rounded text-xs flex flex-col items-center gap-1 ${actionType === o.k ? "seal-border" : ""}`}>
                       <o.icon className="w-4 h-4 text-accent" />
                       <span className="font-bold">{o.l}</span>
-                      <span className="text-[10px] text-muted-foreground">{o.sub}</span>
+                      <span className={`text-[10px] ${o.k === "fundraiser" ? "text-emerald-500 font-bold" : "text-muted-foreground"}`}>{o.sub}</span>
                     </button>
                   ))}
                 </div>
+                {actionType === "fundraiser" && (
+                  <p className="text-[11px] text-muted-foreground italic">
+                    State-level fundraiser. Donor turnout scales with your popularity in {state} — high approval = bigger haul.
+                  </p>
+                )}
                 <Textarea rows={2} placeholder="Message / theme of the event…" value={message} onChange={e => setMessage(e.target.value)} />
                 <Button onClick={launch} disabled={busy} className="w-full bg-gradient-gold text-accent-foreground">
                   {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null} Schedule {actionType} in {state}
