@@ -484,6 +484,7 @@ Deno.serve(async (req) => {
       if (action === "military_action") return json(await militaryAction(supabase, payload));
       if (action === "conflict_order") return json(await conflictOrder(supabase, payload));
       if (action === "conflict_negotiate") return json(await conflictNegotiate(supabase, payload));
+      if (action === "adjust_deployment") return json(await adjustDeployment(supabase, payload));
       if (action === "sotu") return json(await sotu(supabase, payload));
       if (action === "seed_campaign_staff") return json(await seedCampaignStaff(supabase, payload.campaign_id));
       if (action === "appoint_campaign_staff") return json(await appointCampaignStaff(supabase, payload));
@@ -1566,16 +1567,23 @@ CASUALTY REALISM (CRITICAL): KIA numbers MUST match the operation's intensity an
   • Full theater offensive across multiple fronts: 500-3000 KIA per side per week.
   • Civilian casualties: usually 10-40% of enemy KIA in populated theaters, ~0 in open/desert/naval theaters. NEVER inflate.
   Scale DOWN if deployed troops are small (a 2,000-troop deployment cannot take 500 KIA in a week from one raid). Scale DOWN if the op type is low-intensity. Equipment losses follow the same logic — a naval harassment does not destroy tanks; a cyber op destroys ZERO physical hardware; a sanctions package destroys none. Per-week US KIA across ALL conflicts combined should almost never exceed ~1% of total US deployed forces unless a catastrophic event is explicitly narrated. When in doubt, pick the LOWER realistic number. EQUIPMENT REALISM: per-week equipment losses must be a small fraction (single-digit % or less) of what is actually deployed in that theater — you can't lose 50 tanks in a week if 80 are deployed, and you can't lose ANY of a system that isn't deployed there. Cyber/economic/diplomatic/intel ops destroy 0 hardware unless explicitly sabotage. CASUALTY+EQUIPMENT FLOOR: many weeks of low-tempo standoff = 0 KIA and 0 equipment lost on one or both sides; that is realistic, do not fabricate combat just to have numbers.
+DEPLOYMENT SCALING: Combat effectiveness AND damage dealt MUST scale with the US deployed force in that theater. A theater with 2,000 troops + 10 tanks cannot conduct brigade-level offensives; a theater with 80,000 troops + 400 tanks + 200 aircraft can. If the player has under-deployed, enemy operations succeed more often, US operations resolve as partial successes/failures, and the narrative should reference the manpower or hardware shortfall. If the player has over-deployed (heavy stockpile commitment), US ops should land more crushing blows and enemy ops should bog down — but US equipment-loss exposure is also higher in absolute terms. Reflect this in success/failure framing AND in casualty/equipment numbers.
 ALLIES JOIN: For any war that lasts >2 weeks OR has escalation >=55, you MUST consider populating joining_actors. Realistic alliances activate (NATO if a member is attacked; Russia/Iran/China if a US partner is the aggressor). NEVER have a war stay 1-vs-1 past week 4 if escalation > 60. Joiners pick the side that matches their persona/relation — friendly→us, hostile→enemy. Use joining_actors with side and reason; pick from the WORLD ACTORS list when possible.
 ONE WAR PER ENEMY COUNTRY: Never set new_conflict OR ai_initiated_war for an enemy that already appears in ACTIVE CONFLICTS. If they need to escalate, do it via conflict_update.
 AI-INITIATED WARS: ~15% of weeks (more when global tensions are high, less when calm). Populate ai_initiated_war when a non-US actor would plausibly start hostilities — invasion of a US ally, NK/Iran red-line crossing, terror group launching campaign, etc. NEVER use a country already in ACTIVE CONFLICTS. Returns same shape as new_conflict.
 FOREIGN_MAJOR_ACTIONS: When a world leader does something genuinely newsworthy this week (NOT just reacting — initiating: invading, signing a major deal, regime crackdown, currency move, summit, alliance shift), include 1-3 entries. If nothing major happens, return an empty array. Be selective — most weeks have 0-1.
 AI_RESOLUTIONS: 25-40% of weeks, a non-US country tables a UN resolution that the player can vote/veto on. Populate ai_resolutions with 0-2 items. Sponsor must be a real country from WORLD ACTORS. Mix Security Council (vetoable) and General Assembly. Make resolutions topical to current events/wars (e.g. ceasefire calls, condemnation of US strikes, sanctions on hostile actors, climate, refugees). Player will see them in the UN dialog and can vote yes/no/abstain or VETO if it's a Security Council resolution.
 MILITARY_DELTA: ALWAYS populate to reflect ALL US military activity. Negative = losses, positive = gains. NEVER set base stockpile counts to zero — only deltas.
-CHATS ARE INFLUENTIAL: The RECENT FOREIGN CHAT MEMORY below shows actual conversations the President had with foreign leaders this week. If a leader promised something, threatened something, or was pressured — REFLECT that in their reactions, in joining_actors, in ai_resolutions, and in inbox_messages. The same goes for cabinet chats (digest below).`;
+CHATS ARE INFLUENTIAL: The RECENT FOREIGN CHAT MEMORY below shows actual conversations the President had with foreign leaders this week. If a leader promised something, threatened something, or was pressured — REFLECT that in their reactions, in joining_actors, in ai_resolutions, and in inbox_messages. The same goes for cabinet chats (digest below).
+SPACE PROGRAM AWARENESS: If a SPACE AGENCY block appears in the user message, treat the space program as a LIVE political force. Generate at least one space-flavored event/headline/inbox roughly every 3-4 weeks when there is an administrator, an active program, or a non-zero annual budget. Possible beats: launch success/failure, milestone, astronaut profile, congressional budget fight, rival nation overtaking, contractor scandal, orbital debris incident, breakthrough, deep-space first. Reference administrator by name. Tie outcomes to the chosen annual budget vs era-realistic levels. Never invent space achievements that are anachronistic for the year. If no space data is provided, do NOT fabricate space milestones.
+ERA AWARENESS: Use the YEAR / TERM start year to keep references era-accurate — leaders, technology, slang, organizations, ongoing geopolitical realities of that decade. No anachronisms (no smartphones in 1962, no USSR after 1991, no Cold War rhetoric in 2010, etc.).
+GAME CONTEXT IS COMPREHENSIVE: You receive STATS, MIL stockpiles, CONGRESS posture, ACTIVE EVENTS, CONFLICTS w/ deployments, WORLD ACTORS, decisions/event responses/military/campaign actions queued by the player, foreign + cabinet chat memory, UN resolutions, treaties, and optional SPACE AGENCY status. Use ALL of it. Reference recent events, ongoing wars, deployed force levels, and player-issued orders by name in headlines, inbox, leader reactions, and the narrative recap. Stat shifts must be traceable to specific things in this context — not generic noise.`;
 
+  const startYear = (c as any).start_year || 2026;
+  const inGameYear = startYear + Math.floor(Math.max(0, ((c.current_week || 1) - 1)) / 52);
   const userMsg = `
 PRESIDENT: ${c.president_name} (${c.party}, ${c.home_state})
+IN-GAME YEAR: ${inGameYear} (campaign started ${startYear}) — keep ALL references era-accurate.
 WEEK ${week} TERM ${c.term_number} W${termWeek}/${TERM_WEEKS}
 APPROVAL ${c.approval} STAB ${c.party_stability}
 STATS: ${JSON.stringify(c.stats)}
@@ -2368,13 +2376,21 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     if (endingStatuses.includes(proposedStatus) && !(collapse || negotiated || (maxEsc && weeksRunning >= 2))) {
       finalStatus = newEsc >= 60 ? "escalated" : "active";
     }
+    const wasLive = ["active", "escalated"].includes(cf.status);
+    const isEnding = endingStatuses.includes(finalStatus) && wasLive;
+    let finalUsDeployed = newUsDeployed;
+    if (isEnding) {
+      // Surviving deployed units flow back into the national stockpile.
+      addStock(newUsDeployed, +1);
+      finalUsDeployed = {};
+    }
     await supabase.from("conflicts").update({
       us_casualties: cf.us_casualties + (cu.us_casualties || 0),
       enemy_casualties: cf.enemy_casualties + (cu.enemy_casualties || 0),
       civilian_casualties: cf.civilian_casualties + (cu.civilian_casualties || 0),
       escalation: newEsc,
       public_support: clamp(cf.public_support + (cu.public_support_delta || 0), 0, 100),
-      us_deployed: newUsDeployed, enemy_forces: newEnemyForces,
+      us_deployed: finalUsDeployed, enemy_forces: newEnemyForces,
       allies: newAllies, enemy_allies: newEnemyAllies,
       status: finalStatus,
       ended_week: endingStatuses.includes(finalStatus) ? week : cf.ended_week,
@@ -3018,18 +3034,82 @@ async function appointCampaignStaff(supabase: any, payload: any) {
   return { ok: true };
 }
 
+// Transfer units between national stockpile and a live conflict's us_deployed.
+// `deltas` is keyed by deployment slot (troops/tanks/aircraft/ships/submarines/...) — positive deploys MORE, negative recalls.
+async function adjustDeployment(supabase: any, payload: any) {
+  const { campaign_id, conflict_id, deltas } = payload || {};
+  if (!campaign_id || !conflict_id || !deltas || typeof deltas !== "object") {
+    throw new Error("campaign_id, conflict_id, and deltas are required.");
+  }
+  const { data: c } = await supabase.from("campaigns")
+    .select("military_stats").eq("id", campaign_id).single();
+  if (!c) throw new Error("Campaign not found.");
+  const { data: cf } = await supabase.from("conflicts")
+    .select("id, status, us_deployed").eq("id", conflict_id).single();
+  if (!cf) throw new Error("Conflict not found.");
+  if (!["active", "escalated", "ceasefire"].includes(cf.status)) {
+    throw new Error("Deployment can only be adjusted on a live or paused war.");
+  }
+
+  // Map deployment slot → stockpile field.
+  const slotToStock: Record<string, string> = {
+    troops: "troops_deployed", tanks: "tanks", aircraft: "combat_aircraft",
+    combat_aircraft: "combat_aircraft", ships: "warships", warships: "warships",
+    submarines: "submarines", satellites: "military_satellites",
+  };
+  const mil = { ...(c.military_stats || defaultMilStats()) };
+  const dep = { ...(cf.us_deployed || {}) };
+
+  for (const [slot, raw] of Object.entries(deltas)) {
+    const d = Math.round(Number(raw) || 0);
+    if (!d) continue;
+    const milKey = slotToStock[slot] || slot;
+    const stock = Number(mil[milKey] || 0);
+    const deployed = Number(dep[slot] || 0);
+    if (d > 0) {
+      // Deploy from stockpile → war.
+      if (stock < d) throw new Error(`Not enough ${slot.replace(/_/g, " ")} in stockpile (have ${stock.toLocaleString()}, need ${d.toLocaleString()}).`);
+      mil[milKey] = stock - d;
+      dep[slot] = deployed + d;
+    } else {
+      // Recall from war → stockpile.
+      const recall = -d;
+      if (deployed < recall) throw new Error(`Only ${deployed.toLocaleString()} ${slot.replace(/_/g, " ")} are deployed; cannot recall ${recall.toLocaleString()}.`);
+      mil[milKey] = stock + recall;
+      dep[slot] = deployed - recall;
+    }
+  }
+
+  await supabase.from("campaigns").update({ military_stats: mil }).eq("id", campaign_id);
+  await supabase.from("conflicts").update({ us_deployed: dep, updated_at: new Date().toISOString() }).eq("id", conflict_id);
+  return { ok: true, us_deployed: dep, military_stats: mil };
+}
+
 async function campaignAction(supabase: any, payload: any) {
   const { campaign_id, action_type, state, message } = payload;
-  const { data: c } = await supabase.from("campaigns").select("current_week, campaign_funds, campaign_mode").eq("id", campaign_id).single();
+  const { data: c } = await supabase.from("campaigns").select("current_week, campaign_funds, campaign_mode, state_approval").eq("id", campaign_id).single();
   if (!c?.campaign_mode) throw new Error("Campaign mode not active.");
-  const cost = action_type === "rally" ? 8 : action_type === "ad" ? 5 : action_type === "fundraiser" ? -10 : 2;
-  if ((c.campaign_funds ?? 0) < Math.max(0, cost)) throw new Error("Insufficient campaign funds.");
+  if (!state) throw new Error("Campaign actions are state-targeted. Pick a state on the map.");
+
+  let cost: number;
+  let raised: number | null = null;
+  if (action_type === "fundraiser") {
+    const approval = Number((c.state_approval || {})[state]);
+    const a = Number.isFinite(approval) ? approval : 40;
+    // $2M (deep hostile) → $30M (cult-of-personality), gated by donor enthusiasm in-state.
+    raised = Math.max(2, Math.min(30, Math.round(2 + (a - 30) * 0.4)));
+    cost = -raised; // negative cost = funds inflow
+  } else {
+    cost = action_type === "rally" ? 8 : action_type === "ad" ? 5 : 2;
+    if ((c.campaign_funds ?? 0) < cost) throw new Error("Insufficient campaign funds.");
+  }
   await supabase.from("campaign_actions").insert({
     campaign_id, week: c.current_week, action_type, state, message, cost: Math.max(0, cost),
   });
   await supabase.from("campaigns").update({ campaign_funds: (c.campaign_funds ?? 0) - cost }).eq("id", campaign_id);
-  return { ok: true };
+  return { ok: true, raised };
 }
+
 
 // ============ CHAT ENDPOINTS ============
 async function tweetReactions(supabase: any, payload: any) {
