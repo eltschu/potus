@@ -3033,6 +3033,57 @@ async function appointCampaignStaff(supabase: any, payload: any) {
   return { ok: true };
 }
 
+// Transfer units between national stockpile and a live conflict's us_deployed.
+// `deltas` is keyed by deployment slot (troops/tanks/aircraft/ships/submarines/...) — positive deploys MORE, negative recalls.
+async function adjustDeployment(supabase: any, payload: any) {
+  const { campaign_id, conflict_id, deltas } = payload || {};
+  if (!campaign_id || !conflict_id || !deltas || typeof deltas !== "object") {
+    throw new Error("campaign_id, conflict_id, and deltas are required.");
+  }
+  const { data: c } = await supabase.from("campaigns")
+    .select("military_stats").eq("id", campaign_id).single();
+  if (!c) throw new Error("Campaign not found.");
+  const { data: cf } = await supabase.from("conflicts")
+    .select("id, status, us_deployed").eq("id", conflict_id).single();
+  if (!cf) throw new Error("Conflict not found.");
+  if (!["active", "escalated", "ceasefire"].includes(cf.status)) {
+    throw new Error("Deployment can only be adjusted on a live or paused war.");
+  }
+
+  // Map deployment slot → stockpile field.
+  const slotToStock: Record<string, string> = {
+    troops: "troops_deployed", tanks: "tanks", aircraft: "combat_aircraft",
+    combat_aircraft: "combat_aircraft", ships: "warships", warships: "warships",
+    submarines: "submarines", satellites: "military_satellites",
+  };
+  const mil = { ...(c.military_stats || defaultMilStats()) };
+  const dep = { ...(cf.us_deployed || {}) };
+
+  for (const [slot, raw] of Object.entries(deltas)) {
+    const d = Math.round(Number(raw) || 0);
+    if (!d) continue;
+    const milKey = slotToStock[slot] || slot;
+    const stock = Number(mil[milKey] || 0);
+    const deployed = Number(dep[slot] || 0);
+    if (d > 0) {
+      // Deploy from stockpile → war.
+      if (stock < d) throw new Error(`Not enough ${slot.replace(/_/g, " ")} in stockpile (have ${stock.toLocaleString()}, need ${d.toLocaleString()}).`);
+      mil[milKey] = stock - d;
+      dep[slot] = deployed + d;
+    } else {
+      // Recall from war → stockpile.
+      const recall = -d;
+      if (deployed < recall) throw new Error(`Only ${deployed.toLocaleString()} ${slot.replace(/_/g, " ")} are deployed; cannot recall ${recall.toLocaleString()}.`);
+      mil[milKey] = stock + recall;
+      dep[slot] = deployed - recall;
+    }
+  }
+
+  await supabase.from("campaigns").update({ military_stats: mil }).eq("id", campaign_id);
+  await supabase.from("conflicts").update({ us_deployed: dep, updated_at: new Date().toISOString() }).eq("id", conflict_id);
+  return { ok: true, us_deployed: dep, military_stats: mil };
+}
+
 async function campaignAction(supabase: any, payload: any) {
   const { campaign_id, action_type, state, message } = payload;
   const { data: c } = await supabase.from("campaigns").select("current_week, campaign_funds, campaign_mode, state_approval").eq("id", campaign_id).single();
