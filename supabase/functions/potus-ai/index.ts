@@ -2374,13 +2374,21 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     if (endingStatuses.includes(proposedStatus) && !(collapse || negotiated || (maxEsc && weeksRunning >= 2))) {
       finalStatus = newEsc >= 60 ? "escalated" : "active";
     }
+    const wasLive = ["active", "escalated"].includes(cf.status);
+    const isEnding = endingStatuses.includes(finalStatus) && wasLive;
+    let finalUsDeployed = newUsDeployed;
+    if (isEnding) {
+      // Surviving deployed units flow back into the national stockpile.
+      addStock(newUsDeployed, +1);
+      finalUsDeployed = {};
+    }
     await supabase.from("conflicts").update({
       us_casualties: cf.us_casualties + (cu.us_casualties || 0),
       enemy_casualties: cf.enemy_casualties + (cu.enemy_casualties || 0),
       civilian_casualties: cf.civilian_casualties + (cu.civilian_casualties || 0),
       escalation: newEsc,
       public_support: clamp(cf.public_support + (cu.public_support_delta || 0), 0, 100),
-      us_deployed: newUsDeployed, enemy_forces: newEnemyForces,
+      us_deployed: finalUsDeployed, enemy_forces: newEnemyForces,
       allies: newAllies, enemy_allies: newEnemyAllies,
       status: finalStatus,
       ended_week: endingStatuses.includes(finalStatus) ? week : cf.ended_week,
