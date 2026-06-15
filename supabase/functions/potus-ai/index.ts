@@ -484,6 +484,7 @@ Deno.serve(async (req) => {
       if (action === "military_action") return json(await militaryAction(supabase, payload));
       if (action === "conflict_order") return json(await conflictOrder(supabase, payload));
       if (action === "conflict_negotiate") return json(await conflictNegotiate(supabase, payload));
+      if (action === "adjust_deployment") return json(await adjustDeployment(supabase, payload));
       if (action === "sotu") return json(await sotu(supabase, payload));
       if (action === "seed_campaign_staff") return json(await seedCampaignStaff(supabase, payload.campaign_id));
       if (action === "appoint_campaign_staff") return json(await appointCampaignStaff(supabase, payload));
