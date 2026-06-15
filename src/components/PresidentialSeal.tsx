@@ -28,7 +28,7 @@ export const PresidentialSeal = ({ className = "w-16 h-16" }: Props) => {
           </textPath>
         </text>
 
-        <g fill="#FFFFFF" stroke="#001A4A" strokeWidth="0.4">
+        <g>
           {Array.from({ length: 13 }).map((_, index) => {
             const angle = (index / 13) * Math.PI * 2 - Math.PI / 2;
             const x = 51 + Math.cos(angle) * 33;
@@ -43,27 +43,9 @@ export const PresidentialSeal = ({ className = "w-16 h-16" }: Props) => {
           })}
         </g>
 
-
-        <g transform="translate(51 35)">
-          <ellipse cx="0" cy="0" rx="22" ry="14" fill="#FFFFFF" stroke="#4F3811" strokeWidth="1" />
-          <path d="M-18 6 C -22 0, -22 -8, -18 -12 C -12 -20, -4 -24, 0 -24 C 4 -24, 12 -20, 18 -12 C 22 -8, 22 0, 18 6 C 12 0, 8 5, 0 16 C -8 5, -12 0, -18 6 Z" fill="#FFFFFF" stroke="#4F3811" strokeWidth="1" />
-          <path d="M-14 -2 C -16 -8, -12 -12, -6 -12 C -4 -12, 0 -10, 0 -10 C 0 -10, 4 -12, 6 -12 C 12 -12, 16 -8, 14 -2 C 10 -5, 6 -6, 0 -6 C -6 -6, -10 -5, -14 -2 Z" fill="#002868" />
-          <path d="M-14 6 H14 V24 H10 L6 28 H-6 L-10 24 Z" fill="#FFFFFF" stroke="#4F3811" strokeWidth="0.8" />
-          <g>
-            <rect x="-10" y="6" width="4" height="14" fill="#C8102E" />
-            <rect x="-4" y="6" width="4" height="14" fill="#C8102E" />
-            <rect x="2" y="6" width="4" height="14" fill="#C8102E" />
-            <rect x="8" y="6" width="4" height="14" fill="#C8102E" />
-          </g>
-
-          <path d="M-24 -18 C -26 -14, -28 -6, -26 0 C -24 6, -20 10, -16 8 C -12 6, -10 0, -12 -6 C -14 -12, -16 -16, -24 -18 Z" fill="#3E7C25" stroke="#2E5E1E" strokeWidth="0.8" />
-          <path d="M24 -18 C 26 -14, 28 -6, 26 0 C 24 6, 20 10, 16 8 C 12 6, 10 0, 12 -6 C 14 -12, 16 -16, 24 -18 Z" fill="#8B8B8B" stroke="#5F5F5F" strokeWidth="0.8" />
-
-          <path d="M-10 -24 H10 L8 -28 H-8 Z" fill="#FFFFFF" />
-          <text x="0" y="-25.5" textAnchor="middle" fontSize="4" fontWeight="600" fill="#002868" fontFamily="Arial, sans-serif">
-            E PLURIBUS UNUM
-          </text>
-        </g>
+        <text x="51" y="56" textAnchor="middle" fontSize="9" fontWeight="900" fill="url(#seal-gold)" fontFamily="Georgia, serif" letterSpacing="1">
+          POTUS
+        </text>
       </svg>
     </div>
   );
