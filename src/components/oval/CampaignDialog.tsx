@@ -71,15 +71,27 @@ export const CampaignDialog = ({ campaign, onClose, onChange }: any) => {
   };
 
   const launch = async () => {
+    if (!state) return toast.error("Pick a state on the map first.");
     if (actionType !== "fundraiser" && !message.trim()) return toast.error("Add a message.");
     setBusy(true);
-    const { error } = await supabase.functions.invoke("potus-ai", {
-      body: { action: "campaign_action", campaign_id: campaign.id, action_type: actionType, state: actionType === "fundraiser" ? null : state, message },
+    const { data, error } = await supabase.functions.invoke("potus-ai", {
+      body: { action: "campaign_action", campaign_id: campaign.id, action_type: actionType, state, message },
     });
     setBusy(false);
     if (error) return toast.error(error.message);
-    toast.success(`${actionType} queued for this week.`);
+    if (actionType === "fundraiser" && data?.raised) {
+      toast.success(`Fundraiser in ${state}: +$${data.raised}M from donors.`);
+    } else {
+      toast.success(`${actionType} queued for ${state}.`);
+    }
     setMessage(""); load(); onChange?.();
+  };
+
+  const approvalIn = (ab: string) => Number((campaign.state_approval || {})[ab]);
+  const fundraiserPreview = (ab: string) => {
+    const a = approvalIn(ab);
+    if (!Number.isFinite(a)) return 8;
+    return Math.max(2, Math.min(30, Math.round(2 + (a - 30) * 0.4)));
   };
 
   const byRole: Record<string, any[]> = {};
