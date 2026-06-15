@@ -924,6 +924,9 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
         )}
       </div>
 
+      {isLive && <DeploymentManager conflict={conflict} mil={mil} onChange={onChange} />}
+
+
       {isLive && (
         <div className={`bg-zinc-900 border-2 ${isCeasefire ? "border-amber-600/60" : "border-amber-700/40"} rounded p-3 space-y-2`}>
           <div className="text-[10px] uppercase tracking-widest text-amber-400 font-bold">
