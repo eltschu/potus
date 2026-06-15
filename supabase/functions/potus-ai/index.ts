@@ -1577,8 +1577,11 @@ SPACE PROGRAM AWARENESS: If a SPACE AGENCY block appears in the user message, tr
 ERA AWARENESS: Use the YEAR / TERM start year to keep references era-accurate — leaders, technology, slang, organizations, ongoing geopolitical realities of that decade. No anachronisms (no smartphones in 1962, no USSR after 1991, no Cold War rhetoric in 2010, etc.).
 GAME CONTEXT IS COMPREHENSIVE: You receive STATS, MIL stockpiles, CONGRESS posture, ACTIVE EVENTS, CONFLICTS w/ deployments, WORLD ACTORS, decisions/event responses/military/campaign actions queued by the player, foreign + cabinet chat memory, UN resolutions, treaties, and optional SPACE AGENCY status. Use ALL of it. Reference recent events, ongoing wars, deployed force levels, and player-issued orders by name in headlines, inbox, leader reactions, and the narrative recap. Stat shifts must be traceable to specific things in this context — not generic noise.`;
 
+  const startYear = (c as any).start_year || 2026;
+  const inGameYear = startYear + Math.floor(Math.max(0, ((c.current_week || 1) - 1)) / 52);
   const userMsg = `
 PRESIDENT: ${c.president_name} (${c.party}, ${c.home_state})
+IN-GAME YEAR: ${inGameYear} (campaign started ${startYear}) — keep ALL references era-accurate.
 WEEK ${week} TERM ${c.term_number} W${termWeek}/${TERM_WEEKS}
 APPROVAL ${c.approval} STAB ${c.party_stability}
 STATS: ${JSON.stringify(c.stats)}
