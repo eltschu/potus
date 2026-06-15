@@ -1045,3 +1045,91 @@ function NuclearOption({ conflict, mil, nukeBusy, launchNuke }: any) {
     </div>
   );
 }
+
+// ============= DEPLOYMENT MANAGER =============
+// Player commits stockpile units to a live theater. Recall pulls them back into the national stockpile.
+// Combat ability + damage scale with what's deployed (server-side AI prompt + math).
+const DEPLOY_SLOTS: { slot: string; label: string; milKey: string }[] = [
+  { slot: "troops", label: "Troops", milKey: "troops_deployed" },
+  { slot: "tanks", label: "Tanks", milKey: "tanks" },
+  { slot: "aircraft", label: "Combat Aircraft", milKey: "combat_aircraft" },
+  { slot: "ships", label: "Warships", milKey: "warships" },
+  { slot: "submarines", label: "Submarines", milKey: "submarines" },
+];
+
+function DeploymentManager({ conflict, mil, onChange }: any) {
+  const [deltas, setDeltas] = useState<Record<string, number>>({});
+  const [busy, setBusy] = useState(false);
+  const us = conflict.us_deployed || {};
+  const setDelta = (slot: string, val: number) => setDeltas(d => ({ ...d, [slot]: val }));
+
+  const commit = async () => {
+    const filtered: Record<string, number> = {};
+    for (const [k, v] of Object.entries(deltas)) if (v) filtered[k] = v;
+    if (!Object.keys(filtered).length) return toast.error("Adjust at least one slot first.");
+    setBusy(true);
+    const { error } = await supabase.functions.invoke("potus-ai", {
+      body: { action: "adjust_deployment", campaign_id: conflict.campaign_id, conflict_id: conflict.id, deltas: filtered },
+    });
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success("Deployment updated. Combat power recalculated for next week.");
+    setDeltas({});
+    onChange?.();
+  };
+
+  return (
+    <div className="bg-zinc-900 border-2 border-blue-700/40 rounded p-3 space-y-2">
+      <div className="text-[10px] uppercase tracking-widest text-blue-300 font-bold flex items-center gap-2">
+        <Truck className="w-3.5 h-3.5" /> manage deployed units · theater {conflict.theater || "—"}
+      </div>
+      <p className="text-[11px] text-zinc-400 leading-relaxed">
+        Move units between the national stockpile and the front. <span className="text-emerald-400 font-bold">+</span> deploys more (committed from stockpile).{" "}
+        <span className="text-amber-400 font-bold">−</span> recalls (returns to stockpile). Deployed levels directly affect what your forces can do — and what they can lose.
+      </p>
+      <div className="space-y-2">
+        {DEPLOY_SLOTS.map(({ slot, label, milKey }) => {
+          const deployed = Number((us as any)[slot] || 0);
+          const stock = Number((mil as any)[milKey] || 0);
+          const d = deltas[slot] || 0;
+          const projDep = deployed + d;
+          const projStock = stock - d;
+          const bad = projStock < 0 || projDep < 0;
+          return (
+            <div key={slot} className="grid grid-cols-12 items-center gap-2 text-xs">
+              <div className="col-span-3 uppercase tracking-wider text-zinc-400 font-mono">{label}</div>
+              <div className="col-span-3 text-zinc-500 text-[10px]">
+                stockpile <span className={`font-bold ${projStock < 0 ? "text-red-400" : "text-zinc-200"}`}>{projStock.toLocaleString()}</span>
+                <span className="text-zinc-600"> / {stock.toLocaleString()}</span>
+              </div>
+              <div className="col-span-3 text-zinc-500 text-[10px]">
+                deployed <span className={`font-bold ${projDep < 0 ? "text-red-400" : "text-blue-300"}`}>{projDep.toLocaleString()}</span>
+                <span className="text-zinc-600"> / {deployed.toLocaleString()}</span>
+              </div>
+              <div className="col-span-3 flex items-center gap-1 justify-end">
+                <button onClick={() => setDelta(slot, d - (slot === "troops" ? 1000 : 5))}
+                  className="px-2 py-0.5 bg-amber-900/40 hover:bg-amber-800/60 text-amber-200 rounded font-mono">−</button>
+                <input value={d} onChange={e => setDelta(slot, parseInt(e.target.value) || 0)}
+                  className={`w-20 bg-zinc-950 border ${bad ? "border-red-600" : "border-zinc-700"} rounded px-2 py-0.5 text-zinc-100 text-right font-mono`} />
+                <button onClick={() => setDelta(slot, d + (slot === "troops" ? 1000 : 5))}
+                  className="px-2 py-0.5 bg-emerald-900/40 hover:bg-emerald-800/60 text-emerald-200 rounded font-mono">+</button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex items-center gap-2 pt-1">
+        <Button onClick={commit} disabled={busy} className="flex-1 bg-blue-700 hover:bg-blue-600 text-white font-bold">
+          {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ArrowUp className="w-4 h-4 mr-2" />}
+          COMMIT DEPLOYMENT CHANGES
+        </Button>
+        {Object.values(deltas).some(v => v) && (
+          <Button onClick={() => setDeltas({})} variant="outline" className="bg-zinc-950 border-zinc-700 text-zinc-300">
+            Reset
+          </Button>
+        )}
+      </div>
+      <p className="text-[10px] text-zinc-500 italic">When the war ends, all surviving deployed units flow back into the national stockpile automatically.</p>
+    </div>
+  );
+}
