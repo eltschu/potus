@@ -32,6 +32,100 @@ const WAR_ACTION_TYPES = [
   "Defensive Entrenchment", "Tactical Withdrawal",
 ];
 
+// Force requirements per action type. Slots map to military_stats keys (stockpile) AND us_deployed keys (war theater).
+const SLOT_TO_MIL: Record<string, string> = {
+  troops: "troops_deployed",
+  tanks: "tanks",
+  aircraft: "combat_aircraft",
+  ships: "warships",
+  submarines: "submarines",
+};
+const SLOT_LABEL: Record<string, string> = {
+  troops: "Troops",
+  tanks: "Tanks",
+  aircraft: "Combat Aircraft",
+  ships: "Warships",
+  submarines: "Submarines",
+};
+type Req = { slot: string; min: number; label?: string };
+const ACTION_REQS: Record<string, Req[]> = {
+  "Airstrike": [{ slot: "aircraft", min: 4 }],
+  "Drone Strike": [{ slot: "aircraft", min: 1, label: "UCAVs / Aircraft" }],
+  "Special Ops Raid": [{ slot: "troops", min: 50, label: "Special Forces" }],
+  "Naval Blockade": [{ slot: "ships", min: 3 }],
+  "Cyber Attack": [],
+  "Covert Sabotage": [{ slot: "troops", min: 20, label: "Operatives" }],
+  "Show of Force": [{ slot: "aircraft", min: 2 }],
+  "Ground Offensive": [{ slot: "troops", min: 5000 }, { slot: "tanks", min: 20 }],
+  "Offensive Ground Deployment": [{ slot: "troops", min: 3000 }],
+  "Armored Assault": [{ slot: "tanks", min: 30 }, { slot: "troops", min: 1000 }],
+  "Amphibious Assault": [{ slot: "ships", min: 4 }, { slot: "troops", min: 2000, label: "Marines" }],
+  "Airborne Assault": [{ slot: "aircraft", min: 6 }, { slot: "troops", min: 1500, label: "Paratroopers" }],
+  "Artillery Barrage": [{ slot: "troops", min: 500, label: "Artillery Crews" }, { slot: "tanks", min: 10, label: "Artillery / SPGs" }],
+  "Air Superiority Campaign": [{ slot: "aircraft", min: 20, label: "Fighters" }],
+  "Strategic Bombing Campaign": [{ slot: "aircraft", min: 12, label: "Bombers" }],
+  "Carrier Strike Group Move-Up": [{ slot: "ships", min: 5, label: "Warships (incl. carrier)" }],
+  "Submarine Interdiction": [{ slot: "submarines", min: 2 }],
+  "Defensive Entrenchment": [{ slot: "troops", min: 1000 }],
+  "Tactical Withdrawal": [],
+};
+const reqsFor = (a: string): Req[] => ACTION_REQS[a] || [];
+const buildCommitNote = (c: Record<string, number>) => {
+  const parts = Object.entries(c).filter(([, v]) => v > 0)
+    .map(([k, v]) => `${v.toLocaleString()} ${SLOT_LABEL[k] || k}`);
+  return parts.length ? `\n\n[COMMITTED FORCES: ${parts.join(", ")}]` : "";
+};
+
+function ForceCommit({ reqs, pool, value, onChange, poolLabel }: {
+  reqs: Req[]; pool: Record<string, number>; value: Record<string, number>;
+  onChange: (v: Record<string, number>) => void; poolLabel: string;
+}) {
+  if (!reqs.length) return null;
+  return (
+    <div className="bg-zinc-950 border border-amber-700/40 rounded p-2 space-y-2">
+      <div className="text-[10px] uppercase tracking-widest text-amber-400 font-bold">
+        ▸ commit forces ({poolLabel})
+      </div>
+      {reqs.map(r => {
+        const avail = Number(pool[r.slot] || 0);
+        const v = Number(value[r.slot] || 0);
+        const ok = v >= r.min && v <= avail;
+        const short = avail < r.min;
+        return (
+          <div key={r.slot} className="space-y-1">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-zinc-300 font-mono">{r.label || SLOT_LABEL[r.slot]}</span>
+              <span className={`font-mono ${short ? "text-red-400" : "text-zinc-500"}`}>
+                min {r.min.toLocaleString()} · avail {avail.toLocaleString()}
+              </span>
+            </div>
+            <div className="flex items-center gap-1">
+              <button type="button" onClick={() => onChange({ ...value, [r.slot]: Math.max(0, v - (r.slot === "troops" ? 500 : 2)) })}
+                className="px-2 py-0.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded font-mono text-xs">−</button>
+              <input type="number" value={v}
+                onChange={e => onChange({ ...value, [r.slot]: Math.max(0, parseInt(e.target.value) || 0) })}
+                className={`flex-1 bg-zinc-900 border ${ok ? "border-emerald-700/60" : "border-red-700/60"} rounded px-2 py-1 text-zinc-100 text-right font-mono text-xs`} />
+              <button type="button" onClick={() => onChange({ ...value, [r.slot]: Math.min(avail, v + (r.slot === "troops" ? 500 : 2)) })}
+                className="px-2 py-0.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded font-mono text-xs">+</button>
+              <button type="button" onClick={() => onChange({ ...value, [r.slot]: Math.min(avail, r.min) })}
+                className="px-2 py-0.5 bg-amber-900/40 hover:bg-amber-800/60 text-amber-200 rounded font-mono text-[10px]">MIN</button>
+            </div>
+          </div>
+        );
+      })}
+      {reqs.some(r => Number(pool[r.slot] || 0) < r.min) && (
+        <p className="text-[10px] text-red-400 italic">⚠ Insufficient forces available. Build stockpile or redeploy.</p>
+      )}
+    </div>
+  );
+}
+const commitMeetsReqs = (reqs: Req[], pool: Record<string, number>, value: Record<string, number>) =>
+  reqs.every(r => {
+    const v = Number(value[r.slot] || 0);
+    const avail = Number(pool[r.slot] || 0);
+    return v >= r.min && v <= avail;
+  });
+
 const THREAT: Record<string, { label: string; bg: string; ring: string }> = {
   calm:     { label: "DEFCON 5", bg: "bg-emerald-600", ring: "ring-emerald-400" },
   moderate: { label: "DEFCON 4", bg: "bg-lime-600",    ring: "ring-lime-400" },
@@ -621,17 +715,37 @@ function CountryActionDialog({ campaign, actor, conflict, secretaryAdvisory, onC
   const [objective, setObjective] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const mil = campaign.military_stats || {};
+  const isHostileTrack = !!conflict || intent === "hostile";
+  const reqs = isHostileTrack ? reqsFor(actionType) : [];
+  const pool: Record<string, number> = useMemo(() => {
+    if (conflict) {
+      // war orders pull from theater-deployed forces
+      const us = conflict.us_deployed || {};
+      return { troops: us.troops || 0, tanks: us.tanks || 0, aircraft: us.aircraft || 0, ships: us.ships || 0, submarines: us.submarines || 0 };
+    }
+    // pre-war strikes pull from national stockpile
+    return { troops: mil.troops_deployed || 0, tanks: mil.tanks || 0, aircraft: mil.combat_aircraft || 0, ships: mil.warships || 0, submarines: mil.submarines || 0 };
+  }, [conflict, mil, actionType]);
+  const [commit, setCommit] = useState<Record<string, number>>({});
+  useEffect(() => { setCommit({}); }, [actionType, intent, conflict?.id]);
+  const reqsMet = !reqs.length || commitMeetsReqs(reqs, pool, commit);
+
   const isSelf = (actor.country || "").toLowerCase() === "united states";
 
   const submit = async () => {
     if (!objective.trim()) return;
+    if (reqs.length && !reqsMet) { toast.error("Commit the required forces first."); return; }
     setBusy(true);
     try {
+      const note = buildCommitNote(commit);
+      const finalObjective = objective + note;
       if (conflict) {
         const { error } = await supabase.functions.invoke("potus-ai", {
           body: {
             action: "conflict_order", campaign_id: campaign.id, conflict_id: conflict.id,
-            action_type: actionType, target: actor.country, objective,
+            action_type: actionType, target: actor.country, objective: finalObjective,
+            committed_units: commit,
           },
         });
         if (error) throw error;
@@ -640,8 +754,8 @@ function CountryActionDialog({ campaign, actor, conflict, secretaryAdvisory, onC
         const { error } = await supabase.functions.invoke("potus-ai", {
           body: {
             action: "military_action", campaign_id: campaign.id,
-            action_type: actionType, target: actor.country, objective,
-            intent,
+            action_type: actionType, target: actor.country, objective: finalObjective,
+            intent, committed_units: commit,
           },
         });
         if (error) throw error;
@@ -704,7 +818,11 @@ function CountryActionDialog({ campaign, actor, conflict, secretaryAdvisory, onC
           <Textarea value={objective} onChange={e => setObjective(e.target.value)} rows={4}
             placeholder={intent === "friendly" && !conflict ? "Details — scope, value, partner units…" : "Objective — what are we trying to achieve?"}
             className="bg-zinc-950 border-zinc-700 text-zinc-100 font-mono text-sm" />
-          <Button onClick={submit} disabled={busy || !objective.trim()}
+          {isHostileTrack && (
+            <ForceCommit reqs={reqs} pool={pool} value={commit} onChange={setCommit}
+              poolLabel={conflict ? "from theater deployment" : "from national stockpile"} />
+          )}
+          <Button onClick={submit} disabled={busy || !objective.trim() || (isHostileTrack && !reqsMet)}
             className={`w-full ${
               conflict ? "bg-red-700 hover:bg-red-600"
               : intent === "friendly" ? "bg-emerald-700 hover:bg-emerald-600"
@@ -802,19 +920,31 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
   const [busy, setBusy] = useState(false);
   const [nukeBusy, setNukeBusy] = useState(false);
 
+  const [commit, setCommit] = useState<Record<string, number>>({});
+  useEffect(() => { setCommit({}); }, [actionType, conflict?.id]);
+  const reqs = reqsFor(actionType);
+  const us = conflict.us_deployed || {};
+  const warPool: Record<string, number> = {
+    troops: us.troops || 0, tanks: us.tanks || 0, aircraft: us.aircraft || 0, ships: us.ships || 0, submarines: us.submarines || 0,
+  };
+  const reqsMet = !reqs.length || commitMeetsReqs(reqs, warPool, commit);
+
   const issue = async () => {
     if (!objective.trim()) return;
+    if (reqs.length && !reqsMet) { toast.error("Commit the required forces from theater first."); return; }
     setBusy(true);
+    const finalObjective = objective + buildCommitNote(commit);
     const { error } = await supabase.functions.invoke("potus-ai", {
       body: {
         action: "conflict_order", campaign_id: campaign.id, conflict_id: conflict.id,
-        action_type: actionType, target: conflict.enemy, objective,
+        action_type: actionType, target: conflict.enemy, objective: finalObjective,
+        committed_units: commit,
       },
     });
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Order logged. Resolves on next week advance.");
-    setObjective(""); onChange();
+    setObjective(""); setCommit({}); onChange();
   };
 
   const launchNuke = async () => {
@@ -855,7 +985,6 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
   };
 
 
-  const us = conflict.us_deployed || {};
   const enemy = conflict.enemy_forces || {};
   const allKeys = Array.from(new Set([...Object.keys(us), ...Object.keys(enemy)]));
   const isCeasefire = conflict.status === "ceasefire";
@@ -946,9 +1075,11 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
               className="bg-zinc-950 border-zinc-700 text-zinc-300 font-mono text-sm opacity-70" />
           </div>
           <Textarea value={objective} onChange={e=>setObjective(e.target.value)} rows={3}
-            placeholder="Objective — units committed, target, expected outcome"
+            placeholder="Objective — target, expected outcome"
             className="bg-zinc-950 border-zinc-700 text-zinc-100 font-mono text-sm" />
-          <Button onClick={issue} disabled={busy || !objective.trim()}
+          <ForceCommit reqs={reqs} pool={warPool} value={commit} onChange={setCommit}
+            poolLabel="from theater deployment" />
+          <Button onClick={issue} disabled={busy || !objective.trim() || (reqs.length > 0 && !reqsMet)}
             className="w-full bg-red-700 hover:bg-red-600 text-white font-bold">
             {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Crosshair className="w-4 h-4 mr-2" />}
             {isCeasefire ? "BREAK CEASEFIRE & ISSUE ORDER" : "ISSUE ORDER (resolves on next week)"}

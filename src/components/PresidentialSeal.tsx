@@ -43,9 +43,6 @@ export const PresidentialSeal = ({ className = "w-16 h-16" }: Props) => {
           })}
         </g>
 
-        <text x="51" y="56" textAnchor="middle" fontSize="9" fontWeight="900" fill="url(#seal-gold)" fontFamily="Georgia, serif" letterSpacing="1">
-          POTUS
-        </text>
       </svg>
     </div>
   );
