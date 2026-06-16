@@ -920,19 +920,31 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
   const [busy, setBusy] = useState(false);
   const [nukeBusy, setNukeBusy] = useState(false);
 
+  const [commit, setCommit] = useState<Record<string, number>>({});
+  useEffect(() => { setCommit({}); }, [actionType, conflict?.id]);
+  const reqs = reqsFor(actionType);
+  const us = conflict.us_deployed || {};
+  const warPool: Record<string, number> = {
+    troops: us.troops || 0, tanks: us.tanks || 0, aircraft: us.aircraft || 0, ships: us.ships || 0, submarines: us.submarines || 0,
+  };
+  const reqsMet = !reqs.length || commitMeetsReqs(reqs, warPool, commit);
+
   const issue = async () => {
     if (!objective.trim()) return;
+    if (reqs.length && !reqsMet) { toast.error("Commit the required forces from theater first."); return; }
     setBusy(true);
+    const finalObjective = objective + buildCommitNote(commit);
     const { error } = await supabase.functions.invoke("potus-ai", {
       body: {
         action: "conflict_order", campaign_id: campaign.id, conflict_id: conflict.id,
-        action_type: actionType, target: conflict.enemy, objective,
+        action_type: actionType, target: conflict.enemy, objective: finalObjective,
+        committed_units: commit,
       },
     });
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Order logged. Resolves on next week advance.");
-    setObjective(""); onChange();
+    setObjective(""); setCommit({}); onChange();
   };
 
   const launchNuke = async () => {
