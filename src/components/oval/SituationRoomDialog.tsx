@@ -985,7 +985,6 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
   };
 
 
-  const us = conflict.us_deployed || {};
   const enemy = conflict.enemy_forces || {};
   const allKeys = Array.from(new Set([...Object.keys(us), ...Object.keys(enemy)]));
   const isCeasefire = conflict.status === "ceasefire";
