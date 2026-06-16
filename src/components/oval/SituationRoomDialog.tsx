@@ -715,13 +715,22 @@ function CountryActionDialog({ campaign, actor, conflict, secretaryAdvisory, onC
   const [objective, setObjective] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const isSelf = (actor.country || "").toLowerCase() === "united states";
+  const mil = campaign.military_stats || {};
+  const isHostileTrack = !!conflict || intent === "hostile";
+  const reqs = isHostileTrack ? reqsFor(actionType) : [];
+  const pool: Record<string, number> = useMemo(() => {
+    if (conflict) {
+      // war orders pull from theater-deployed forces
+      const us = conflict.us_deployed || {};
+      return { troops: us.troops || 0, tanks: us.tanks || 0, aircraft: us.aircraft || 0, ships: us.ships || 0, submarines: us.submarines || 0 };
+    }
+    // pre-war strikes pull from national stockpile
+    return { troops: mil.troops_deployed || 0, tanks: mil.tanks || 0, aircraft: mil.combat_aircraft || 0, ships: mil.warships || 0, submarines: mil.submarines || 0 };
+  }, [conflict, mil, actionType]);
+  const [commit, setCommit] = useState<Record<string, number>>({});
+  useEffect(() => { setCommit({}); }, [actionType, intent, conflict?.id]);
+  const reqsMet = !reqs.length || commitMeetsReqs(reqs, pool, commit);
 
-  const submit = async () => {
-    if (!objective.trim()) return;
-    setBusy(true);
-    try {
-      if (conflict) {
         const { error } = await supabase.functions.invoke("potus-ai", {
           body: {
             action: "conflict_order", campaign_id: campaign.id, conflict_id: conflict.id,
