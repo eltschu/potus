@@ -731,10 +731,21 @@ function CountryActionDialog({ campaign, actor, conflict, secretaryAdvisory, onC
   useEffect(() => { setCommit({}); }, [actionType, intent, conflict?.id]);
   const reqsMet = !reqs.length || commitMeetsReqs(reqs, pool, commit);
 
+  const isSelf = (actor.country || "").toLowerCase() === "united states";
+
+  const submit = async () => {
+    if (!objective.trim()) return;
+    if (reqs.length && !reqsMet) { toast.error("Commit the required forces first."); return; }
+    setBusy(true);
+    try {
+      const note = buildCommitNote(commit);
+      const finalObjective = objective + note;
+      if (conflict) {
         const { error } = await supabase.functions.invoke("potus-ai", {
           body: {
             action: "conflict_order", campaign_id: campaign.id, conflict_id: conflict.id,
-            action_type: actionType, target: actor.country, objective,
+            action_type: actionType, target: actor.country, objective: finalObjective,
+            committed_units: commit,
           },
         });
         if (error) throw error;
@@ -743,8 +754,8 @@ function CountryActionDialog({ campaign, actor, conflict, secretaryAdvisory, onC
         const { error } = await supabase.functions.invoke("potus-ai", {
           body: {
             action: "military_action", campaign_id: campaign.id,
-            action_type: actionType, target: actor.country, objective,
-            intent,
+            action_type: actionType, target: actor.country, objective: finalObjective,
+            intent, committed_units: commit,
           },
         });
         if (error) throw error;
