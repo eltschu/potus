@@ -818,7 +818,11 @@ function CountryActionDialog({ campaign, actor, conflict, secretaryAdvisory, onC
           <Textarea value={objective} onChange={e => setObjective(e.target.value)} rows={4}
             placeholder={intent === "friendly" && !conflict ? "Details — scope, value, partner units…" : "Objective — what are we trying to achieve?"}
             className="bg-zinc-950 border-zinc-700 text-zinc-100 font-mono text-sm" />
-          <Button onClick={submit} disabled={busy || !objective.trim()}
+          {isHostileTrack && (
+            <ForceCommit reqs={reqs} pool={pool} value={commit} onChange={setCommit}
+              poolLabel={conflict ? "from theater deployment" : "from national stockpile"} />
+          )}
+          <Button onClick={submit} disabled={busy || !objective.trim() || (isHostileTrack && !reqsMet)}
             className={`w-full ${
               conflict ? "bg-red-700 hover:bg-red-600"
               : intent === "friendly" ? "bg-emerald-700 hover:bg-emerald-600"
