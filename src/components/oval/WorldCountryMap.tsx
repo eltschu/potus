@@ -6,7 +6,7 @@ const MODERN_GEO = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.js
 
 // Historical world basemaps from aourednik/historical-basemaps (GeoJSON, properties.NAME).
 // We snap the current in-game year to the closest available historical snapshot.
-const HIST_YEARS = [1880, 1900, 1914, 1920, 1930, 1938, 1945, 1960, 1965, 1994, 2000, 2010];
+const HIST_YEARS = [1880, 1900, 1914, 1920, 1930, 1938, 1945, 1960, 1994, 2000, 2010];
 function historicalGeoUrl(year: number): string {
   if (!year || year >= 2015) return MODERN_GEO;
   let best = HIST_YEARS[0];
