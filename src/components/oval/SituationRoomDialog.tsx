@@ -1075,9 +1075,11 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
               className="bg-zinc-950 border-zinc-700 text-zinc-300 font-mono text-sm opacity-70" />
           </div>
           <Textarea value={objective} onChange={e=>setObjective(e.target.value)} rows={3}
-            placeholder="Objective — units committed, target, expected outcome"
+            placeholder="Objective — target, expected outcome"
             className="bg-zinc-950 border-zinc-700 text-zinc-100 font-mono text-sm" />
-          <Button onClick={issue} disabled={busy || !objective.trim()}
+          <ForceCommit reqs={reqs} pool={warPool} value={commit} onChange={setCommit}
+            poolLabel="from theater deployment" />
+          <Button onClick={issue} disabled={busy || !objective.trim() || (reqs.length > 0 && !reqsMet)}
             className="w-full bg-red-700 hover:bg-red-600 text-white font-bold">
             {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Crosshair className="w-4 h-4 mr-2" />}
             {isCeasefire ? "BREAK CEASEFIRE & ISSUE ORDER" : "ISSUE ORDER (resolves on next week)"}
