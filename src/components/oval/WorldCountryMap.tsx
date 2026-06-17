@@ -56,16 +56,20 @@ function tone(actor: Actor | undefined, inWar: boolean, isSelf: boolean): { fill
   return { fill: "hsl(220 8% 22%)", stroke: "hsl(45 80% 50% / 0.4)" };
 }
 
-export const WorldCountryMap = ({ actors, conflicts, onSelect, year }: Props) => {
-  const actorByCountry: Record<string, Actor> = {};
-  for (const a of actors) actorByCountry[(a.country || "").toLowerCase()] = a;
-  const warSet = new Set(
+const WorldCountryMapImpl = ({ actors, conflicts, onSelect, year }: Props) => {
+  const actorByCountry = useMemo(() => {
+    const out: Record<string, Actor> = {};
+    for (const a of actors) out[(a.country || "").toLowerCase()] = a;
+    return out;
+  }, [actors]);
+  const warSet = useMemo(() => new Set(
     conflicts
       .filter((c) => c.status === "active" || c.status === "escalated")
       .map((c) => (c.enemy || "").toLowerCase())
-  );
+  ), [conflicts]);
 
-  const eraAlias = year ? countryAliasesForYear(year) : {};
+  const eraAlias = useMemo(() => (year ? countryAliasesForYear(year) : {}), [year]);
+  const geoUrl = useMemo(() => historicalGeoUrl(year ?? 0), [year]);
 
   return (
     <div className="w-full bg-zinc-950 border border-zinc-800 rounded p-2">
