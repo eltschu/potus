@@ -4962,7 +4962,7 @@ A${i+1}: ${t.answer || "(no answer / dodged the question)"}`
     } } },
   });
 
-  const delta = clamp(Math.round(result.approval_delta || 0), -5, 5);
+  const delta = clamp(Math.round(result.approval_delta || 0), -3, 5);
   if (delta !== 0) {
     const newApp = clamp((c.approval || 50) + delta, 0, 100);
     await supabase.from("campaigns").update({ approval: newApp }).eq("id", campaign_id);
