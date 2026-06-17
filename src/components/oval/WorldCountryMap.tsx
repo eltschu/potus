@@ -132,3 +132,5 @@ const WorldCountryMapImpl = ({ actors, conflicts, onSelect, year }: Props) => {
     </div>
   );
 };
+
+export const WorldCountryMap = memo(WorldCountryMapImpl);
