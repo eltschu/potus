@@ -4937,7 +4937,7 @@ A${i+1}: ${t.answer || "(no answer / dodged the question)"}`
     { role: "system", content: `You evaluate a presidential press conference. Produce:
 1. A short anchor-style WRAP (2-3 sentences, neutral newsroom tone).
 2. 5 VOTER BLOC reactions — each one a different demographic/region voter (like "Suburban mom from Ohio", "Union steelworker, Pittsburgh", "Tech worker, Bay Area", "Rural farmer, Iowa", "Gen Z college student"). Each reaction 1-2 sentences in their own voice, reacting specifically to what the ${leaderTitle} said.
-3. An approval_delta integer between -5 and +5 reflecting how the conference landed (dodging, vagueness, gaffes hurt; clarity, conviction, specifics help).` },
+3. An approval_delta integer between -3 and +5 reflecting how the conference landed. Be GENEROUS: any reasonably coherent answer should be 0 to +2. Reserve negatives for genuinely bad performance (clear gaffe, outright dodging every question, factually wrong claim, hostile to the press). Most conferences should land +1 to +3.` },
     { role: "user", content: `${leaderTitle} ${c.president_name} held a press conference. Transcript:\n\n${transcriptStr}\n\nEvaluate.` },
   ], {
     tool: { type: "function", function: { name: "reactions", parameters: {
