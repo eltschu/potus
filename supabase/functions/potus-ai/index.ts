@@ -2343,7 +2343,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     if (!cf) continue;
     const newUsDeployed = mergeAdd(mergeSub(cf.us_deployed, cu.us_equipment_lost), cu.us_reinforcements);
     const newEnemyForces = mergeSub(cf.enemy_forces, cu.enemy_equipment_lost);
-    addStock(cu.us_equipment_lost, -1);
+    // us_equipment_lost is already debited at commit; only reinforcements come from stockpile.
     addStock(cu.us_reinforcements, -1);
     // Apply joining_actors to allies / enemy_allies
     const newAllies = Array.isArray(cf.allies) ? [...cf.allies] : [];
