@@ -14,6 +14,49 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+// Scripted history beats — when the in-game year matches a real-world flashpoint,
+// the weekly tick injects a hint so the AI surfaces it as a player decision.
+// Keyed roughly by year window; returns one beat per (year, week) so it doesn't
+// fire every single tick.
+function scriptedHistoricalBeat(year: number, week: number): string | null {
+  const beats: Array<{ y: [number, number]; weekMod?: number; text: string }> = [
+    { y: [1861, 1861], text: "Fort Sumter has been fired upon. Demand the player choose: full mobilization, blockade only, or negotiate to preserve the Union." },
+    { y: [1862, 1862], text: "Slavery is splitting the cabinet. Surface a decision: issue an Emancipation Proclamation now, or wait for a Union battlefield win." },
+    { y: [1914, 1914], text: "Archduke assassinated. Europe is mobilizing. Surface a decision: declare neutrality, mediate, or quietly arm the Entente." },
+    { y: [1917, 1917], text: "Zimmermann Telegram intercepted. Surface a decision: declare war on Germany, sever ties only, or publish and wait." },
+    { y: [1933, 1934], weekMod: 6, text: "Banks failing nationwide. Surface a decision: declare a bank holiday + emergency banking act, nationalize the worst, or let the market clear." },
+    { y: [1939, 1941], weekMod: 8, text: "Europe at war. Surface a decision: Lend-Lease to Britain/USSR, isolationist stance, or covert escalation." },
+    { y: [1945, 1945], text: "Trinity test succeeded. Surface a decision: drop the bomb on Japan, demonstrate it offshore, or invade with conventional forces (est. 500k US casualties)." },
+    { y: [1947, 1949], weekMod: 10, text: "Stalin blockades West Berlin. Surface a decision: airlift, armored convoy through the corridor, or cede West Berlin." },
+    { y: [1950, 1950], text: "North Korea invades South. Surface a decision: full UN intervention, advisors only, or accept the new border." },
+    { y: [1961, 1961], text: "East Germany begins the Berlin Wall. Surface a decision: tear it down with tanks, formal protest only, or push for German reunification (risks war with USSR)." },
+    { y: [1962, 1962], text: "Soviet missiles photographed in Cuba. Surface a decision: airstrike + invasion, naval quarantine, or secret missile swap (Turkey for Cuba)." },
+    { y: [1963, 1965], weekMod: 12, text: "Vietnam advisors taking fire. Surface a decision: escalate to ground combat troops, advisors only, or full withdrawal." },
+    { y: [1968, 1968], text: "Tet Offensive. Surface a decision: surge 200k more troops, Vietnamization, or unilateral withdrawal." },
+    { y: [1973, 1974], weekMod: 12, text: "OPEC oil embargo. Surface a decision: strategic petroleum reserve + price controls, military pressure on Saudi, or pivot hard to domestic drilling/nuclear." },
+    { y: [1979, 1980], weekMod: 4, text: "American hostages held in Tehran. Surface a decision: military rescue (Eagle Claw), sustained sanctions, or negotiate via Algeria." },
+    { y: [1983, 1983], text: "Soviet shootdown of KAL 007. Surface a decision: sever all Soviet ties, sanction only, or use to push arms-control talks." },
+    { y: [1989, 1990], weekMod: 8, text: "Berlin Wall is falling. Surface a decision: push for full German reunification inside NATO, neutral unified Germany, or status quo (risks alienating Gorbachev OR the West)." },
+    { y: [1990, 1991], weekMod: 6, text: "Saddam invades Kuwait. Surface a decision: Desert Storm coalition, sanctions only, or accept new Iraqi borders." },
+    { y: [1991, 1991], text: "USSR is collapsing. Surface a decision: aggressively expand NATO east, Marshall-Plan-style aid to Russia, or hands-off." },
+    { y: [1994, 1994], text: "Rwandan genocide unfolding. Surface a decision: lead UN intervention, evacuate westerners only, or push African Union to act." },
+    { y: [1999, 1999], text: "Serb forces ethnically cleansing Kosovo. Surface a decision: NATO airstrikes, ground invasion, or diplomatic pressure only." },
+    { y: [2001, 2001], text: "9/11 attacks. Surface a decision: invade Afghanistan, special-ops + drone campaign, or treat as criminal investigation." },
+    { y: [2003, 2003], text: "WMD case for Iraq is shaky. Surface a decision: invade anyway, continued inspections, or pivot fully to Afghanistan." },
+    { y: [2008, 2009], weekMod: 4, text: "Financial system in freefall. Surface a decision: TARP bailouts, nationalize the banks, or let them fail and rebuild." },
+    { y: [2011, 2011], text: "Arab Spring + Bin Laden located in Pakistan. Surface a decision: SEAL raid, drone strike, or coordinate with Pakistan." },
+    { y: [2014, 2014], text: "Russia annexes Crimea. Surface a decision: arm Ukraine now, sanctions only, or accept the annexation to preserve the broader relationship." },
+    { y: [2022, 2022], text: "Russia invades Ukraine in full. Surface a decision: maximum weapons + intel + no-fly zone debate, weapons only, or push hard for ceasefire on current lines." },
+  ];
+  for (const b of beats) {
+    if (year >= b.y[0] && year <= b.y[1]) {
+      if (b.weekMod && (week % b.weekMod) !== 1) continue;
+      return b.text;
+    }
+  }
+  return null;
+}
+
 // Groq (OpenAI-compatible) — used for ALL AI calls
 // llama-3.3-70b for complex/structured tasks (advance_week, seeding, tool calls)
 // llama-3.1-8b-instant for lightweight conversational replies — ~5x faster, far cheaper
