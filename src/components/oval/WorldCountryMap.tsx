@@ -85,7 +85,7 @@ const WorldCountryMapImpl = ({ actors, conflicts, onSelect, year }: Props) => {
         height={440}
         style={{ width: "100%", height: "auto" }}
       >
-        <Geographies geography={historicalGeoUrl(year ?? 0)}>
+        <Geographies geography={geoUrl}>
           {({ geographies }) =>
             geographies.map((geo) => {
               const raw = (geo.properties.name || geo.properties.NAME || geo.properties.name_en || "") as string;
