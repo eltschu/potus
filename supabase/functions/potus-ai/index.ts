@@ -14,6 +14,49 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+// Scripted history beats — when the in-game year matches a real-world flashpoint,
+// the weekly tick injects a hint so the AI surfaces it as a player decision.
+// Keyed roughly by year window; returns one beat per (year, week) so it doesn't
+// fire every single tick.
+function scriptedHistoricalBeat(year: number, week: number): string | null {
+  const beats: Array<{ y: [number, number]; weekMod?: number; text: string }> = [
+    { y: [1861, 1861], text: "Fort Sumter has been fired upon. Demand the player choose: full mobilization, blockade only, or negotiate to preserve the Union." },
+    { y: [1862, 1862], text: "Slavery is splitting the cabinet. Surface a decision: issue an Emancipation Proclamation now, or wait for a Union battlefield win." },
+    { y: [1914, 1914], text: "Archduke assassinated. Europe is mobilizing. Surface a decision: declare neutrality, mediate, or quietly arm the Entente." },
+    { y: [1917, 1917], text: "Zimmermann Telegram intercepted. Surface a decision: declare war on Germany, sever ties only, or publish and wait." },
+    { y: [1933, 1934], weekMod: 6, text: "Banks failing nationwide. Surface a decision: declare a bank holiday + emergency banking act, nationalize the worst, or let the market clear." },
+    { y: [1939, 1941], weekMod: 8, text: "Europe at war. Surface a decision: Lend-Lease to Britain/USSR, isolationist stance, or covert escalation." },
+    { y: [1945, 1945], text: "Trinity test succeeded. Surface a decision: drop the bomb on Japan, demonstrate it offshore, or invade with conventional forces (est. 500k US casualties)." },
+    { y: [1947, 1949], weekMod: 10, text: "Stalin blockades West Berlin. Surface a decision: airlift, armored convoy through the corridor, or cede West Berlin." },
+    { y: [1950, 1950], text: "North Korea invades South. Surface a decision: full UN intervention, advisors only, or accept the new border." },
+    { y: [1961, 1961], text: "East Germany begins the Berlin Wall. Surface a decision: tear it down with tanks, formal protest only, or push for German reunification (risks war with USSR)." },
+    { y: [1962, 1962], text: "Soviet missiles photographed in Cuba. Surface a decision: airstrike + invasion, naval quarantine, or secret missile swap (Turkey for Cuba)." },
+    { y: [1963, 1965], weekMod: 12, text: "Vietnam advisors taking fire. Surface a decision: escalate to ground combat troops, advisors only, or full withdrawal." },
+    { y: [1968, 1968], text: "Tet Offensive. Surface a decision: surge 200k more troops, Vietnamization, or unilateral withdrawal." },
+    { y: [1973, 1974], weekMod: 12, text: "OPEC oil embargo. Surface a decision: strategic petroleum reserve + price controls, military pressure on Saudi, or pivot hard to domestic drilling/nuclear." },
+    { y: [1979, 1980], weekMod: 4, text: "American hostages held in Tehran. Surface a decision: military rescue (Eagle Claw), sustained sanctions, or negotiate via Algeria." },
+    { y: [1983, 1983], text: "Soviet shootdown of KAL 007. Surface a decision: sever all Soviet ties, sanction only, or use to push arms-control talks." },
+    { y: [1989, 1990], weekMod: 8, text: "Berlin Wall is falling. Surface a decision: push for full German reunification inside NATO, neutral unified Germany, or status quo (risks alienating Gorbachev OR the West)." },
+    { y: [1990, 1991], weekMod: 6, text: "Saddam invades Kuwait. Surface a decision: Desert Storm coalition, sanctions only, or accept new Iraqi borders." },
+    { y: [1991, 1991], text: "USSR is collapsing. Surface a decision: aggressively expand NATO east, Marshall-Plan-style aid to Russia, or hands-off." },
+    { y: [1994, 1994], text: "Rwandan genocide unfolding. Surface a decision: lead UN intervention, evacuate westerners only, or push African Union to act." },
+    { y: [1999, 1999], text: "Serb forces ethnically cleansing Kosovo. Surface a decision: NATO airstrikes, ground invasion, or diplomatic pressure only." },
+    { y: [2001, 2001], text: "9/11 attacks. Surface a decision: invade Afghanistan, special-ops + drone campaign, or treat as criminal investigation." },
+    { y: [2003, 2003], text: "WMD case for Iraq is shaky. Surface a decision: invade anyway, continued inspections, or pivot fully to Afghanistan." },
+    { y: [2008, 2009], weekMod: 4, text: "Financial system in freefall. Surface a decision: TARP bailouts, nationalize the banks, or let them fail and rebuild." },
+    { y: [2011, 2011], text: "Arab Spring + Bin Laden located in Pakistan. Surface a decision: SEAL raid, drone strike, or coordinate with Pakistan." },
+    { y: [2014, 2014], text: "Russia annexes Crimea. Surface a decision: arm Ukraine now, sanctions only, or accept the annexation to preserve the broader relationship." },
+    { y: [2022, 2022], text: "Russia invades Ukraine in full. Surface a decision: maximum weapons + intel + no-fly zone debate, weapons only, or push hard for ceasefire on current lines." },
+  ];
+  for (const b of beats) {
+    if (year >= b.y[0] && year <= b.y[1]) {
+      if (b.weekMod && (week % b.weekMod) !== 1) continue;
+      return b.text;
+    }
+  }
+  return null;
+}
+
 // Groq (OpenAI-compatible) — used for ALL AI calls
 // llama-3.3-70b for complex/structured tasks (advance_week, seeding, tool calls)
 // llama-3.1-8b-instant for lightweight conversational replies — ~5x faster, far cheaper
@@ -1581,9 +1624,10 @@ GAME CONTEXT IS COMPREHENSIVE: You receive STATS, MIL stockpiles, CONGRESS postu
 
   const startYear = (c as any).start_year || 2026;
   const inGameYear = startYear + Math.floor(Math.max(0, ((c.current_week || 1) - 1)) / 52);
+  const scriptedBeat = scriptedHistoricalBeat(inGameYear, week);
   const userMsg = `
 PRESIDENT: ${c.president_name} (${c.party}, ${c.home_state})
-IN-GAME YEAR: ${inGameYear} (campaign started ${startYear}) — keep ALL references era-accurate.
+IN-GAME YEAR: ${inGameYear} (campaign started ${startYear}) — keep ALL references era-accurate.${scriptedBeat ? `\nSCRIPTED HISTORY BEAT (you MUST surface this as an inbox_message or active_event this week, framed as a player decision): ${scriptedBeat}` : ""}
 WEEK ${week} TERM ${c.term_number} W${termWeek}/${TERM_WEEKS}
 APPROVAL ${c.approval} STAB ${c.party_stability}
 STATS: ${JSON.stringify(c.stats)}
@@ -2153,7 +2197,9 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       summary: description,
       updated_at: new Date().toISOString(),
     }).eq("id", cf.id);
-    addStock(usEqLost, -1);
+    // NOTE: deployed losses are NOT also subtracted from national stockpile —
+    // those units were already debited at commit time. Surviving units flow
+    // back into the stockpile when the conflict ends (see addStock(...,+1) below).
     recordEnemy(cf.enemy, enEqLost, enKia);
     forcedEnemyCasualties += usKia;
     forcedEnemyReadinessDelta += success ? -0.8 : -0.2;
@@ -2256,7 +2302,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       deployed_delta: r.us_equipment_lost || {},
       enemy_delta: r.enemy_equipment_lost || {},
     }).eq("id", pending.id);
-    addStock(r.us_equipment_lost, -1);
+    // deployed losses tracked inside the conflict; stockpile is debited at commit, not again here.
     // Apply losses to that conflict
     const { data: cf } = await supabase.from("conflicts").select("*").eq("id", pending.conflict_id).single();
     if (cf) {
@@ -2316,7 +2362,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       us_casualties: usKia, enemy_casualties: enKia,
       deployed_delta: usEqLost, enemy_delta: enEqLost,
     }).eq("id", p.id);
-    addStock(usEqLost, -1);
+    // deployed losses already debited from stockpile at commit; don't double-count.
     recordEnemy(cf.enemy, enEqLost, enKia);
     await supabase.from("conflicts").update({
       us_casualties: cf.us_casualties + usKia,
@@ -2341,7 +2387,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     if (!cf) continue;
     const newUsDeployed = mergeAdd(mergeSub(cf.us_deployed, cu.us_equipment_lost), cu.us_reinforcements);
     const newEnemyForces = mergeSub(cf.enemy_forces, cu.enemy_equipment_lost);
-    addStock(cu.us_equipment_lost, -1);
+    // us_equipment_lost is already debited at commit; only reinforcements come from stockpile.
     addStock(cu.us_reinforcements, -1);
     // Apply joining_actors to allies / enemy_allies
     const newAllies = Array.isArray(cf.allies) ? [...cf.allies] : [];
@@ -2555,7 +2601,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
         }).eq("id", cf.id);
         cf.us_casualties = forceNumber(cf.us_casualties) + usKia;
         cf.us_deployed = mergeSub(cf.us_deployed, usEqLost);
-        addStock(usEqLost, -1);
+        // already debited at commit time; do not double-debit ally-op losses from stockpile.
         forcedEnemyCasualties += usKia;
         forcedEnemySupportDelta += supDelta;
         allySummaries.push(`${name} (with ${cf.enemy}) ran a ${op}: ${success ? "hit" : "limited"}, US KIA ${usKia}.`);
@@ -4935,7 +4981,7 @@ A${i+1}: ${t.answer || "(no answer / dodged the question)"}`
     { role: "system", content: `You evaluate a presidential press conference. Produce:
 1. A short anchor-style WRAP (2-3 sentences, neutral newsroom tone).
 2. 5 VOTER BLOC reactions — each one a different demographic/region voter (like "Suburban mom from Ohio", "Union steelworker, Pittsburgh", "Tech worker, Bay Area", "Rural farmer, Iowa", "Gen Z college student"). Each reaction 1-2 sentences in their own voice, reacting specifically to what the ${leaderTitle} said.
-3. An approval_delta integer between -5 and +5 reflecting how the conference landed (dodging, vagueness, gaffes hurt; clarity, conviction, specifics help).` },
+3. An approval_delta integer between -3 and +5 reflecting how the conference landed. Be GENEROUS: any reasonably coherent answer should be 0 to +2. Reserve negatives for genuinely bad performance (clear gaffe, outright dodging every question, factually wrong claim, hostile to the press). Most conferences should land +1 to +3.` },
     { role: "user", content: `${leaderTitle} ${c.president_name} held a press conference. Transcript:\n\n${transcriptStr}\n\nEvaluate.` },
   ], {
     tool: { type: "function", function: { name: "reactions", parameters: {
@@ -4960,7 +5006,7 @@ A${i+1}: ${t.answer || "(no answer / dodged the question)"}`
     } } },
   });
 
-  const delta = clamp(Math.round(result.approval_delta || 0), -5, 5);
+  const delta = clamp(Math.round(result.approval_delta || 0), -3, 5);
   if (delta !== 0) {
     const newApp = clamp((c.approval || 50) + delta, 0, 100);
     await supabase.from("campaigns").update({ approval: newApp }).eq("id", campaign_id);
