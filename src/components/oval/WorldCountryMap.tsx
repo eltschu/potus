@@ -1,3 +1,4 @@
+import { memo, useMemo } from "react";
 import { ComposableMap, Geographies, Geography } from "react-simple-maps";
 import { countryAliasesForYear } from "@/lib/eras";
 
