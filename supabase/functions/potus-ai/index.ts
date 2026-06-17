@@ -2153,7 +2153,9 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       summary: description,
       updated_at: new Date().toISOString(),
     }).eq("id", cf.id);
-    addStock(usEqLost, -1);
+    // NOTE: deployed losses are NOT also subtracted from national stockpile —
+    // those units were already debited at commit time. Surviving units flow
+    // back into the stockpile when the conflict ends (see addStock(...,+1) below).
     recordEnemy(cf.enemy, enEqLost, enKia);
     forcedEnemyCasualties += usKia;
     forcedEnemyReadinessDelta += success ? -0.8 : -0.2;
