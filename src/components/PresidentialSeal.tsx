@@ -43,6 +43,13 @@ export const PresidentialSeal = ({ className = "w-16 h-16" }: Props) => {
           })}
         </g>
 
+        {/* micro center star */}
+        <polygon
+          points="51,47.5 52.18,50.78 55.65,50.78 52.83,52.82 53.92,56.1 51,54.1 48.08,56.1 49.17,52.82 46.35,50.78 49.82,50.78"
+          fill="#FFFFFF"
+          stroke="#FFD96B"
+          strokeWidth="0.25"
+        />
       </svg>
     </div>
   );
