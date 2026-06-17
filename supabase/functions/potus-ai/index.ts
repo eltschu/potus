@@ -1581,9 +1581,10 @@ GAME CONTEXT IS COMPREHENSIVE: You receive STATS, MIL stockpiles, CONGRESS postu
 
   const startYear = (c as any).start_year || 2026;
   const inGameYear = startYear + Math.floor(Math.max(0, ((c.current_week || 1) - 1)) / 52);
+  const scriptedBeat = scriptedHistoricalBeat(inGameYear, week);
   const userMsg = `
 PRESIDENT: ${c.president_name} (${c.party}, ${c.home_state})
-IN-GAME YEAR: ${inGameYear} (campaign started ${startYear}) — keep ALL references era-accurate.
+IN-GAME YEAR: ${inGameYear} (campaign started ${startYear}) — keep ALL references era-accurate.${scriptedBeat ? `\nSCRIPTED HISTORY BEAT (you MUST surface this as an inbox_message or active_event this week, framed as a player decision): ${scriptedBeat}` : ""}
 WEEK ${week} TERM ${c.term_number} W${termWeek}/${TERM_WEEKS}
 APPROVAL ${c.approval} STAB ${c.party_stability}
 STATS: ${JSON.stringify(c.stats)}
