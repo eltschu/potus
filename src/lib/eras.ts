@@ -46,8 +46,14 @@ export type EraYear = {
 
 export const ERA_YEARS: EraYear[] = [
   { year: 2026, label: "Present Day", blurb: "AI, China, populism. The world you actually live in.", premium: false },
+  { year: 1861, label: "Civil War", blurb: "Lincoln just inaugurated. The Union is breaking.", premium: true },
+  { year: 1914, label: "Great War", blurb: "Europe sleepwalks into the trenches.", premium: true },
+  { year: 1933, label: "Great Depression", blurb: "Banks failing. 25% unemployment. The New Deal begins.", premium: true },
   { year: 1945, label: "Atomic Dawn", blurb: "WWII ends. The bomb. UN founded. Cold War begins.", premium: true },
-  { year: 1963, label: "Camelot Era", blurb: "Space race, Civil Rights, Vietnam, Cuba.", premium: true },
+  { year: 1962, label: "Camelot Era", blurb: "Space race, Civil Rights, Vietnam, Cuba.", premium: true },
+  { year: 1969, label: "Vietnam Quagmire", blurb: "Tet aftermath. Moon landing. Silent majority.", premium: true },
+  { year: 1979, label: "Malaise", blurb: "Iran hostages, gas lines, stagflation.", premium: true },
+  { year: 1989, label: "Wall Falls", blurb: "Berlin Wall, Tiananmen, Soviet collapse imminent.", premium: true },
   { year: 1991, label: "End of History", blurb: "Soviet Union collapses. America unrivaled.", premium: true },
   { year: 2001, label: "Age of Terror", blurb: "Dotcom bust. Bin Laden. Two wars on the horizon.", premium: true },
 ];
