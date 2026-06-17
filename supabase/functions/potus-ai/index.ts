@@ -2557,7 +2557,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
         }).eq("id", cf.id);
         cf.us_casualties = forceNumber(cf.us_casualties) + usKia;
         cf.us_deployed = mergeSub(cf.us_deployed, usEqLost);
-        addStock(usEqLost, -1);
+        // already debited at commit time; do not double-debit ally-op losses from stockpile.
         forcedEnemyCasualties += usKia;
         forcedEnemySupportDelta += supDelta;
         allySummaries.push(`${name} (with ${cf.enemy}) ran a ${op}: ${success ? "hit" : "limited"}, US KIA ${usKia}.`);
