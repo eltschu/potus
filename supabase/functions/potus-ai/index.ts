@@ -2258,7 +2258,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       deployed_delta: r.us_equipment_lost || {},
       enemy_delta: r.enemy_equipment_lost || {},
     }).eq("id", pending.id);
-    addStock(r.us_equipment_lost, -1);
+    // deployed losses tracked inside the conflict; stockpile is debited at commit, not again here.
     // Apply losses to that conflict
     const { data: cf } = await supabase.from("conflicts").select("*").eq("id", pending.conflict_id).single();
     if (cf) {
