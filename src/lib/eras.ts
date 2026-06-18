@@ -52,7 +52,10 @@ export type EraYear = {
 
 export const ERA_YEARS: EraYear[] = [
   { year: 2026, label: "Present Day", blurb: "AI, China, populism. The world you actually live in.", premium: false },
+  { year: 1789, label: "Founding Era", blurb: "Washington's republic. France in revolution.", premium: true },
+  { year: 1845, label: "Manifest Destiny", blurb: "Polk eyes Mexico, Oregon, California.", premium: true },
   { year: 1861, label: "Civil War", blurb: "Lincoln just inaugurated. The Union is breaking.", premium: true },
+  { year: 1898, label: "Spanish-American War", blurb: "Remember the Maine. America becomes an empire.", premium: true },
   { year: 1914, label: "Great War", blurb: "Europe sleepwalks into the trenches.", premium: true },
   { year: 1933, label: "Great Depression", blurb: "Banks failing. 25% unemployment. The New Deal begins.", premium: true },
   { year: 1945, label: "Atomic Dawn", blurb: "WWII ends. The bomb. UN founded. Cold War begins.", premium: true },
