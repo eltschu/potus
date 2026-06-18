@@ -16,7 +16,13 @@ export type PotusPreset = {
 };
 
 export const POTUS_PRESETS: PotusPreset[] = [
+  { key: "washington_89", name: "George Washington", shortName: "Washington '89", party: "Independent", state: "Virginia", year: 1789, era: "Founding", emoji: "🗽", blurb: "First president. Set every precedent. Whiskey rebels and Jacobin France await.", approval: 80, cabinetArchetype: "experienced", scenarioKey: "founding" },
+  { key: "jefferson_01", name: "Thomas Jefferson", shortName: "Jefferson 1801", party: "Democratic-Republican", state: "Virginia", year: 1801, era: "Early Republic", emoji: "📜", blurb: "Louisiana Purchase, Barbary pirates, Lewis & Clark.", approval: 62, cabinetArchetype: "mixed", scenarioKey: "early_republic" },
+  { key: "jackson_29", name: "Andrew Jackson", shortName: "Jackson '29", party: "Democratic", state: "Tennessee", year: 1829, era: "Jacksonian", emoji: "🐴", blurb: "Bank War, Trail of Tears, populist firebrand.", approval: 58, cabinetArchetype: "loyalists", scenarioKey: "jacksonian" },
+  { key: "polk_45", name: "James K. Polk", shortName: "Polk '45", party: "Democratic", state: "Tennessee", year: 1845, era: "Manifest Destiny", emoji: "🗺️", blurb: "Mexican War, Oregon Treaty, California gold.", approval: 55, cabinetArchetype: "experienced", scenarioKey: "manifest_destiny" },
   { key: "lincoln_61", name: "Abraham Lincoln", shortName: "Lincoln '61", party: "Republican", state: "Illinois", year: 1861, era: "Civil War", emoji: "🎩", blurb: "Union splintering. Fort Sumter weeks away. Save the republic.", approval: 55, cabinetArchetype: "experienced", scenarioKey: "civil_war" },
+  { key: "grant_69", name: "Ulysses S. Grant", shortName: "Grant '69", party: "Republican", state: "Ohio", year: 1869, era: "Reconstruction", emoji: "🪖", blurb: "Reconstruction South, Gilded Age scandals, KKK suppression.", approval: 60, cabinetArchetype: "loyalists", scenarioKey: "reconstruction" },
+  { key: "mckinley_97", name: "William McKinley", shortName: "McKinley '97", party: "Republican", state: "Ohio", year: 1897, era: "Gilded Age", emoji: "🎩", blurb: "Spanish-American War, annexations, gold standard.", approval: 60, cabinetArchetype: "experienced", scenarioKey: "gilded_age" },
   { key: "tr_01", name: "Theodore Roosevelt", shortName: "TR '01", party: "Republican", state: "New York", year: 1901, era: "Progressive Era", emoji: "🦌", blurb: "McKinley shot. Trustbusters, big stick, the Panama Canal.", approval: 60, cabinetArchetype: "experienced", scenarioKey: "progressive" },
   { key: "wilson_17", name: "Woodrow Wilson", shortName: "Wilson '17", party: "Democratic", state: "New Jersey", year: 1917, era: "Great War", emoji: "🎓", blurb: "Lusitania, Zimmerman, the world at war. Make the world safe for democracy.", approval: 58, cabinetArchetype: "mixed", scenarioKey: "ww1" },
   { key: "fdr_33", name: "Franklin D. Roosevelt", shortName: "FDR '33", party: "Democratic", state: "New York", year: 1933, era: "Great Depression", emoji: "🎩", blurb: "25% unemployment. Banks collapsing. The only thing to fear…", approval: 64, cabinetArchetype: "experienced", scenarioKey: "depression" },
@@ -46,7 +52,10 @@ export type EraYear = {
 
 export const ERA_YEARS: EraYear[] = [
   { year: 2026, label: "Present Day", blurb: "AI, China, populism. The world you actually live in.", premium: false },
+  { year: 1789, label: "Founding Era", blurb: "Washington's republic. France in revolution.", premium: true },
+  { year: 1845, label: "Manifest Destiny", blurb: "Polk eyes Mexico, Oregon, California.", premium: true },
   { year: 1861, label: "Civil War", blurb: "Lincoln just inaugurated. The Union is breaking.", premium: true },
+  { year: 1898, label: "Spanish-American War", blurb: "Remember the Maine. America becomes an empire.", premium: true },
   { year: 1914, label: "Great War", blurb: "Europe sleepwalks into the trenches.", premium: true },
   { year: 1933, label: "Great Depression", blurb: "Banks failing. 25% unemployment. The New Deal begins.", premium: true },
   { year: 1945, label: "Atomic Dawn", blurb: "WWII ends. The bomb. UN founded. Cold War begins.", premium: true },
@@ -65,24 +74,71 @@ export const yearOf = (startYear: number, currentWeek: number) =>
  *  Borders we can't reshape from topojson, but we can rename + merge labels. */
 export function countryAliasesForYear(year: number): Record<string, string> {
   const a: Record<string, string> = {};
-  // USSR existed 1922–1991: render Russia + most ex-Soviet states as "Soviet Union"
-  if (year < 1992) {
-    for (const c of ["Russia", "Ukraine", "Belarus", "Kazakhstan", "Uzbekistan",
-      "Turkmenistan", "Tajikistan", "Kyrgyzstan", "Armenia", "Azerbaijan",
-      "Georgia", "Moldova", "Latvia", "Lithuania", "Estonia"]) a[c] = "Soviet Union";
+  // USSR 1922–1991 / Russian Empire before
+  if (year >= 1922 && year < 1992) {
+    for (const c of ["Russia","Ukraine","Belarus","Kazakhstan","Uzbekistan","Turkmenistan",
+      "Tajikistan","Kyrgyzstan","Armenia","Azerbaijan","Georgia","Moldova",
+      "Latvia","Lithuania","Estonia"]) a[c] = "Soviet Union";
+  } else if (year < 1922) {
+    for (const c of ["Russia","Ukraine","Belarus","Kazakhstan","Uzbekistan","Turkmenistan",
+      "Tajikistan","Kyrgyzstan","Armenia","Azerbaijan","Georgia","Moldova",
+      "Latvia","Lithuania","Estonia","Finland"]) a[c] = "Russian Empire";
   }
   // Divided Germany 1949–1990
   if (year >= 1949 && year < 1990) a["Germany"] = "West Germany";
-  // Czechoslovakia until 1993
-  if (year < 1993) { a["Czechia"] = "Czechoslovakia"; a["Slovakia"] = "Czechoslovakia"; }
-  // Yugoslavia until 1992
-  if (year < 1992) {
+  // Austria-Hungary pre-1918
+  if (year < 1918) {
+    for (const c of ["Austria","Hungary","Czechia","Slovakia","Slovenia","Croatia",
+      "Bosnia and Herz.","Bosnia and Herzegovina"]) a[c] = "Austria-Hungary";
+  }
+  // Ottoman Empire pre-1923
+  if (year < 1923) {
+    for (const c of ["Turkey","Syria","Lebanon","Jordan","Israel","Palestine","Iraq",
+      "Saudi Arabia","Yemen","Bulgaria","Albania","North Macedonia","Greece"]) a[c] = "Ottoman Empire";
+  }
+  // Czechoslovakia 1918–1993
+  if (year >= 1918 && year < 1993) { a["Czechia"] = "Czechoslovakia"; a["Slovakia"] = "Czechoslovakia"; }
+  // Yugoslavia 1918–1992
+  if (year >= 1918 && year < 1992) {
     for (const c of ["Serbia","Croatia","Slovenia","Bosnia and Herz.","Bosnia and Herzegovina",
       "Montenegro","North Macedonia","Kosovo"]) a[c] = "Yugoslavia";
   }
   // Vietnam split 1954–1975
   if (year >= 1954 && year < 1976) a["Vietnam"] = "South Vietnam";
-  // British Empire era — keep UK label (modern), nothing to do
+  // Japanese Empire (Korea/Taiwan pre-1945)
+  if (year < 1945) { a["South Korea"] = "Japan"; a["North Korea"] = "Japan"; a["Taiwan"] = "Japan"; }
+
+  // ===== Colonial Africa & Asia =====
+  if (year < 1960) {
+    // French colonies
+    for (const c of ["Algeria","Tunisia","Morocco","Mauritania","Senegal","Mali","Niger",
+      "Burkina Faso","Côte d'Ivoire","Ivory Coast","Guinea","Benin","Chad",
+      "Central African Rep.","Central African Republic","Republic of the Congo","Congo",
+      "Gabon","Cameroon","Djibouti","Madagascar","Comoros"]) a[c] = "French Empire";
+    // British African colonies
+    for (const c of ["Nigeria","Ghana","Sierra Leone","Gambia","Kenya","Uganda","Tanzania",
+      "Zambia","Zimbabwe","Malawi","Botswana","Lesotho","Eswatini","Swaziland","South Africa",
+      "Sudan","Egypt","Somalia","Cyprus","Malta"]) a[c] = "British Empire";
+  }
+  if (year < 1947) {
+    for (const c of ["India","Pakistan","Bangladesh","Myanmar","Burma","Sri Lanka"]) a[c] = "British Empire";
+  }
+  if (year < 1960) {
+    a["Dem. Rep. Congo"] = "Belgian Congo";
+    a["Democratic Republic of the Congo"] = "Belgian Congo";
+    a["Rwanda"] = "Belgian Congo"; a["Burundi"] = "Belgian Congo";
+  }
+  if (year < 1975) {
+    for (const c of ["Angola","Mozambique","Guinea-Bissau","Cape Verde","Cabo Verde",
+      "São Tomé and Principe","Sao Tome and Principe","East Timor","Timor-Leste"]) a[c] = "Portuguese Empire";
+  }
+  if (year < 1943) { a["Libya"] = "Italian Empire"; a["Eritrea"] = "Italian Empire"; }
+  if (year >= 1936 && year < 1942) a["Ethiopia"] = "Italian Empire";
+  if (year < 1976) a["Western Sahara"] = "Spanish Sahara";
+  if (year < 1949) a["Indonesia"] = "Dutch East Indies";
+  if (year < 1954) { a["Vietnam"] = "French Indochina"; a["Laos"] = "French Indochina"; a["Cambodia"] = "French Indochina"; }
+  if (year < 1946) a["Philippines"] = "U.S. Philippines";
+
   return a;
 }
 
