@@ -65,24 +65,71 @@ export const yearOf = (startYear: number, currentWeek: number) =>
  *  Borders we can't reshape from topojson, but we can rename + merge labels. */
 export function countryAliasesForYear(year: number): Record<string, string> {
   const a: Record<string, string> = {};
-  // USSR existed 1922–1991: render Russia + most ex-Soviet states as "Soviet Union"
-  if (year < 1992) {
-    for (const c of ["Russia", "Ukraine", "Belarus", "Kazakhstan", "Uzbekistan",
-      "Turkmenistan", "Tajikistan", "Kyrgyzstan", "Armenia", "Azerbaijan",
-      "Georgia", "Moldova", "Latvia", "Lithuania", "Estonia"]) a[c] = "Soviet Union";
+  // USSR 1922–1991 / Russian Empire before
+  if (year >= 1922 && year < 1992) {
+    for (const c of ["Russia","Ukraine","Belarus","Kazakhstan","Uzbekistan","Turkmenistan",
+      "Tajikistan","Kyrgyzstan","Armenia","Azerbaijan","Georgia","Moldova",
+      "Latvia","Lithuania","Estonia"]) a[c] = "Soviet Union";
+  } else if (year < 1922) {
+    for (const c of ["Russia","Ukraine","Belarus","Kazakhstan","Uzbekistan","Turkmenistan",
+      "Tajikistan","Kyrgyzstan","Armenia","Azerbaijan","Georgia","Moldova",
+      "Latvia","Lithuania","Estonia","Finland"]) a[c] = "Russian Empire";
   }
   // Divided Germany 1949–1990
   if (year >= 1949 && year < 1990) a["Germany"] = "West Germany";
-  // Czechoslovakia until 1993
-  if (year < 1993) { a["Czechia"] = "Czechoslovakia"; a["Slovakia"] = "Czechoslovakia"; }
-  // Yugoslavia until 1992
-  if (year < 1992) {
+  // Austria-Hungary pre-1918
+  if (year < 1918) {
+    for (const c of ["Austria","Hungary","Czechia","Slovakia","Slovenia","Croatia",
+      "Bosnia and Herz.","Bosnia and Herzegovina"]) a[c] = "Austria-Hungary";
+  }
+  // Ottoman Empire pre-1923
+  if (year < 1923) {
+    for (const c of ["Turkey","Syria","Lebanon","Jordan","Israel","Palestine","Iraq",
+      "Saudi Arabia","Yemen","Bulgaria","Albania","North Macedonia","Greece"]) a[c] = "Ottoman Empire";
+  }
+  // Czechoslovakia 1918–1993
+  if (year >= 1918 && year < 1993) { a["Czechia"] = "Czechoslovakia"; a["Slovakia"] = "Czechoslovakia"; }
+  // Yugoslavia 1918–1992
+  if (year >= 1918 && year < 1992) {
     for (const c of ["Serbia","Croatia","Slovenia","Bosnia and Herz.","Bosnia and Herzegovina",
       "Montenegro","North Macedonia","Kosovo"]) a[c] = "Yugoslavia";
   }
   // Vietnam split 1954–1975
   if (year >= 1954 && year < 1976) a["Vietnam"] = "South Vietnam";
-  // British Empire era — keep UK label (modern), nothing to do
+  // Japanese Empire (Korea/Taiwan pre-1945)
+  if (year < 1945) { a["South Korea"] = "Japan"; a["North Korea"] = "Japan"; a["Taiwan"] = "Japan"; }
+
+  // ===== Colonial Africa & Asia =====
+  if (year < 1960) {
+    // French colonies
+    for (const c of ["Algeria","Tunisia","Morocco","Mauritania","Senegal","Mali","Niger",
+      "Burkina Faso","Côte d'Ivoire","Ivory Coast","Guinea","Benin","Chad",
+      "Central African Rep.","Central African Republic","Republic of the Congo","Congo",
+      "Gabon","Cameroon","Djibouti","Madagascar","Comoros"]) a[c] = "French Empire";
+    // British African colonies
+    for (const c of ["Nigeria","Ghana","Sierra Leone","Gambia","Kenya","Uganda","Tanzania",
+      "Zambia","Zimbabwe","Malawi","Botswana","Lesotho","Eswatini","Swaziland","South Africa",
+      "Sudan","Egypt","Somalia","Cyprus","Malta"]) a[c] = "British Empire";
+  }
+  if (year < 1947) {
+    for (const c of ["India","Pakistan","Bangladesh","Myanmar","Burma","Sri Lanka"]) a[c] = "British Empire";
+  }
+  if (year < 1960) {
+    a["Dem. Rep. Congo"] = "Belgian Congo";
+    a["Democratic Republic of the Congo"] = "Belgian Congo";
+    a["Rwanda"] = "Belgian Congo"; a["Burundi"] = "Belgian Congo";
+  }
+  if (year < 1975) {
+    for (const c of ["Angola","Mozambique","Guinea-Bissau","Cape Verde","Cabo Verde",
+      "São Tomé and Principe","Sao Tome and Principe","East Timor","Timor-Leste"]) a[c] = "Portuguese Empire";
+  }
+  if (year < 1943) { a["Libya"] = "Italian Empire"; a["Eritrea"] = "Italian Empire"; }
+  if (year >= 1936 && year < 1942) a["Ethiopia"] = "Italian Empire";
+  if (year < 1976) a["Western Sahara"] = "Spanish Sahara";
+  if (year < 1949) a["Indonesia"] = "Dutch East Indies";
+  if (year < 1954) { a["Vietnam"] = "French Indochina"; a["Laos"] = "French Indochina"; a["Cambodia"] = "French Indochina"; }
+  if (year < 1946) a["Philippines"] = "U.S. Philippines";
+
   return a;
 }
 
