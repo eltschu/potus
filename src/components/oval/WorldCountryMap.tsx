@@ -43,6 +43,7 @@ interface Props {
   conflicts: Conflict[];
   onSelect: (country: string, actor: Actor | undefined) => void;
   year?: number;
+  flags?: Record<string, any>;
 }
 
 function tone(actor: Actor | undefined, inWar: boolean, isSelf: boolean): { fill: string; stroke: string } {
