@@ -72,7 +72,7 @@ export const yearOf = (startYear: number, currentWeek: number) =>
 
 /** Map modern country names → era-appropriate name for a given year.
  *  Borders we can't reshape from topojson, but we can rename + merge labels. */
-export function countryAliasesForYear(year: number): Record<string, string> {
+export function countryAliasesForYear(year: number, flags: Record<string, any> = {}): Record<string, string> {
   const a: Record<string, string> = {};
   // USSR 1922–1991 / Russian Empire before
   if (year >= 1922 && year < 1992) {
