@@ -85,7 +85,15 @@ export function countryAliasesForYear(year: number, flags: Record<string, any> =
       "Latvia","Lithuania","Estonia","Finland"]) a[c] = "Russian Empire";
   }
   // Divided Germany 1949–1990
-  if (year >= 1949 && year < 1990) a["Germany"] = "West Germany";
+  // Divided Germany 1949–1990 unless player unified early; or stays divided/east-led per flag.
+  const gStatus = flags.germany_status as string | undefined; // "unified" | "divided" | "soviet"
+  if (gStatus === "unified" && year >= 1945) {
+    a["Germany"] = "Germany";
+  } else if (gStatus === "soviet" && year >= 1945) {
+    a["Germany"] = "East Germany (Soviet)";
+  } else if (year >= 1949 && year < 1990) {
+    a["Germany"] = "West Germany";
+  }
   // Austria-Hungary pre-1918
   if (year < 1918) {
     for (const c of ["Austria","Hungary","Czechia","Slovakia","Slovenia","Croatia",
