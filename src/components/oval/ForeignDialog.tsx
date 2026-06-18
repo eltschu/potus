@@ -150,6 +150,7 @@ export const ForeignDialog = ({ campaign, onClose, autoOpenSender }: any) => {
                   actors={actors.filter(a => a.kind === "country").map(a => ({ country: a.country, relation: a.relation, stance: a.stance }))}
                   conflicts={conflicts}
                   year={(campaign.start_year || 2026) + Math.floor(Math.max(0, (campaign.current_week || 1) - 1) / 52)}
+                  flags={((campaign as any).mods) || {}}
                   onSelect={(_c, a) => {
                     if (!a) return;
                     const full = actors.find(x => (x.country || "").toLowerCase() === (a.country || "").toLowerCase());
