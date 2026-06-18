@@ -69,7 +69,7 @@ const WorldCountryMapImpl = ({ actors, conflicts, onSelect, year, flags }: Props
       .map((c) => (c.enemy || "").toLowerCase())
   ), [conflicts]);
 
-  const eraAlias = useMemo(() => (year ? countryAliasesForYear(year) : {}), [year]);
+  const eraAlias = useMemo(() => (year ? countryAliasesForYear(year, flags || {}) : {}), [year, flags]);
   const geoUrl = useMemo(() => historicalGeoUrl(year ?? 0), [year]);
 
   return (
