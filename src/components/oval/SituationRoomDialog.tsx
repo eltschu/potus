@@ -557,7 +557,7 @@ function WorldMapPanel({ campaign, actors, conflicts, actions, secretaryAdvisory
           </div>
           <div className="text-[10px] text-zinc-500">click a nation to order operations</div>
         </div>
-        <WorldCountryMap actors={actors} conflicts={conflicts} onSelect={handleSelect} year={(campaign.start_year || 2026) + Math.floor(Math.max(0, (campaign.current_week || 1) - 1) / 52)} />
+        <WorldCountryMap actors={actors} conflicts={conflicts} onSelect={handleSelect} year={(campaign.start_year || 2026) + Math.floor(Math.max(0, (campaign.current_week || 1) - 1) / 52)} flags={((campaign as any).mods) || {}} />
       </div>
 
       <div>

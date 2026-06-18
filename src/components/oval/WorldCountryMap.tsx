@@ -43,6 +43,7 @@ interface Props {
   conflicts: Conflict[];
   onSelect: (country: string, actor: Actor | undefined) => void;
   year?: number;
+  flags?: Record<string, any>;
 }
 
 function tone(actor: Actor | undefined, inWar: boolean, isSelf: boolean): { fill: string; stroke: string } {
@@ -56,7 +57,7 @@ function tone(actor: Actor | undefined, inWar: boolean, isSelf: boolean): { fill
   return { fill: "hsl(220 8% 22%)", stroke: "hsl(45 80% 50% / 0.4)" };
 }
 
-const WorldCountryMapImpl = ({ actors, conflicts, onSelect, year }: Props) => {
+const WorldCountryMapImpl = ({ actors, conflicts, onSelect, year, flags }: Props) => {
   const actorByCountry = useMemo(() => {
     const out: Record<string, Actor> = {};
     for (const a of actors) out[(a.country || "").toLowerCase()] = a;
@@ -68,7 +69,7 @@ const WorldCountryMapImpl = ({ actors, conflicts, onSelect, year }: Props) => {
       .map((c) => (c.enemy || "").toLowerCase())
   ), [conflicts]);
 
-  const eraAlias = useMemo(() => (year ? countryAliasesForYear(year) : {}), [year]);
+  const eraAlias = useMemo(() => (year ? countryAliasesForYear(year, flags || {}) : {}), [year, flags]);
   const geoUrl = useMemo(() => historicalGeoUrl(year ?? 0), [year]);
 
   return (
