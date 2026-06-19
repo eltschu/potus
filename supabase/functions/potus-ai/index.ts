@@ -3029,6 +3029,143 @@ ${(members || []).map((m: any) => `- ${m.role}: ${m.name} (${m.persona})`).join(
   return { ok: true, result };
 }
 
+// ============ CONGRESS — BILLS ============
+async function congressGenerateBills(supabase: any, payload: any) {
+  const { campaign_id } = payload;
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  if (!c) throw new Error("Campaign not found");
+
+  const { data: existing } = await supabase.from("bills")
+    .select("id").eq("campaign_id", campaign_id).eq("week_proposed", c.current_week);
+  if ((existing?.length ?? 0) > 0) return { ok: true, generated: 0 };
+
+  const cong = { ...defaultCongress(), ...(c.congress_detail || {}) };
+  const { data: leaders } = await supabase.from("cabinet_members")
+    .select("name, role, persona, approval")
+    .eq("campaign_id", campaign_id)
+    .in("role", ["Speaker of the House","Senate Majority Leader","Senate Minority Leader"]);
+
+  const tool = {
+    type: "function", function: {
+      name: "bill_packet",
+      parameters: {
+        type: "object",
+        properties: {
+          bills: { type: "array", minItems: 1, maxItems: 3, items: { type: "object", properties: {
+            title: { type: "string" },
+            summary: { type: "string", description: "2-3 sentences." },
+            sponsor: { type: "string", description: "Full name + chamber, e.g. 'Sen. Mark Kelly (D-AZ)'." },
+            sponsor_party: { type: "string", enum: ["Democratic","Republican","Independent","Bipartisan"] },
+            topic: { type: "string", enum: ["economy","healthcare","defense","immigration","energy","tech","education","social","foreign_policy","infrastructure","judicial","civil_rights"] },
+            ideology_tilt: { type: "number", description: "-1 progressive ... +1 conservative." },
+            effects: { type: "object", properties: {
+              approval: { type: "number" }, economy: { type: "number" }, party_stability: { type: "number" },
+              congress_approval: { type: "number" }, potus_congress_approval: { type: "number" },
+            }},
+          }, required: ["title","summary","sponsor","sponsor_party","topic","ideology_tilt","effects"] } },
+        },
+        required: ["bills"],
+      },
+    },
+  };
+
+  const sys = `Generate this week's US congressional legislative agenda — 1-3 distinct bills currently moving through Congress. Mix sponsor parties, mix major and minor bills, reflect current real-world fault lines. Effects realistic in magnitude (minor: ±1-3, major reforms: ±5-8). Never reuse titles.`;
+  const userMsg = `Year: ${c.start_year ? c.start_year + Math.floor((c.current_week - 1) / 52) : 2026}. President: ${c.president_name} (${c.party}, approval ${c.approval}).
+House: ${cong.house_dem}D / ${cong.house_rep}R. Senate: ${cong.senate_dem}D / ${cong.senate_rep}R.
+Economy=${c.economy_score ?? 50}, party stability=${c.party_stability ?? 70}.
+Leaders: ${(leaders || []).map((l: any) => l.role + ": " + l.persona).join("; ")}`;
+
+  const result = await callAI([{ role: "system", content: sys }, { role: "user", content: userMsg }], { tool });
+  const bills = Array.isArray(result?.bills) ? result.bills : [];
+
+  let inserted = 0;
+  for (const b of bills.slice(0, 3)) {
+    const tilt = Math.max(-1, Math.min(1, Number(b.ideology_tilt) || 0));
+    const demProb = clamp(0.5 - tilt * 0.45 + (b.sponsor_party === "Democratic" ? 0.2 : b.sponsor_party === "Bipartisan" ? 0.1 : 0) + (Math.random() - 0.5) * 0.15, 0.05, 0.95);
+    const repProb = clamp(0.5 + tilt * 0.45 + (b.sponsor_party === "Republican" ? 0.2 : b.sponsor_party === "Bipartisan" ? 0.1 : 0) + (Math.random() - 0.5) * 0.15, 0.05, 0.95);
+    const hYea = Math.round(cong.house_dem * demProb + cong.house_rep * repProb);
+    const hNay = (cong.house_dem + cong.house_rep) - hYea;
+    const sYea = Math.round(cong.senate_dem * demProb + cong.senate_rep * repProb);
+    const sNay = (cong.senate_dem + cong.senate_rep) - sYea;
+    const houseMaj = Math.floor((cong.house_dem + cong.house_rep) / 2) + 1;
+    const senateMaj = Math.floor((cong.senate_dem + cong.senate_rep) / 2) + 1;
+    const passedBoth = hYea >= houseMaj && sYea >= senateMaj;
+    const status = passedBoth ? "pending_signature" : (hYea < houseMaj ? "failed_house" : "failed_senate");
+    const fx: any = {};
+    for (const k of ["approval","economy","party_stability","congress_approval","potus_congress_approval"]) {
+      const v = Number(b.effects?.[k] || 0);
+      if (v !== 0) fx[k] = Math.max(-8, Math.min(8, v));
+    }
+    await supabase.from("bills").insert({
+      campaign_id, week_proposed: c.current_week,
+      week_resolved: passedBoth ? null : c.current_week,
+      title: String(b.title).slice(0, 200),
+      summary: String(b.summary).slice(0, 800),
+      sponsor: String(b.sponsor).slice(0, 120),
+      sponsor_party: b.sponsor_party, topic: b.topic, status,
+      house_yea: hYea, house_nay: hNay, senate_yea: sYea, senate_nay: sNay,
+      effects: fx,
+    });
+    inserted++;
+  }
+  return { ok: true, generated: inserted };
+}
+
+async function applyBillEffects(supabase: any, campaign_id: string, effects: any) {
+  const { data: c } = await supabase.from("campaigns").select("approval, party_stability, economy_score, congress_detail").eq("id", campaign_id).single();
+  if (!c) return;
+  const cong = { ...defaultCongress(), ...(c.congress_detail || {}) };
+  const update: any = {};
+  if (typeof effects.approval === "number") update.approval = clamp(Number(c.approval || 50) + effects.approval, 0, 100);
+  if (typeof effects.party_stability === "number") update.party_stability = clamp(Number(c.party_stability || 70) + effects.party_stability, 0, 100);
+  if (typeof effects.economy === "number") update.economy_score = clamp(Number(c.economy_score || 50) + effects.economy, 0, 100);
+  if (typeof effects.congress_approval === "number") cong.congress_approval = clamp(cong.congress_approval + effects.congress_approval, 0, 100);
+  if (typeof effects.potus_congress_approval === "number") cong.potus_congress_approval = clamp(cong.potus_congress_approval + effects.potus_congress_approval, 0, 100);
+  update.congress_detail = cong;
+  await supabase.from("campaigns").update(update).eq("id", campaign_id);
+}
+
+async function congressSignBill(supabase: any, payload: any) {
+  const { campaign_id, bill_id } = payload;
+  const { data: bill } = await supabase.from("bills").select("*").eq("id", bill_id).eq("campaign_id", campaign_id).single();
+  if (!bill) throw new Error("Bill not found");
+  if (bill.status !== "pending_signature") throw new Error("Bill is not awaiting signature.");
+  await applyBillEffects(supabase, campaign_id, bill.effects || {});
+  const { data: c } = await supabase.from("campaigns").select("current_week").eq("id", campaign_id).single();
+  await supabase.from("bills").update({ status: "signed", potus_action: "signed", week_resolved: c?.current_week }).eq("id", bill_id);
+  return { ok: true, status: "signed" };
+}
+
+async function congressVetoBill(supabase: any, payload: any) {
+  const { campaign_id, bill_id } = payload;
+  const { data: bill } = await supabase.from("bills").select("*").eq("id", bill_id).eq("campaign_id", campaign_id).single();
+  if (!bill) throw new Error("Bill not found");
+  if (bill.status !== "pending_signature") throw new Error("Bill is not awaiting signature.");
+  const { data: c } = await supabase.from("campaigns").select("current_week, congress_detail, party_stability").eq("id", campaign_id).single();
+  const cong = { ...defaultCongress(), ...(c?.congress_detail || {}) };
+  const houseTotal = cong.house_dem + cong.house_rep;
+  const senateTotal = cong.senate_dem + cong.senate_rep;
+  const houseThresh = Math.ceil((houseTotal * 2) / 3);
+  const senateThresh = Math.ceil((senateTotal * 2) / 3);
+  const potusInfluence = clamp((Number(c?.party_stability || 70) - 50) / 200, -0.15, 0.15);
+  const houseOverride = Math.max(0, Math.round(bill.house_yea * (1 - potusInfluence) + (Math.random() - 0.5) * 8));
+  const senateOverride = Math.max(0, Math.round(bill.senate_yea * (1 - potusInfluence) + (Math.random() - 0.5) * 4));
+  const overridden = houseOverride >= houseThresh && senateOverride >= senateThresh;
+  if (overridden) {
+    await applyBillEffects(supabase, campaign_id, bill.effects || {});
+    await applyBillEffects(supabase, campaign_id, { potus_congress_approval: -6, party_stability: -4, approval: -3 });
+  } else {
+    await applyBillEffects(supabase, campaign_id, { congress_approval: -3, potus_congress_approval: -2 });
+  }
+  await supabase.from("bills").update({
+    status: overridden ? "overridden" : "vetoed",
+    potus_action: "vetoed", override_attempted: true,
+    override_house_yea: houseOverride, override_senate_yea: senateOverride,
+    week_resolved: c?.current_week,
+  }).eq("id", bill_id);
+  return { ok: true, status: overridden ? "overridden" : "vetoed", houseOverride, senateOverride, houseThresh, senateThresh };
+}
+
 // ============ CAMPAIGN MODE ============
 async function seedCampaignStaff(supabase: any, campaignId: string) {
   const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaignId).single();
