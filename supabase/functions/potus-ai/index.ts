@@ -529,6 +529,9 @@ Deno.serve(async (req) => {
       if (action === "conflict_negotiate") return json(await conflictNegotiate(supabase, payload));
       if (action === "adjust_deployment") return json(await adjustDeployment(supabase, payload));
       if (action === "sotu") return json(await sotu(supabase, payload));
+      if (action === "congress_generate_bills") return json(await congressGenerateBills(supabase, payload));
+      if (action === "congress_sign_bill") return json(await congressSignBill(supabase, payload));
+      if (action === "congress_veto_bill") return json(await congressVetoBill(supabase, payload));
       if (action === "seed_campaign_staff") return json(await seedCampaignStaff(supabase, payload.campaign_id));
       if (action === "appoint_campaign_staff") return json(await appointCampaignStaff(supabase, payload));
       if (action === "campaign_action") return json(await campaignAction(supabase, payload));
