@@ -29,13 +29,59 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
   const [busy, setBusy] = useState(false);
   const [lastSotu, setLastSotu] = useState<any>(null);
   const [leaders, setLeaders] = useState<any[]>([]);
+  const [bills, setBills] = useState<any[]>([]);
+  const [genBusy, setGenBusy] = useState(false);
+  const [billBusy, setBillBusy] = useState<string | null>(null);
+
+  const loadBills = async () => {
+    const { data } = await supabase.from("bills").select("*").eq("campaign_id", campaign.id)
+      .order("status", { ascending: true }).order("week_proposed", { ascending: false }).limit(20);
+    setBills(data || []);
+  };
 
   useEffect(() => {
     supabase.from("cabinet_members").select("name, role, persona, approval")
       .eq("campaign_id", campaign.id)
       .in("role", ["Speaker of the House","Senate Majority Leader","Senate Minority Leader"])
       .then(({ data }) => setLeaders(data || []));
+    loadBills();
   }, [campaign.id]);
+
+  const generateBills = async () => {
+    setGenBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("potus-ai", {
+        body: { action: "congress_generate_bills", campaign_id: campaign.id },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      await loadBills();
+      toast.success(data.generated > 0 ? `${data.generated} bill(s) on the floor this week.` : "No new bills this week.");
+      onChange?.();
+    } catch (e: any) { toast.error(e.message); }
+    finally { setGenBusy(false); }
+  };
+
+  const signOrVeto = async (billId: string, sign: boolean) => {
+    setBillBusy(billId);
+    try {
+      const { data, error } = await supabase.functions.invoke("potus-ai", {
+        body: { action: sign ? "congress_sign_bill" : "congress_veto_bill", campaign_id: campaign.id, bill_id: billId },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      await loadBills();
+      if (sign) toast.success("Bill signed into law.");
+      else toast[data.status === "overridden" ? "error" : "success"](
+        data.status === "overridden"
+          ? `Veto OVERRIDDEN ${data.houseOverride}-${data.houseThresh} House, ${data.senateOverride}-${data.senateThresh} Senate.`
+          : `Veto held — Congress fell short of override.`
+      );
+      onChange?.();
+    } catch (e: any) { toast.error(e.message); }
+    finally { setBillBusy(null); }
+  };
+
 
   const fire = async () => {
     if (!address.trim()) return;
