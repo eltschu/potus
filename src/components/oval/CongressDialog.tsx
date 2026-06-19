@@ -174,6 +174,97 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
             </div>
           </div>
 
+          {/* Legislative Calendar — Bills */}
+          {(() => {
+            const pending = bills.filter(b => b.status === "pending_signature");
+            const recent = bills.filter(b => b.status !== "pending_signature").slice(0, 6);
+            const houseTotal = houseDem + houseRep;
+            const senateTotal = senateDem + senateRep;
+            return (
+              <div className="bg-card border border-border rounded-md">
+                <div className="border-b border-border px-4 py-2 text-xs uppercase tracking-wider text-muted-foreground font-semibold flex items-center gap-2">
+                  <FileText className="w-3.5 h-3.5" /> Legislative Calendar
+                  <Button size="sm" variant="outline" className="ml-auto h-7 text-[11px]" onClick={generateBills} disabled={genBusy}>
+                    {genBusy ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : null}
+                    Convene Floor
+                  </Button>
+                </div>
+                <div className="p-3 space-y-3">
+                  {pending.length === 0 && (
+                    <p className="text-xs text-muted-foreground italic text-center py-3">
+                      No bills awaiting your signature. Click "Convene Floor" to bring this week's agenda to a vote.
+                    </p>
+                  )}
+                  {pending.map(b => {
+                    const houseMaj = Math.floor(houseTotal / 2) + 1;
+                    const senateMaj = Math.floor(senateTotal / 2) + 1;
+                    const fx = b.effects || {};
+                    return (
+                      <div key={b.id} className="border-l-4 border-accent bg-background rounded p-3">
+                        <div className="flex items-start justify-between gap-2 mb-1">
+                          <div className="flex-1 min-w-0">
+                            <div className="font-bold serif text-sm leading-tight">{b.title}</div>
+                            <div className="text-[10px] uppercase tracking-wider text-muted-foreground mt-0.5">
+                              {b.sponsor} · {b.topic.replace(/_/g, " ")}
+                            </div>
+                          </div>
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold shrink-0 ${
+                            b.sponsor_party === campaign.party ? "bg-success text-success-foreground" :
+                            b.sponsor_party === "Bipartisan" ? "bg-accent text-accent-foreground" :
+                            "bg-destructive text-destructive-foreground"
+                          }`}>{b.sponsor_party}</span>
+                        </div>
+                        <p className="text-xs text-muted-foreground leading-snug mb-2">{b.summary}</p>
+                        <div className="grid grid-cols-2 gap-2 mb-2 text-[11px]">
+                          <VoteRow label="House" yea={b.house_yea} nay={b.house_nay} threshold={houseMaj} />
+                          <VoteRow label="Senate" yea={b.senate_yea} nay={b.senate_nay} threshold={senateMaj} />
+                        </div>
+                        {Object.keys(fx).length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 mb-2">
+                            {Object.entries(fx).map(([k, v]: any) => (
+                              <span key={k} className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${Number(v) >= 0 ? "bg-success/20 text-success" : "bg-destructive/20 text-destructive"}`}>
+                                {k.replace(/_/g, " ")} {Number(v) >= 0 ? "+" : ""}{v}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <div className="flex gap-2">
+                          <Button size="sm" onClick={() => signOrVeto(b.id, true)} disabled={billBusy === b.id}
+                            className="flex-1 bg-success hover:bg-success/90 text-success-foreground">
+                            {billBusy === b.id ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Check className="w-3.5 h-3.5 mr-1.5" />}
+                            Sign
+                          </Button>
+                          <Button size="sm" variant="destructive" onClick={() => signOrVeto(b.id, false)} disabled={billBusy === b.id} className="flex-1">
+                            <X className="w-3.5 h-3.5 mr-1.5" /> Veto
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {recent.length > 0 && (
+                    <div className="border-t border-dashed border-border pt-2 mt-2">
+                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1.5">Recent action</div>
+                      <div className="space-y-1">
+                        {recent.map(b => (
+                          <div key={b.id} className="flex items-center gap-2 text-[11px]">
+                            <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold shrink-0 ${
+                              b.status === "signed" ? "bg-success text-success-foreground" :
+                              b.status === "vetoed" ? "bg-amber-600 text-white" :
+                              b.status === "overridden" ? "bg-destructive text-destructive-foreground" :
+                              "bg-muted text-muted-foreground"
+                            }`}>{b.status === "overridden" ? "OVERRIDDEN" : b.status.replace(/_/g, " ").toUpperCase()}</span>
+                            <span className="truncate flex-1">{b.title}</span>
+                            <span className="text-muted-foreground shrink-0">W{b.week_resolved || b.week_proposed}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+
           {/* SOTU */}
           <div className="seal-border rounded-md p-4">
             <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
