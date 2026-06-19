@@ -258,7 +258,8 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
                             <div className="flex-1 min-w-0">
                               <div className="text-[9px] uppercase tracking-[0.18em] text-accent font-bold truncate">{m.role}</div>
                               <div className="font-bold serif text-sm leading-tight truncate">{m.name}</div>
-                              <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5 leading-snug">{m.persona}</p>
+                              <div className="text-[10px] uppercase tracking-wider text-accent/80 font-semibold truncate mt-0.5">{m.persona}</div>
+                              <p className="text-[11px] text-muted-foreground line-clamp-3 mt-1 leading-snug">{m.backstory || m.persona}</p>
                             </div>
                           </div>
                           <div className="flex items-center gap-2 mt-2 pt-2 border-t border-dashed border-border">
