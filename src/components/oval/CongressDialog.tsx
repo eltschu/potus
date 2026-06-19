@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Loader2, Mic, Landmark, Gavel, Lock } from "lucide-react";
+import { Loader2, Mic, Landmark, Gavel, Lock, FileText, Check, X, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { getLocale } from "@/lib/locale";
 
