@@ -341,6 +341,26 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
   );
 };
 
+function VoteRow({ label, yea, nay, threshold }: { label: string; yea: number; nay: number; threshold: number }) {
+  const total = yea + nay;
+  const pct = total > 0 ? (yea / total) * 100 : 0;
+  const passed = yea >= threshold;
+  return (
+    <div>
+      <div className="flex items-center justify-between text-[10px] mb-0.5">
+        <span className="font-semibold text-muted-foreground">{label}</span>
+        <span className={`font-mono font-bold ${passed ? "text-success" : "text-destructive"}`}>
+          {yea}–{nay} {passed ? "✓" : "✗"}
+        </span>
+      </div>
+      <div className="h-1.5 bg-destructive/30 rounded overflow-hidden">
+        <div className="h-full bg-success" style={{ width: `${pct}%` }} />
+      </div>
+      <div className="text-[9px] text-muted-foreground mt-0.5">need {threshold} to pass</div>
+    </div>
+  );
+}
+
 function ChamberCard({ name, majority, dem, rep, totalSeats, potusParty }: any) {
   const total = dem + rep;
   const demPct = (dem / total) * 100;
