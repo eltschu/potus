@@ -59,6 +59,83 @@ export type Database = {
         }
         Relationships: []
       }
+      bills: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          effects: Json
+          house_nay: number
+          house_yea: number
+          id: string
+          override_attempted: boolean
+          override_house_yea: number | null
+          override_senate_yea: number | null
+          potus_action: string | null
+          senate_nay: number
+          senate_yea: number
+          sponsor: string
+          sponsor_party: string | null
+          status: string
+          summary: string
+          title: string
+          topic: string
+          week_proposed: number
+          week_resolved: number | null
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          effects?: Json
+          house_nay?: number
+          house_yea?: number
+          id?: string
+          override_attempted?: boolean
+          override_house_yea?: number | null
+          override_senate_yea?: number | null
+          potus_action?: string | null
+          senate_nay?: number
+          senate_yea?: number
+          sponsor: string
+          sponsor_party?: string | null
+          status?: string
+          summary: string
+          title: string
+          topic: string
+          week_proposed: number
+          week_resolved?: number | null
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          effects?: Json
+          house_nay?: number
+          house_yea?: number
+          id?: string
+          override_attempted?: boolean
+          override_house_yea?: number | null
+          override_senate_yea?: number | null
+          potus_action?: string | null
+          senate_nay?: number
+          senate_yea?: number
+          sponsor?: string
+          sponsor_party?: string | null
+          status?: string
+          summary?: string
+          title?: string
+          topic?: string
+          week_proposed?: number
+          week_resolved?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bills_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cabinet_members: {
         Row: {
           appointable: boolean
