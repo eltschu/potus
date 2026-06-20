@@ -1098,7 +1098,9 @@ export type Database = {
           likes: number
           reply_to: string | null
           retweets: number
+          verified_kind: string | null
           week: number
+          x_user_id: string | null
         }
         Insert: {
           author_handle: string
@@ -1111,7 +1113,9 @@ export type Database = {
           likes?: number
           reply_to?: string | null
           retweets?: number
+          verified_kind?: string | null
           week: number
+          x_user_id?: string | null
         }
         Update: {
           author_handle?: string
@@ -1124,7 +1128,9 @@ export type Database = {
           likes?: number
           reply_to?: string | null
           retweets?: number
+          verified_kind?: string | null
           week?: number
+          x_user_id?: string | null
         }
         Relationships: [
           {
@@ -1139,6 +1145,13 @@ export type Database = {
             columns: ["reply_to"]
             isOneToOne: false
             referencedRelation: "tweets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tweets_x_user_id_fkey"
+            columns: ["x_user_id"]
+            isOneToOne: false
+            referencedRelation: "x_users"
             referencedColumns: ["id"]
           },
         ]
@@ -1381,6 +1394,69 @@ export type Database = {
           title?: string
         }
         Relationships: []
+      }
+      x_users: {
+        Row: {
+          bio: string
+          cabinet_member_id: string | null
+          campaign_id: string
+          created_at: string
+          display_name: string
+          follower_count: number
+          following_count: number
+          handle: string
+          id: string
+          joined_year: number
+          persona: string
+          ref_kind: string
+          verified_kind: string
+        }
+        Insert: {
+          bio?: string
+          cabinet_member_id?: string | null
+          campaign_id: string
+          created_at?: string
+          display_name: string
+          follower_count?: number
+          following_count?: number
+          handle: string
+          id?: string
+          joined_year?: number
+          persona?: string
+          ref_kind?: string
+          verified_kind?: string
+        }
+        Update: {
+          bio?: string
+          cabinet_member_id?: string | null
+          campaign_id?: string
+          created_at?: string
+          display_name?: string
+          follower_count?: number
+          following_count?: number
+          handle?: string
+          id?: string
+          joined_year?: number
+          persona?: string
+          ref_kind?: string
+          verified_kind?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "x_users_cabinet_member_id_fkey"
+            columns: ["cabinet_member_id"]
+            isOneToOne: false
+            referencedRelation: "cabinet_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "x_users_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
