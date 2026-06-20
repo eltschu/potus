@@ -564,6 +564,8 @@ Deno.serve(async (req) => {
       if (action === "election_minigame_execute") return json(await electionMinigameExecute(supabase, payload));
       if (action === "press_conference_questions") return json(await pressConferenceQuestions(supabase, payload));
       if (action === "press_conference_react") return json(await pressConferenceReact(supabase, payload));
+      if (action === "seed_x_users") return json(await seedXUsers(supabase, payload.campaign_id));
+      if (action === "weekly_ambient_tweets") return json(await weeklyAmbientTweets(supabase, payload.campaign_id));
 
       return json({ error: "Unknown action" }, 400);
     });
@@ -2911,6 +2913,12 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
   // Secretary mode post-week: score compliance, update presidential approval, generate next agenda
   try { await secretaryWeekHook(supabase, campaignId); } catch (e) { console.error("secretaryWeekHook error:", e); }
 
+  // Auto-sign any bills the President didn't act on this week, then queue ONE new bill for next week.
+  try { await autoSignPendingBills(supabase, campaignId, week); } catch (e) { console.error("autoSignPendingBills error:", e); }
+  try { await generateWeeklyBill(supabase, campaignId); } catch (e) { console.error("generateWeeklyBill error:", e); }
+  // 3-5 ambient X posts from pre-gen users (mix related/unrelated to ongoing events).
+  try { await weeklyAmbientTweets(supabase, campaignId); } catch (e) { console.error("weeklyAmbientTweets error:", e); }
+
   return { ok: true, week, result, election, game_status: postGameStatus };
 }
 
@@ -5171,4 +5179,278 @@ A${i+1}: ${t.answer || "(no answer / dodged the question)"}`
     reactions: (result.reactions || []).slice(0, 5),
     approval_delta: delta,
   };
+}
+
+// ============ X / TWITTER PRE-GEN + AMBIENT FEED ============
+// 150 deterministic accounts per campaign, plus a "gray" POTUS profile and "blue" cabinet profiles.
+// Mix of verification: ~40% none, ~45% blue, ~5% gold (orgs), and a handful of foreign actor / pundit handles.
+
+const X_FIRST_NAMES = ["Alex","Jordan","Taylor","Morgan","Casey","Jamie","Riley","Sam","Drew","Avery","Quinn","Reese","Skyler","Rowan","Sage","Devon","Cameron","Hayden","Logan","Parker","Blake","Sydney","Peyton","Spencer","Emerson","Finley","Harper","Kendall","Marley","Phoenix","River","Shawn","Tatum","Wren","Zion","Ainsley","Brady","Carter","Dakota","Eden","Frankie","Gray","Indigo","Justice","Kyle","Lane","Micah","Noa","Ocean","Presley","Reagan","Sasha","Tate","Vesper","Wesley","Xander","Yael","Zane","Adam","Beth","Carlos","Diana","Ethan","Fiona","Gabe","Hannah","Ivan","Julia","Kevin","Luna","Mateo","Nina","Owen","Priya","Raj","Sofia","Tariq","Uma","Victor","Will","Xochitl","Yuki","Zoe","Aaron","Bella","Chen","Devi","Elias","Farah","Greg","Helena","Ibrahim","Jasmine","Khalid","Lola","Marco","Nadia","Oscar","Paige","Quincy","Roman","Selma","Tomas","Uri","Vera","Walter","Xavi","Yara","Zara"];
+const X_LAST_NAMES = ["Smith","Johnson","Williams","Brown","Jones","Garcia","Miller","Davis","Rodriguez","Martinez","Hernandez","Lopez","Gonzalez","Wilson","Anderson","Thomas","Taylor","Moore","Jackson","Martin","Lee","Perez","Thompson","White","Harris","Sanchez","Clark","Ramirez","Lewis","Robinson","Walker","Young","Allen","King","Wright","Scott","Torres","Nguyen","Hill","Flores","Green","Adams","Nelson","Baker","Hall","Rivera","Campbell","Mitchell","Carter","Roberts","Patel","Kim","Singh","Khan","Cohen","Goldberg","Murphy","Kelly","Reyes","Ortiz","Romero","Castro","Chen","Wang","Liu","Yang","Park","Cho","Sato","Tanaka","Mehta","Shah","Rossi","Bianchi","Müller","Schmidt","Dubois","Martin","Silva","Costa","Ahmed","Hussein","Brennan","O'Connor","Sullivan","Fitzgerald","Diaz","Vega","Vargas","Cruz","Mendez","Salazar","Acosta","Pham","Tran","Le","Bui"];
+const X_BIO_TEMPLATES = [
+  "${city}. ${job}. opinions my own.","just here to vibe. ${city} ✈️ ${city2}.","${job} | ${cause} | ${city}","building things in ${city}. former ${past}.","${city} native. ${interest} fan. ${cause} 🇺🇸",
+  "${job}, husband, dad of ${kids}. ${interest}.","${cause} 🇺🇸 | ${city} | ${job}","DMs open for ${interest} stuff","${interest} > everything else. ${city}.","mom, ${job}, runner. ${city}.",
+  "${cause}. ${job}. retweets ≠ endorsements","${city}-based ${job}. writing about ${interest}.","podcast host: '${podcast}'. ${city}.","ex-${past}. now: ${job} in ${city}.","${interest} aficionado. ${cause}.",
+  "${cause} or nothing. ${city}.","${city}. veteran. ${job}.","${interest} & ${interest2}. ${cause}.","${job}. all caps for emphasis ONLY.","${city}. ${job}. mostly here for the memes.",
+];
+const X_CITIES = ["Brooklyn","Austin","Denver","Phoenix","Atlanta","Detroit","Portland","Nashville","Boston","Chicago","Seattle","Miami","Philly","Dallas","Houston","SF","LA","DC","Tampa","Orlando","Cleveland","Pittsburgh","Minneapolis","St. Louis","Charlotte","Indy","Vegas","KC","Sacramento","Cincinnati","Madison","Tulsa","Boise","Albany"];
+const X_JOBS = ["software engineer","teacher","nurse","welder","barista","writer","grad student","trucker","line cook","realtor","analyst","mechanic","accountant","dental hygienist","UX designer","postdoc","tax attorney","EMT","trainer","day trader","barber","comedian","data scientist","cop","farmer","pastor","journalist","line worker","sales rep","copywriter"];
+const X_INTERESTS = ["college football","NBA","Formula 1","gardening","baking","crypto","retro gaming","linux","DnD","craft beer","jazz","running","powerlifting","film","cooking","photography","hiking","fishing","fantasy football","metal","hip-hop","anime","star wars","trek","marvel"];
+const X_CAUSES = ["YIMBY","union strong","2A","abolish the EC","ranked choice voting","term limits","free Palestine","Stand With Ukraine","tax the rich","secure the border","abolish ICE","Medicare for all","school choice","civil rights","free speech absolutist","climate action"];
+const X_PASTS = ["WSJ reporter","Goldman trader","Hill staffer","Pentagon analyst","Marine","Apple engineer","Google PM","McKinsey","Teach for America","Peace Corps"];
+const X_PODCASTS = ["Off the Record","The Late Read","Loud & Clear","Sidewinder","First Draft","Cross Examination","Out of Office","Vibes Only","The Spin","Pourover"];
+const X_ORGS = [
+  { name: "Reuters Politics", handle: "ReutersPol", bio: "Breaking US political news from Reuters." },
+  { name: "Bloomberg Markets", handle: "Bloomberg", bio: "Markets, business, and the economy." },
+  { name: "POLITICO", handle: "politico", bio: "Politics, policy, power." },
+  { name: "The Daily Wire", handle: "realDailyWire", bio: "News for the right." },
+  { name: "Mother Jones", handle: "MotherJones", bio: "Smart, fearless journalism." },
+  { name: "The Onion", handle: "TheOnion", bio: "America's Finest News Source." },
+  { name: "AP Politics", handle: "AP_Politics", bio: "Politics coverage from The Associated Press." },
+  { name: "WSJ Opinion", handle: "WSJopinion", bio: "Editorial Page of The Wall Street Journal." },
+];
+const X_PUNDIT_NAMES = [
+  { name: "Marcus Wendell", handle: "marcuswpolitics", bio: "Political columnist. Three-time Pulitzer finalist. Coffee snob." },
+  { name: "Imani Brooks", handle: "imanibrooks", bio: "Senior fellow @ Brookings. Voting rights, polarization, civil society." },
+  { name: "Ted Halloran", handle: "tedhalloran", bio: "Conservative strategist. Former Senate comms. Dad x3." },
+  { name: "Reese Vega", handle: "reesev", bio: "Foreign affairs. Was in Kabul; now in DC." },
+  { name: "Hannah Klein", handle: "hannahklein", bio: "Economics writer. Markets, monetary policy, vibes." },
+  { name: "Jamal Owens", handle: "jamalowens", bio: "Political comedy podcast. Recovering staffer." },
+];
+
+function pseudoRand(seed: string) {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return ((h >>> 0) % 1_000_000) / 1_000_000; };
+}
+function pick<T>(arr: T[], rng: () => number): T { return arr[Math.floor(rng() * arr.length)]; }
+
+async function seedXUsers(supabase: any, campaign_id: string) {
+  const { data: c } = await supabase.from("campaigns").select("id, president_name, party, start_year, current_week").eq("id", campaign_id).single();
+  if (!c) throw new Error("Campaign not found");
+  const { data: existing } = await supabase.from("x_users").select("id, ref_kind, cabinet_member_id").eq("campaign_id", campaign_id);
+  const have = new Set((existing || []).map((x: any) => `${x.ref_kind}:${x.cabinet_member_id || ""}`));
+  const rng = pseudoRand(campaign_id);
+
+  const rows: any[] = [];
+
+  // POTUS — gray gov checkmark
+  if (!(existing || []).some((x: any) => x.ref_kind === "potus")) {
+    rows.push({
+      campaign_id, ref_kind: "potus", handle: "POTUS",
+      display_name: c.president_name, verified_kind: "gray",
+      bio: `${c.party === "Democratic" ? "45th" : "46th"} President of the United States.`,
+      follower_count: 92_000_000, following_count: 18, persona: "potus",
+      joined_year: 2017,
+    });
+  }
+
+  // Cabinet — blue checkmarks
+  const { data: cab } = await supabase.from("cabinet_members").select("id, name, role, persona").eq("campaign_id", campaign_id);
+  for (const m of (cab || [])) {
+    if ((existing || []).some((x: any) => x.cabinet_member_id === m.id)) continue;
+    const handle = "Sec" + (m.name || "").replace(/[^A-Za-z]/g, "").slice(0, 12);
+    rows.push({
+      campaign_id, ref_kind: "cabinet", cabinet_member_id: m.id,
+      handle: handle || ("Sec" + Math.floor(rng() * 9999)),
+      display_name: m.name, verified_kind: "blue",
+      bio: `${m.role}. ${m.persona || ""}`.slice(0, 160),
+      follower_count: 200_000 + Math.floor(rng() * 4_000_000),
+      following_count: 100 + Math.floor(rng() * 800),
+      persona: "official",
+      joined_year: 2014,
+    });
+  }
+
+  const existingPublic = (existing || []).filter((x: any) => x.ref_kind === "public" || x.ref_kind === "org" || x.ref_kind === "pundit").length;
+  const need = Math.max(0, 150 - existingPublic);
+
+  // Orgs (gold) — 8
+  for (let i = 0; i < Math.min(X_ORGS.length, need); i++) {
+    const o = X_ORGS[i];
+    rows.push({
+      campaign_id, ref_kind: "org", handle: o.handle, display_name: o.name, verified_kind: "gold",
+      bio: o.bio, follower_count: 1_000_000 + Math.floor(rng() * 8_000_000), following_count: 1000 + Math.floor(rng() * 4000),
+      persona: "news_org", joined_year: 2009 + Math.floor(rng() * 6),
+    });
+  }
+  // Pundits (blue)
+  for (let i = 0; i < Math.min(X_PUNDIT_NAMES.length, Math.max(0, need - X_ORGS.length)); i++) {
+    const p = X_PUNDIT_NAMES[i];
+    rows.push({
+      campaign_id, ref_kind: "pundit", handle: p.handle, display_name: p.name, verified_kind: "blue",
+      bio: p.bio, follower_count: 80_000 + Math.floor(rng() * 600_000), following_count: 500 + Math.floor(rng() * 2000),
+      persona: "pundit", joined_year: 2010 + Math.floor(rng() * 8),
+    });
+  }
+  // Public 150-orgs-pundits ~ 136
+  let n = 0; let attempts = 0;
+  const used = new Set<string>(rows.map(r => r.handle.toLowerCase()));
+  const target = need - X_ORGS.length - X_PUNDIT_NAMES.length;
+  while (n < target && attempts < target * 6) {
+    attempts++;
+    const first = pick(X_FIRST_NAMES, rng); const last = pick(X_LAST_NAMES, rng);
+    const r = rng();
+    // 40% none, 45% blue, then 15% blue-pro (still blue)
+    const verified_kind = r < 0.40 ? "none" : "blue";
+    let handle: string;
+    if (verified_kind === "blue") {
+      handle = (first + last).toLowerCase() + (rng() < 0.3 ? String(Math.floor(rng() * 99)) : "");
+    } else {
+      // unprofessional handle
+      const tags = ["xx","420","_","69","999","_real","_official","tx","fla","ny","ohio","dr","mr","ms"];
+      handle = (pick(X_INTERESTS, rng).replace(/\s/g, "") + pick(tags, rng) + Math.floor(rng() * 99)).toLowerCase().slice(0, 15);
+    }
+    if (used.has(handle.toLowerCase())) continue;
+    used.add(handle.toLowerCase());
+    const tpl = pick(X_BIO_TEMPLATES, rng);
+    const bio = tpl
+      .replace("${city}", pick(X_CITIES, rng))
+      .replace("${city2}", pick(X_CITIES, rng))
+      .replace("${job}", pick(X_JOBS, rng))
+      .replace("${cause}", pick(X_CAUSES, rng))
+      .replace("${interest}", pick(X_INTERESTS, rng))
+      .replace("${interest2}", pick(X_INTERESTS, rng))
+      .replace("${past}", pick(X_PASTS, rng))
+      .replace("${podcast}", pick(X_PODCASTS, rng))
+      .replace("${kids}", String(1 + Math.floor(rng() * 4)));
+    const followers = verified_kind === "blue"
+      ? 2_000 + Math.floor(rng() * 80_000)
+      : 50 + Math.floor(rng() * 4_000);
+    rows.push({
+      campaign_id, ref_kind: "public",
+      handle, display_name: `${first} ${last}`, verified_kind, bio,
+      follower_count: followers, following_count: 100 + Math.floor(rng() * 1500),
+      persona: "public", joined_year: 2009 + Math.floor(rng() * 16),
+    });
+    n++;
+  }
+
+  if (rows.length === 0) return { ok: true, created: 0, already: (existing || []).length };
+  // Upsert in chunks; ignore unique-handle conflicts so re-runs are safe.
+  const chunkSize = 50;
+  let created = 0;
+  for (let i = 0; i < rows.length; i += chunkSize) {
+    const slice = rows.slice(i, i + chunkSize);
+    const { error } = await supabase.from("x_users").upsert(slice, { onConflict: "campaign_id,handle", ignoreDuplicates: true });
+    if (error) console.error("seedXUsers chunk error:", error.message);
+    else created += slice.length;
+  }
+  return { ok: true, created };
+}
+
+// Auto-sign any bills that the President didn't act on by week's end.
+async function autoSignPendingBills(supabase: any, campaign_id: string, week: number) {
+  const { data: pending } = await supabase.from("bills").select("*")
+    .eq("campaign_id", campaign_id).eq("status", "pending_signature").lt("week_proposed", week + 1);
+  if (!pending || pending.length === 0) return;
+  for (const b of pending) {
+    if (b.week_proposed >= week) continue; // proposed this same tick — give POTUS time
+    await applyBillEffects(supabase, campaign_id, b.effects || {});
+    await supabase.from("bills").update({
+      status: "signed", potus_action: "auto_signed", week_resolved: week,
+    }).eq("id", b.id);
+  }
+}
+
+// Single-bill weekly generator (replaces 'Convene Floor').
+async function generateWeeklyBill(supabase: any, campaign_id: string) {
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  if (!c) return;
+  const { data: dupe } = await supabase.from("bills").select("id")
+    .eq("campaign_id", campaign_id).eq("week_proposed", c.current_week).limit(1);
+  if ((dupe?.length ?? 0) > 0) return;
+  const cong = { ...defaultCongress(), ...(c.congress_detail || {}) };
+  const tool = {
+    type: "function", function: {
+      name: "one_bill",
+      parameters: { type: "object", properties: {
+        title: { type: "string" },
+        summary: { type: "string", description: "2 sentences." },
+        sponsor: { type: "string" },
+        sponsor_party: { type: "string", enum: ["Democratic","Republican","Independent","Bipartisan"] },
+        topic: { type: "string", enum: ["economy","healthcare","defense","immigration","energy","tech","education","social","foreign_policy","infrastructure","judicial","civil_rights"] },
+        ideology_tilt: { type: "number" },
+        effects: { type: "object", properties: {
+          approval: { type: "number" }, economy: { type: "number" }, party_stability: { type: "number" },
+          congress_approval: { type: "number" }, potus_congress_approval: { type: "number" },
+        }},
+      }, required: ["title","summary","sponsor","sponsor_party","topic","ideology_tilt","effects"] },
+    },
+  };
+  const sys = "Generate ONE realistic US bill moving through Congress this week. Major reforms ±5-8, minor bills ±1-3. Never reuse a title.";
+  const userMsg = `Week ${c.current_week}. House ${cong.house_dem}D/${cong.house_rep}R, Senate ${cong.senate_dem}D/${cong.senate_rep}R. Approval ${c.approval}, economy ${c.economy_score ?? 50}.`;
+  let b: any;
+  try { b = await callAI([{ role: "system", content: sys }, { role: "user", content: userMsg }], { tool }); }
+  catch (e) { console.error("generateWeeklyBill AI error:", e); return; }
+  if (!b?.title) return;
+  const tilt = Math.max(-1, Math.min(1, Number(b.ideology_tilt) || 0));
+  const demProb = clamp(0.5 - tilt * 0.45 + (b.sponsor_party === "Democratic" ? 0.2 : b.sponsor_party === "Bipartisan" ? 0.1 : 0) + (Math.random() - 0.5) * 0.15, 0.05, 0.95);
+  const repProb = clamp(0.5 + tilt * 0.45 + (b.sponsor_party === "Republican" ? 0.2 : b.sponsor_party === "Bipartisan" ? 0.1 : 0) + (Math.random() - 0.5) * 0.15, 0.05, 0.95);
+  const hYea = Math.round(cong.house_dem * demProb + cong.house_rep * repProb);
+  const hNay = (cong.house_dem + cong.house_rep) - hYea;
+  const sYea = Math.round(cong.senate_dem * demProb + cong.senate_rep * repProb);
+  const sNay = (cong.senate_dem + cong.senate_rep) - sYea;
+  const houseMaj = Math.floor((cong.house_dem + cong.house_rep) / 2) + 1;
+  const senateMaj = Math.floor((cong.senate_dem + cong.senate_rep) / 2) + 1;
+  const passedBoth = hYea >= houseMaj && sYea >= senateMaj;
+  const status = passedBoth ? "pending_signature" : (hYea < houseMaj ? "failed_house" : "failed_senate");
+  const fx: any = {};
+  for (const k of ["approval","economy","party_stability","congress_approval","potus_congress_approval"]) {
+    const v = Number(b.effects?.[k] || 0);
+    if (v !== 0) fx[k] = Math.max(-8, Math.min(8, v));
+  }
+  await supabase.from("bills").insert({
+    campaign_id, week_proposed: c.current_week,
+    week_resolved: passedBoth ? null : c.current_week,
+    title: String(b.title).slice(0, 200), summary: String(b.summary).slice(0, 800),
+    sponsor: String(b.sponsor).slice(0, 120),
+    sponsor_party: b.sponsor_party, topic: b.topic, status,
+    house_yea: hYea, house_nay: hNay, senate_yea: sYea, senate_nay: sNay, effects: fx,
+  });
+}
+
+async function weeklyAmbientTweets(supabase: any, campaign_id: string) {
+  const { data: c } = await supabase.from("campaigns").select("id, current_week, president_name, active_events").eq("id", campaign_id).single();
+  if (!c) return { ok: false };
+  // Ensure pre-gen users exist.
+  await seedXUsers(supabase, campaign_id);
+  const { data: users } = await supabase.from("x_users").select("*")
+    .eq("campaign_id", campaign_id).in("ref_kind", ["public","pundit","org"]);
+  if (!users || users.length === 0) return { ok: false };
+  // Skip if we already posted ambient tweets this week.
+  const { data: have } = await supabase.from("tweets").select("id")
+    .eq("campaign_id", campaign_id).eq("week", c.current_week).is("reply_to", null).not("x_user_id", "is", null).limit(1);
+  if ((have?.length ?? 0) > 0) return { ok: true, skipped: true };
+
+  // Pick 4 random users; 2 may reference active events, 2 about random life/news.
+  const shuffled = [...users].sort(() => Math.random() - 0.5).slice(0, 4);
+  const events = (c.active_events || []).slice(0, 3).map((e: any) => `${e.title}: ${(e.summary || "").slice(0,100)}`).join(" | ") || "(no active crisis)";
+  const sys = "You write short realistic X/Twitter posts (max 240 chars). Voice MUST match the user's bio/persona — pundits are sharp, news orgs are headline-style, randos can be off-topic, snarky, or about daily life. About half should reference current events, the rest off-topic (sports, weather, food, opinions, memes).";
+  const userMsg = `Active US events: ${events}\nWrite one tweet for EACH user below. Match their voice strictly.\n${shuffled.map((u, i) => `${i+1}. @${u.handle} — ${u.display_name} (${u.persona}) — bio: ${u.bio}`).join("\n")}`;
+  const tool = {
+    type: "function", function: { name: "ambient", parameters: {
+      type: "object", properties: { posts: { type: "array", items: { type: "object", properties: {
+        idx: { type: "integer" }, content: { type: "string" },
+      }, required: ["idx","content"] } } }, required: ["posts"],
+    } },
+  };
+  let result: any;
+  try { result = await callAI([{ role: "system", content: sys }, { role: "user", content: userMsg }], { tool }); }
+  catch (e) { console.error("weeklyAmbientTweets AI error:", e); return { ok: false }; }
+  const posts = Array.isArray(result?.posts) ? result.posts : [];
+  for (const p of posts) {
+    const u = shuffled[((p.idx || 1) - 1) % shuffled.length];
+    if (!u) continue;
+    const authorType = u.ref_kind === "pundit" ? "pundit" : u.ref_kind === "org" ? "politician" : "public";
+    await supabase.from("tweets").insert({
+      campaign_id, week: c.current_week,
+      author_handle: "@" + u.handle, author_name: u.display_name,
+      author_type: authorType, verified_kind: u.verified_kind, x_user_id: u.id,
+      content: String(p.content || "").slice(0, 280),
+      likes: Math.floor(Math.random() * (u.follower_count / 20)),
+      retweets: Math.floor(Math.random() * (u.follower_count / 80)),
+    });
+  }
+  return { ok: true, posted: posts.length };
 }

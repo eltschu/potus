@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Send, ArrowLeft, UserPlus, UserX, Lock, Users } from "lucide-react";
+import { Loader2, Send, ArrowLeft, UserPlus, UserX, Lock, Users, X as XIcon } from "lucide-react";
+import { TwitterDialog } from "@/components/oval/TwitterDialog";
 import { toast } from "sonner";
 import { getLocale } from "@/lib/locale";
 
@@ -40,6 +41,8 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
   const [gcBusy, setGcBusy] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const gcScrollRef = useRef<HTMLDivElement>(null);
+  const [viewingTwitter, setViewingTwitter] = useState(false);
+  const [activeXUser, setActiveXUser] = useState<any | null>(null);
 
   const openGc = async () => {
     setGcOpen(true);
@@ -101,9 +104,12 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
   const openProfile = async (m: any) => {
     setActive(m);
     setChatting(false);
-    const { data } = await supabase.from("chat_messages").select("*")
-      .eq("cabinet_member_id", m.id).order("created_at", { ascending: true });
+    const [{ data }, { data: xu }] = await Promise.all([
+      supabase.from("chat_messages").select("*").eq("cabinet_member_id", m.id).order("created_at", { ascending: true }),
+      supabase.from("x_users").select("*").eq("campaign_id", campaign.id).eq("cabinet_member_id", m.id).maybeSingle(),
+    ]);
     setMessages(data || []);
+    setActiveXUser(xu || null);
   };
 
   const send = async () => {
@@ -312,17 +318,15 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
             </Card>
 
             <Card className="paper p-4">
-              <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-2">Recent tweets</div>
-              {(active.member_tweets || []).length === 0
-                ? <p className="text-xs text-muted-foreground italic">Nothing posted yet.</p>
-                : <div className="space-y-2">
-                    {(active.member_tweets || []).slice(0, 3).map((t: any, i: number) => (
-                      <div key={i} className="text-xs border-l-2 border-accent pl-3">
-                        <div className="text-[10px] text-muted-foreground">Week {t.week}</div>
-                        {t.content}
-                      </div>
-                    ))}
-                  </div>}
+              <div className="flex items-center justify-between mb-2">
+                <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">X / Twitter</div>
+                <Button size="sm" variant="outline" onClick={() => setViewingTwitter(true)} className="h-7 text-[11px]">
+                  <XIcon className="w-3 h-3 mr-1.5" /> View Twitter
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground italic">
+                Opens {active.name}'s X profile with their full post history.
+              </p>
             </Card>
 
             <div className="flex gap-2 flex-wrap">
@@ -423,6 +427,13 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
           </Dialog>
         )}
       </DialogContent>
+      {viewingTwitter && active && (
+        <TwitterDialog
+          campaign={campaign}
+          onClose={() => setViewingTwitter(false)}
+          secretary={{ ...active, x_user: activeXUser }}
+        />
+      )}
     </Dialog>
   );
 };
