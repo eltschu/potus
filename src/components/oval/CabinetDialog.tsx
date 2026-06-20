@@ -312,17 +312,15 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
             </Card>
 
             <Card className="paper p-4">
-              <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-2">Recent tweets</div>
-              {(active.member_tweets || []).length === 0
-                ? <p className="text-xs text-muted-foreground italic">Nothing posted yet.</p>
-                : <div className="space-y-2">
-                    {(active.member_tweets || []).slice(0, 3).map((t: any, i: number) => (
-                      <div key={i} className="text-xs border-l-2 border-accent pl-3">
-                        <div className="text-[10px] text-muted-foreground">Week {t.week}</div>
-                        {t.content}
-                      </div>
-                    ))}
-                  </div>}
+              <div className="flex items-center justify-between mb-2">
+                <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">X / Twitter</div>
+                <Button size="sm" variant="outline" onClick={() => setViewingTwitter(true)} className="h-7 text-[11px]">
+                  <XIcon className="w-3 h-3 mr-1.5" /> View Twitter
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground italic">
+                Opens {active.name}'s X profile with their full post history.
+              </p>
             </Card>
 
             <div className="flex gap-2 flex-wrap">

@@ -184,15 +184,14 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
               <div className="bg-card border border-border rounded-md">
                 <div className="border-b border-border px-4 py-2 text-xs uppercase tracking-wider text-muted-foreground font-semibold flex items-center gap-2">
                   <FileText className="w-3.5 h-3.5" /> Legislative Calendar
-                  <Button size="sm" variant="outline" className="ml-auto h-7 text-[11px]" onClick={generateBills} disabled={genBusy}>
-                    {genBusy ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : null}
-                    Convene Floor
-                  </Button>
+                  <span className="ml-auto text-[10px] normal-case tracking-normal text-muted-foreground/80 italic">
+                    1 bill / week · unsigned bills become law next week
+                  </span>
                 </div>
                 <div className="p-3 space-y-3">
                   {pending.length === 0 && (
                     <p className="text-xs text-muted-foreground italic text-center py-3">
-                      No bills awaiting your signature. Click "Convene Floor" to bring this week's agenda to a vote.
+                      No bill awaiting your signature. A new bill will be sent up next week.
                     </p>
                   )}
                   {pending.map(b => {
