@@ -104,9 +104,12 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
   const openProfile = async (m: any) => {
     setActive(m);
     setChatting(false);
-    const { data } = await supabase.from("chat_messages").select("*")
-      .eq("cabinet_member_id", m.id).order("created_at", { ascending: true });
+    const [{ data }, { data: xu }] = await Promise.all([
+      supabase.from("chat_messages").select("*").eq("cabinet_member_id", m.id).order("created_at", { ascending: true }),
+      supabase.from("x_users").select("*").eq("campaign_id", campaign.id).eq("cabinet_member_id", m.id).maybeSingle(),
+    ]);
     setMessages(data || []);
+    setActiveXUser(xu || null);
   };
 
   const send = async () => {
