@@ -564,6 +564,8 @@ Deno.serve(async (req) => {
       if (action === "election_minigame_execute") return json(await electionMinigameExecute(supabase, payload));
       if (action === "press_conference_questions") return json(await pressConferenceQuestions(supabase, payload));
       if (action === "press_conference_react") return json(await pressConferenceReact(supabase, payload));
+      if (action === "seed_x_users") return json(await seedXUsers(supabase, payload.campaign_id));
+      if (action === "weekly_ambient_tweets") return json(await weeklyAmbientTweets(supabase, payload.campaign_id));
 
       return json({ error: "Unknown action" }, 400);
     });
@@ -2910,6 +2912,12 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
 
   // Secretary mode post-week: score compliance, update presidential approval, generate next agenda
   try { await secretaryWeekHook(supabase, campaignId); } catch (e) { console.error("secretaryWeekHook error:", e); }
+
+  // Auto-sign any bills the President didn't act on this week, then queue ONE new bill for next week.
+  try { await autoSignPendingBills(supabase, campaignId, week); } catch (e) { console.error("autoSignPendingBills error:", e); }
+  try { await generateWeeklyBill(supabase, campaignId); } catch (e) { console.error("generateWeeklyBill error:", e); }
+  // 3-5 ambient X posts from pre-gen users (mix related/unrelated to ongoing events).
+  try { await weeklyAmbientTweets(supabase, campaignId); } catch (e) { console.error("weeklyAmbientTweets error:", e); }
 
   return { ok: true, week, result, election, game_status: postGameStatus };
 }
