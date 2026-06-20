@@ -342,10 +342,11 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
     }
   }
 
-  const bodyStr = JSON.stringify(body);
+  let bodyStr = JSON.stringify(body);
   let res: Response | null = null;
   let lastErrText = "";
   let lastStatus = 0;
+  let didSwapForSize = false;
 
   // Try each key. On 429/quota/auth → rotate. On 5xx → small backoff + retry SAME key once.
   let rateLikeFailures = 0;
