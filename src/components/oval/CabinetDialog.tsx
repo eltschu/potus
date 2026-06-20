@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Send, ArrowLeft, UserPlus, UserX, Lock, Users } from "lucide-react";
+import { Loader2, Send, ArrowLeft, UserPlus, UserX, Lock, Users, X as XIcon } from "lucide-react";
+import { TwitterDialog } from "@/components/oval/TwitterDialog";
 import { toast } from "sonner";
 import { getLocale } from "@/lib/locale";
 
@@ -40,6 +41,8 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
   const [gcBusy, setGcBusy] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const gcScrollRef = useRef<HTMLDivElement>(null);
+  const [viewingTwitter, setViewingTwitter] = useState(false);
+  const [activeXUser, setActiveXUser] = useState<any | null>(null);
 
   const openGc = async () => {
     setGcOpen(true);
