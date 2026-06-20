@@ -427,6 +427,13 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
           </Dialog>
         )}
       </DialogContent>
+      {viewingTwitter && active && (
+        <TwitterDialog
+          campaign={campaign}
+          onClose={() => setViewingTwitter(false)}
+          secretary={{ ...active, x_user: activeXUser }}
+        />
+      )}
     </Dialog>
   );
 };
