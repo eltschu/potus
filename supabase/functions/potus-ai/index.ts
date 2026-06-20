@@ -342,10 +342,11 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
     }
   }
 
-  const bodyStr = JSON.stringify(body);
+  let bodyStr = JSON.stringify(body);
   let res: Response | null = null;
   let lastErrText = "";
   let lastStatus = 0;
+  let didSwapForSize = false;
 
   // Try each key. On 429/quota/auth → rotate. On 5xx → small backoff + retry SAME key once.
   let rateLikeFailures = 0;
@@ -362,6 +363,19 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
       if (res.ok) break outer;
       lastErrText = await res.text();
       lastStatus = res.status;
+
+      // Single request bigger than the per-minute token cap → no key rotation will help.
+      // Swap to a model with a larger TPM cap and restart the loop once.
+      const isTooLarge = res.status === 413
+        || /request too large|too many tokens|context length|maximum context/i.test(lastErrText);
+      if (isTooLarge && !didSwapForSize && !opts.fast) {
+        didSwapForSize = true;
+        body.model = "llama-3.3-70b-versatile";
+        bodyStr = JSON.stringify(body);
+        console.log(`Groq request too large for ${model}; swapping to llama-3.3-70b-versatile and restarting key rotation`);
+        k = -1; // outer for-loop will ++ to 0
+        continue outer;
+      }
 
       const isRateOrQuota = res.status === 429 || res.status === 402
         || /rate.?limit|quota|tokens? per|tpm|rpm|exceed/i.test(lastErrText);
