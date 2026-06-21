@@ -3354,15 +3354,26 @@ Generate 5-8 replies that read like real X reactions to this tweet *in this cont
     },
   );
 
-  const rows = (result.replies || []).map((r: any) => ({
-    campaign_id, week: c.current_week,
-    author_handle: r.handle, author_name: r.name, author_type: r.type, content: r.content,
-    reply_to: tweet_id,
-    likes: Math.floor(Math.random() * 20000), retweets: Math.floor(Math.random() * 4000),
-  }));
+  const rows = (result.replies || []).map((r: any) => {
+    // Engagement by author type: politician/foreign/pundit get more reach, public stays smaller.
+    const t = r.type;
+    const baseLikes =
+      t === "politician" || t === "foreign" ? 20_000 + Math.floor(Math.random() * 480_000) :
+      t === "pundit" ? 8_000 + Math.floor(Math.random() * 190_000) :
+      /* public */ 100 + Math.floor(Math.random() * 35_000);
+    // Rare viral spike (~3%) up to ~2M.
+    const likes = Math.random() < 0.03 ? baseLikes + Math.floor(Math.random() * 2_000_000) : baseLikes;
+    const retweets = Math.floor(likes / (5 + Math.random() * 6));
+    return {
+      campaign_id, week: c.current_week,
+      author_handle: r.handle, author_name: r.name, author_type: t, content: r.content,
+      reply_to: tweet_id, likes, retweets,
+    };
+  });
   if (rows.length) await supabase.from("tweets").insert(rows);
   return { ok: true, count: rows.length };
 }
+
 
 
 async function cabinetChat(supabase: any, payload: any) {
