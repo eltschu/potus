@@ -3,26 +3,72 @@ import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Heart, Repeat2, MessageCircle, Loader2, Share, BarChart2, X as XIcon, ArrowLeft, CalendarDays, Sparkles } from "lucide-react";
+import {
+  Heart, Repeat2, MessageCircle, Loader2, Share, BarChart2,
+  X as XIcon, ArrowLeft, CalendarDays, Sparkles,
+} from "lucide-react";
 import { VerifiedX, VerifiedGold } from "@/components/icons/VerifiedX";
 import { toast } from "sonner";
 
-// Render the right checkmark for an account / tweet.
-// kinds: "gray" (government - POTUS), "gold" (orgs/news), "blue" (regular verified), "none"
+// === Verified badge ===
 function VerifiedBadge({ kind, className = "w-[15px] h-[15px]" }: { kind?: string | null; className?: string }) {
   if (!kind || kind === "none") return null;
   if (kind === "gold") return <VerifiedGold className={className} />;
   if (kind === "gray") return <VerifiedX className={className} color="#8b98a5" />;
   return <VerifiedX className={className} />;
 }
-
-// Resolve the verified_kind for a tweet author when the row didn't store one.
 function deriveKind(t: any): string {
   if (t.verified_kind) return t.verified_kind;
   if (t.author_type === "potus") return "gray";
   if (t.author_type === "politician" || t.author_type === "foreign") return "blue";
   if (t.author_type === "pundit") return "blue";
   return "none";
+}
+
+// === DiceBear avatar — visually distinct per user / verified tier ===
+function avatarUrl(handle: string, kind: string) {
+  const seed = encodeURIComponent((handle || "anon").replace(/^@/, ""));
+  const style =
+    kind === "gray" ? "notionists"        // gov / POTUS
+    : kind === "gold" ? "shapes"          // orgs / news
+    : kind === "blue" ? "avataaars"       // verified / cabinet / pundits
+    : "personas";                         // regular public
+  const bg =
+    kind === "gray" ? "1d4ed8,1e3a8a"
+    : kind === "gold" ? "f59e0b,b45309"
+    : kind === "blue" ? "0ea5e9,2563eb,7c3aed"
+    : "64748b,475569,334155,0f766e";
+  return `https://api.dicebear.com/9.x/${style}/svg?seed=${seed}&backgroundType=gradientLinear&backgroundColor=${bg}&radius=50`;
+}
+
+function Avatar({ handle, kind, name, size = 44, onClick }: { handle: string; kind: string; name?: string; size?: number; onClick?: () => void }) {
+  const url = avatarUrl(handle, kind);
+  const Cmp: any = onClick ? "button" : "div";
+  return (
+    <Cmp onClick={onClick}
+      style={{ width: size, height: size }}
+      className={`rounded-full overflow-hidden bg-zinc-800 shrink-0 ${onClick ? "hover:opacity-90" : ""}`}
+      aria-label={name || handle}>
+      <img src={url} alt="" className="w-full h-full object-cover" loading="lazy" />
+    </Cmp>
+  );
+}
+
+// Render tweet body with blue #hashtags and @mentions.
+function TweetBody({ text, onMention }: { text: string; onMention?: (h: string) => void }) {
+  const parts = (text || "").split(/(\s+)/).map((tok, i) => {
+    if (/^[#][\w]+$/.test(tok))
+      return <span key={i} className="text-sky-500 hover:underline cursor-pointer">{tok}</span>;
+    if (/^@[\w]+$/.test(tok))
+      return (
+        <span key={i} className="text-sky-500 hover:underline cursor-pointer"
+          onClick={(e) => { e.stopPropagation(); onMention?.(tok.slice(1)); }}>
+          {tok}
+        </span>
+      );
+    return <span key={i}>{tok}</span>;
+  });
+  return <p className="text-[15px] whitespace-pre-wrap mt-0.5 text-white leading-snug">{parts}</p>;
 }
 
 export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) => {
@@ -32,20 +78,18 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
   const [busy, setBusy] = useState(false);
   const [reactingTo, setReactingTo] = useState<string | null>(null);
   const [viewingHandle, setViewingHandle] = useState<string | null>(null);
+  const [profileTab, setProfileTab] = useState<"posts" | "replies">("posts");
+  const [feedTab, setFeedTab] = useState<"foryou" | "following">("foryou");
 
-  // Display profile if launched from a cabinet member.
   const cabinetHandle = secretary?.x_user?.handle || null;
   const isSec = !!secretary;
-  const handle = isSec ? "@" + (secretary?.x_user?.handle || ("Sec" + (secretary.abbr || "Sec"))) : "@POTUS";
-  const authorName = isSec ? secretary.name : campaign.president_name;
-  const authorType = isSec ? "politician" : "potus";
+  const authorName = campaign.president_name;
 
   const load = async () => {
-    // Ensure pre-gen users exist on first open (silent / idempotent).
     supabase.functions.invoke("potus-ai", { body: { action: "seed_x_users", campaign_id: campaign.id } });
     const [{ data: tws }, { data: users }] = await Promise.all([
       supabase.from("tweets").select("*").eq("campaign_id", campaign.id)
-        .order("created_at", { ascending: false }).limit(300),
+        .order("created_at", { ascending: false }).limit(400),
       supabase.from("x_users").select("*").eq("campaign_id", campaign.id),
     ]);
     setTweets(tws || []);
@@ -53,35 +97,38 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
   };
   useEffect(() => { load(); }, [campaign.id]);
 
-  // If launched from cabinet, auto-jump to that profile.
-  useEffect(() => { if (cabinetHandle) setViewingHandle(cabinetHandle); }, [cabinetHandle]);
+  useEffect(() => { if (cabinetHandle) { setViewingHandle(cabinetHandle); setProfileTab("posts"); } }, [cabinetHandle]);
 
   const userByHandle = useMemo(() => {
     const m: Record<string, any> = {};
     for (const u of xUsers) m[u.handle.toLowerCase()] = u;
     return m;
   }, [xUsers]);
+  const tweetById = useMemo(() => {
+    const m: Record<string, any> = {};
+    for (const t of tweets) m[t.id] = t;
+    return m;
+  }, [tweets]);
 
   const cleanHandle = (h: string) => (h || "").replace(/^@/, "").toLowerCase();
-  const openProfile = (h: string) => setViewingHandle(cleanHandle(h));
+  const openProfile = (h: string) => { setViewingHandle(cleanHandle(h)); setProfileTab("posts"); };
 
+  const potusUser = xUsers.find((u) => u.ref_kind === "potus");
+  const potusHandle = potusUser?.handle || "POTUS";
+
+  // === POTUS tweet (never available when viewing a secretary) ===
   const tweet = async () => {
-    if (!content.trim()) return;
+    if (isSec || !content.trim()) return;
     setBusy(true);
     try {
-      // Determine POTUS x_user_id for linking.
-      const potusUser = xUsers.find((u) => u.ref_kind === (isSec ? "cabinet" : "potus") && (isSec ? u.cabinet_member_id === secretary?.id : true));
+      const likes = 200_000 + Math.floor(Math.random() * 2_800_000);
+      const retweets = Math.floor(likes / (4 + Math.random() * 6));
       const { data, error } = await supabase.from("tweets").insert({
-        campaign_id: campaign.id,
-        week: campaign.current_week,
-        author_handle: handle,
-        author_name: authorName,
-        author_type: authorType,
-        verified_kind: isSec ? "blue" : "gray",
+        campaign_id: campaign.id, week: campaign.current_week,
+        author_handle: "@" + potusHandle, author_name: authorName,
+        author_type: "potus", verified_kind: "gray",
         x_user_id: potusUser?.id || null,
-        content,
-        likes: Math.floor(Math.random() * 100000),
-        retweets: Math.floor(Math.random() * 30000),
+        content, likes, retweets,
       }).select().single();
       if (error) throw error;
       await supabase.from("decisions").insert({
@@ -90,6 +137,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
       });
       setContent("");
       setReactingTo(data.id);
+      // Always generate replies to POTUS posts.
       supabase.functions
         .invoke("potus-ai", { body: { action: "tweet_reactions", campaign_id: campaign.id, tweet_id: data.id } })
         .then(() => { load(); setReactingTo(null); });
@@ -100,19 +148,52 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
     finally { setBusy(false); }
   };
 
-  // Show top-level posts only; nest replies underneath.
+  const toggleFollow = async (u: any) => {
+    if (!u || u.ref_kind === "potus") return;
+    const next = !u.is_followed_by_potus;
+    setXUsers((arr) => arr.map((x) => (x.id === u.id ? { ...x, is_followed_by_potus: next } : x)));
+    const { error } = await supabase.from("x_users").update({ is_followed_by_potus: next }).eq("id", u.id);
+    if (error) { toast.error(error.message); load(); }
+  };
+
   const top = tweets.filter((t) => !t.reply_to);
   const repliesByParent: Record<string, any[]> = {};
   for (const t of tweets) if (t.reply_to) (repliesByParent[t.reply_to] ||= []).push(t);
 
+  const followedIds = new Set(xUsers.filter((u) => u.is_followed_by_potus).map((u) => u.id));
+  const followingFeed = top.filter((t) => t.x_user_id && followedIds.has(t.x_user_id));
+
   // === PROFILE VIEW ===
   if (viewingHandle) {
     const u = userByHandle[viewingHandle];
-    const posts = tweets.filter((t) =>
-      cleanHandle(t.author_handle) === viewingHandle && !t.reply_to,
-    );
-    const fallbackName = posts[0]?.author_name || viewingHandle;
-    const fallbackKind = posts[0] ? deriveKind(posts[0]) : "none";
+    const samplePost = tweets.find((t) => cleanHandle(t.author_handle) === viewingHandle);
+    const fallbackName = u?.display_name || samplePost?.author_name || viewingHandle;
+    const kind = u?.verified_kind || (samplePost ? deriveKind(samplePost) : "none");
+
+    // Posts owned by this user.
+    let posts: any[] = tweets.filter((t) => cleanHandle(t.author_handle) === viewingHandle && !t.reply_to);
+
+    // Secretary fallback: synthesize cards from cabinet_members.member_tweets when the X table is empty.
+    if (isSec && cleanHandle(cabinetHandle || "") === viewingHandle && posts.length === 0) {
+      const memberTweets = (secretary?.member_tweets || []) as any[];
+      posts = memberTweets.map((mt: any, i: number) => ({
+        id: `mt-${i}`,
+        author_handle: "@" + viewingHandle,
+        author_name: secretary.name,
+        author_type: "politician",
+        verified_kind: "blue",
+        content: mt.content,
+        week: mt.week,
+        likes: 20_000 + Math.floor(Math.random() * 480_000),
+        retweets: 5_000 + Math.floor(Math.random() * 140_000),
+      }));
+    }
+
+    const userReplies = tweets.filter((t) => cleanHandle(t.author_handle) === viewingHandle && t.reply_to);
+    const isFollowed = !!u?.is_followed_by_potus;
+    const followerDisplay = u?.follower_count ?? (posts.length * 240);
+    const isMe = u?.ref_kind === "potus";
+
     return (
       <Dialog open onOpenChange={onClose}>
         <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto p-0 bg-black text-white border-zinc-700">
@@ -122,7 +203,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
               <ArrowLeft className="w-5 h-5" />
             </button>
             <div>
-              <div className="font-bold text-[17px] leading-tight">{u?.display_name || fallbackName}</div>
+              <div className="font-bold text-[17px] leading-tight">{fallbackName}</div>
               <div className="text-[12px] text-zinc-500">{posts.length} post{posts.length === 1 ? "" : "s"}</div>
             </div>
           </div>
@@ -131,14 +212,23 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
           {/* Header */}
           <div className="px-4 pb-3 -mt-12">
             <div className="flex items-end justify-between">
-              <div className="w-[88px] h-[88px] rounded-full bg-gradient-to-br from-blue-500 to-purple-600 border-4 border-black flex items-center justify-center text-white font-bold text-3xl">
-                {(u?.display_name || fallbackName)[0]?.toUpperCase()}
+              <div className="border-4 border-black rounded-full">
+                <Avatar handle={viewingHandle} kind={kind} name={fallbackName} size={88} />
               </div>
+              {!isMe && !isSec && (
+                <Button
+                  onClick={() => u && toggleFollow(u)}
+                  className={`rounded-full font-bold px-4 h-9 text-[14px] ${isFollowed
+                    ? "bg-transparent text-white border border-zinc-600 hover:bg-red-950/40 hover:border-red-900 hover:text-red-500"
+                    : "bg-white text-black hover:bg-zinc-200"}`}>
+                  {isFollowed ? "Following" : "Follow"}
+                </Button>
+              )}
             </div>
             <div className="mt-3">
               <div className="flex items-center gap-1.5">
-                <h2 className="font-extrabold text-[20px] leading-tight">{u?.display_name || fallbackName}</h2>
-                <VerifiedBadge kind={u?.verified_kind || fallbackKind} className="w-[18px] h-[18px]" />
+                <h2 className="font-extrabold text-[20px] leading-tight">{fallbackName}</h2>
+                <VerifiedBadge kind={kind} className="w-[18px] h-[18px]" />
               </div>
               <div className="text-zinc-500 text-[15px]">@{viewingHandle}</div>
               {u?.bio && <p className="mt-3 text-[15px] leading-snug">{u.bio}</p>}
@@ -147,27 +237,41 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
               </div>
               <div className="mt-3 flex gap-5 text-[14px]">
                 <span><span className="font-bold text-white">{fmt(u?.following_count ?? 0)}</span> <span className="text-zinc-500">Following</span></span>
-                <span><span className="font-bold text-white">{fmt(u?.follower_count ?? posts.length * 240)}</span> <span className="text-zinc-500">Followers</span></span>
+                <span><span className="font-bold text-white">{fmt(followerDisplay)}</span> <span className="text-zinc-500">Followers</span></span>
               </div>
             </div>
           </div>
           {/* Tabs */}
           <div className="border-b border-zinc-800 grid grid-cols-2 text-[15px] font-semibold">
-            <div className="py-3.5 text-center relative">
+            <button onClick={() => setProfileTab("posts")} className={`py-3.5 text-center relative ${profileTab === "posts" ? "" : "text-zinc-500"}`}>
               Posts
-              <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-14 h-1 rounded-full bg-sky-500" />
-            </div>
-            <div className="py-3.5 text-center text-zinc-500">Replies</div>
+              {profileTab === "posts" && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-14 h-1 rounded-full bg-sky-500" />}
+            </button>
+            <button onClick={() => setProfileTab("replies")} className={`py-3.5 text-center relative ${profileTab === "replies" ? "" : "text-zinc-500"}`}>
+              Replies
+              {profileTab === "replies" && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-14 h-1 rounded-full bg-sky-500" />}
+            </button>
           </div>
-          {/* Posts */}
+          {/* Posts / Replies */}
           <div className="divide-y divide-zinc-800">
-            {posts.length === 0 && (
-              <div className="px-6 py-12 text-center text-zinc-500">
-                <Sparkles className="w-7 h-7 mx-auto mb-2 opacity-60" />
-                <p className="text-sm">@{viewingHandle} hasn't posted yet.</p>
-              </div>
+            {profileTab === "posts" && posts.length === 0 && (
+              <EmptyState handle={viewingHandle} kind="posts" />
             )}
-            {posts.map((t) => <TweetCard key={t.id} t={t} onProfile={openProfile} />)}
+            {profileTab === "posts" && posts.map((t) => (
+              <TweetCard key={t.id} t={t} onProfile={openProfile} />
+            ))}
+            {profileTab === "replies" && userReplies.length === 0 && (
+              <EmptyState handle={viewingHandle} kind="replies" />
+            )}
+            {profileTab === "replies" && userReplies.map((r) => {
+              const parent = tweetById[r.reply_to];
+              return (
+                <div key={r.id}>
+                  {parent && <TweetCard t={parent} onProfile={openProfile} threadTop />}
+                  <TweetCard t={r} reply onProfile={openProfile} />
+                </div>
+              );
+            })}
           </div>
         </DialogContent>
       </Dialog>
@@ -175,6 +279,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
   }
 
   // === FEED VIEW ===
+  const feed = feedTab === "following" ? followingFeed : top;
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto p-0 bg-black text-white border-zinc-700">
@@ -184,25 +289,24 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
               <XIcon className="w-6 h-6 fill-white" strokeWidth={3} />
               <span className="font-bold text-[20px]">Home</span>
             </div>
-            <button onClick={() => openProfile(handle)} className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold text-sm">
-              {(authorName?.[0] || "?").toUpperCase()}
-            </button>
+            <Avatar handle={potusHandle} kind="gray" name={authorName} size={32} onClick={() => openProfile(potusHandle)} />
           </div>
           <div className="grid grid-cols-2 text-[15px] font-semibold border-b border-zinc-800">
-            <div className="py-3.5 text-center relative">
+            <button onClick={() => setFeedTab("foryou")} className={`py-3.5 text-center relative ${feedTab === "foryou" ? "" : "text-zinc-500"}`}>
               For you
-              <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-14 h-1 rounded-full bg-sky-500" />
-            </div>
-            <div className="py-3.5 text-center text-zinc-500">Following</div>
+              {feedTab === "foryou" && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-14 h-1 rounded-full bg-sky-500" />}
+            </button>
+            <button onClick={() => setFeedTab("following")} className={`py-3.5 text-center relative ${feedTab === "following" ? "" : "text-zinc-500"}`}>
+              Following
+              {feedTab === "following" && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-14 h-1 rounded-full bg-sky-500" />}
+            </button>
           </div>
         </div>
 
-        {/* Compose */}
+        {/* Compose (POTUS only) */}
         <div className="border-b border-zinc-800 px-4 py-3">
           <div className="flex gap-3">
-            <div className="w-10 h-10 rounded-full bg-blue-500 shrink-0 flex items-center justify-center font-bold text-white">
-              {(authorName?.[0] || "?").toUpperCase()}
-            </div>
+            <Avatar handle={potusHandle} kind="gray" name={authorName} size={40} />
             <div className="flex-1">
               <Textarea placeholder="What is happening?!" value={content}
                 onChange={(e) => setContent(e.target.value.slice(0, 280))} rows={2}
@@ -221,23 +325,16 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
         </div>
 
         <div className="divide-y divide-zinc-800">
-          {top.length === 0 && (
+          {feed.length === 0 && (
             <div className="p-16 text-center text-zinc-500 text-sm">
-              <p className="text-base mb-2">The timeline is quiet.</p>
-              <p className="text-xs">Post something — or advance the week to see what people are saying.</p>
+              {feedTab === "following"
+                ? <><p className="text-base mb-2">Your Following feed is empty.</p><p className="text-xs">Tap a profile and hit Follow.</p></>
+                : <><p className="text-base mb-2">The timeline is quiet.</p><p className="text-xs">Post something — or advance the week to see what people are saying.</p></>}
             </div>
           )}
-          {top.map((t) => (
-            <div key={t.id}>
-              <TweetCard t={t} loading={reactingTo === t.id} onProfile={openProfile} />
-              {repliesByParent[t.id]?.length > 0 && (
-                <div className="bg-black">
-                  {repliesByParent[t.id].slice().reverse().map((r) => (
-                    <TweetCard key={r.id} t={r} reply onProfile={openProfile} />
-                  ))}
-                </div>
-              )}
-            </div>
+          {feed.map((t) => (
+            <TweetCard key={t.id} t={t} loading={reactingTo === t.id} onProfile={openProfile}
+              replyCount={repliesByParent[t.id]?.length || 0} />
           ))}
         </div>
       </DialogContent>
@@ -245,16 +342,28 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
   );
 };
 
-function TweetCard({ t, reply, loading, onProfile }: any) {
-  const kind = deriveKind(t);
-  const initials = t.author_name?.[0]?.toUpperCase() || "?";
+function EmptyState({ handle, kind }: { handle: string; kind: string }) {
   return (
-    <div className={`px-4 py-3 hover:bg-zinc-950/60 transition-colors ${reply ? "pl-16" : ""}`}>
+    <div className="px-6 py-12 text-center text-zinc-500">
+      <Sparkles className="w-7 h-7 mx-auto mb-2 opacity-60" />
+      <p className="text-sm">@{handle} hasn't {kind === "replies" ? "replied to anything" : "posted"} yet.</p>
+    </div>
+  );
+}
+
+function TweetCard({ t, reply, loading, onProfile, replyCount, threadTop }: any) {
+  const kind = deriveKind(t);
+  const cleanHandle = (t.author_handle || "").replace(/^@/, "");
+  return (
+    <div className={`px-4 py-3 hover:bg-zinc-950/60 transition-colors relative ${reply ? "pl-16" : ""}`}>
+      {/* Thread connector when this card is the parent of a reply pair */}
+      {threadTop && (
+        <div className="absolute left-[35px] top-[60px] bottom-0 w-px bg-zinc-700" />
+      )}
       <div className="flex items-start gap-3">
-        <button onClick={() => onProfile?.(t.author_handle)}
-          className={`${reply ? "w-9 h-9 text-sm" : "w-11 h-11"} rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold shrink-0 hover:opacity-90`}>
-          {initials}
-        </button>
+        <Avatar handle={cleanHandle} kind={kind} name={t.author_name}
+          size={reply ? 36 : 44}
+          onClick={() => onProfile?.(t.author_handle)} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1 text-[15px] flex-wrap leading-tight">
             <button onClick={() => onProfile?.(t.author_handle)} className="font-bold truncate text-white hover:underline">
@@ -267,11 +376,11 @@ function TweetCard({ t, reply, loading, onProfile }: any) {
             <span className="text-zinc-500">·</span>
             <span className="text-zinc-500 text-[14px]">W{t.week}</span>
           </div>
-          <p className="text-[15px] whitespace-pre-wrap mt-0.5 text-white leading-snug">{t.content}</p>
+          <TweetBody text={t.content} onMention={onProfile} />
           <div className="flex items-center justify-between mt-3 max-w-md text-zinc-500">
             <button className="flex items-center gap-1.5 group hover:text-sky-400 transition-colors text-[13px]">
               <div className="p-1.5 rounded-full group-hover:bg-sky-500/10"><MessageCircle className="w-[18px] h-[18px]" /></div>
-              {fmt(Math.max(1, Math.floor(t.likes / 5)))}
+              {fmt(replyCount ?? Math.max(1, Math.floor(t.likes / 20)))}
             </button>
             <button className="flex items-center gap-1.5 group hover:text-green-400 transition-colors text-[13px]">
               <div className="p-1.5 rounded-full group-hover:bg-green-500/10"><Repeat2 className="w-[18px] h-[18px]" /></div>
