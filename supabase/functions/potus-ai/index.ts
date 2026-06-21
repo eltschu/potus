@@ -5459,14 +5459,21 @@ async function weeklyAmbientTweets(supabase: any, campaign_id: string) {
     const u = shuffled[((p.idx || 1) - 1) % shuffled.length];
     if (!u) continue;
     const authorType = u.ref_kind === "pundit" ? "pundit" : u.ref_kind === "org" ? "politician" : "public";
+    // Realistic engagement: news orgs / pundits 10K-200K, public 100-30K, rare 2% viral up to 2M.
+    const baseLikes =
+      u.ref_kind === "org" || u.ref_kind === "pundit"
+        ? 10_000 + Math.floor(Math.random() * 190_000)
+        : 100 + Math.floor(Math.random() * 30_000);
+    const likes = Math.random() < 0.02 ? baseLikes + Math.floor(Math.random() * 2_000_000) : baseLikes;
+    const retweets = Math.floor(likes / (4 + Math.random() * 8));
     await supabase.from("tweets").insert({
       campaign_id, week: c.current_week,
       author_handle: "@" + u.handle, author_name: u.display_name,
       author_type: authorType, verified_kind: u.verified_kind, x_user_id: u.id,
       content: String(p.content || "").slice(0, 280),
-      likes: Math.floor(Math.random() * (u.follower_count / 20)),
-      retweets: Math.floor(Math.random() * (u.follower_count / 80)),
+      likes, retweets,
     });
   }
   return { ok: true, posted: posts.length };
 }
+
