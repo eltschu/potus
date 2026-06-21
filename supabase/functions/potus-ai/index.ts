@@ -5234,18 +5234,21 @@ async function seedXUsers(supabase: any, campaign_id: string) {
 
   const rows: any[] = [];
 
-  // POTUS — gray gov checkmark
+  // POTUS — gray gov checkmark. Realistic 25-50M followers.
   if (!(existing || []).some((x: any) => x.ref_kind === "potus")) {
     rows.push({
       campaign_id, ref_kind: "potus", handle: "POTUS",
       display_name: c.president_name, verified_kind: "gray",
       bio: `${c.party === "Democratic" ? "45th" : "46th"} President of the United States.`,
-      follower_count: 92_000_000, following_count: 18, persona: "potus",
+      follower_count: 25_000_000 + Math.floor(rng() * 25_000_000),
+      following_count: 24 + Math.floor(rng() * 40),
+      persona: "potus",
       joined_year: 2017,
+      is_followed_by_potus: false,
     });
   }
 
-  // Cabinet — blue checkmarks
+  // Cabinet — blue checkmarks. POTUS auto-follows all of them.
   const { data: cab } = await supabase.from("cabinet_members").select("id, name, role, persona").eq("campaign_id", campaign_id);
   for (const m of (cab || [])) {
     if ((existing || []).some((x: any) => x.cabinet_member_id === m.id)) continue;
@@ -5255,12 +5258,14 @@ async function seedXUsers(supabase: any, campaign_id: string) {
       handle: handle || ("Sec" + Math.floor(rng() * 9999)),
       display_name: m.name, verified_kind: "blue",
       bio: `${m.role}. ${m.persona || ""}`.slice(0, 160),
-      follower_count: 200_000 + Math.floor(rng() * 4_000_000),
+      follower_count: 500_000 + Math.floor(rng() * 4_500_000),
       following_count: 100 + Math.floor(rng() * 800),
       persona: "official",
       joined_year: 2014,
+      is_followed_by_potus: true,
     });
   }
+
 
   const existingPublic = (existing || []).filter((x: any) => x.ref_kind === "public" || x.ref_kind === "org" || x.ref_kind === "pundit").length;
   const need = Math.max(0, 150 - existingPublic);
