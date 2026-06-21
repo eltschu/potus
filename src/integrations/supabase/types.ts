@@ -1406,6 +1406,7 @@ export type Database = {
           following_count: number
           handle: string
           id: string
+          is_followed_by_potus: boolean
           joined_year: number
           persona: string
           ref_kind: string
@@ -1421,6 +1422,7 @@ export type Database = {
           following_count?: number
           handle: string
           id?: string
+          is_followed_by_potus?: boolean
           joined_year?: number
           persona?: string
           ref_kind?: string
@@ -1436,6 +1438,7 @@ export type Database = {
           following_count?: number
           handle?: string
           id?: string
+          is_followed_by_potus?: boolean
           joined_year?: number
           persona?: string
           ref_kind?: string
