@@ -3354,15 +3354,26 @@ Generate 5-8 replies that read like real X reactions to this tweet *in this cont
     },
   );
 
-  const rows = (result.replies || []).map((r: any) => ({
-    campaign_id, week: c.current_week,
-    author_handle: r.handle, author_name: r.name, author_type: r.type, content: r.content,
-    reply_to: tweet_id,
-    likes: Math.floor(Math.random() * 20000), retweets: Math.floor(Math.random() * 4000),
-  }));
+  const rows = (result.replies || []).map((r: any) => {
+    // Engagement by author type: politician/foreign/pundit get more reach, public stays smaller.
+    const t = r.type;
+    const baseLikes =
+      t === "politician" || t === "foreign" ? 20_000 + Math.floor(Math.random() * 480_000) :
+      t === "pundit" ? 8_000 + Math.floor(Math.random() * 190_000) :
+      /* public */ 100 + Math.floor(Math.random() * 35_000);
+    // Rare viral spike (~3%) up to ~2M.
+    const likes = Math.random() < 0.03 ? baseLikes + Math.floor(Math.random() * 2_000_000) : baseLikes;
+    const retweets = Math.floor(likes / (5 + Math.random() * 6));
+    return {
+      campaign_id, week: c.current_week,
+      author_handle: r.handle, author_name: r.name, author_type: t, content: r.content,
+      reply_to: tweet_id, likes, retweets,
+    };
+  });
   if (rows.length) await supabase.from("tweets").insert(rows);
   return { ok: true, count: rows.length };
 }
+
 
 
 async function cabinetChat(supabase: any, payload: any) {
@@ -5234,18 +5245,21 @@ async function seedXUsers(supabase: any, campaign_id: string) {
 
   const rows: any[] = [];
 
-  // POTUS — gray gov checkmark
+  // POTUS — gray gov checkmark. Realistic 25-50M followers.
   if (!(existing || []).some((x: any) => x.ref_kind === "potus")) {
     rows.push({
       campaign_id, ref_kind: "potus", handle: "POTUS",
       display_name: c.president_name, verified_kind: "gray",
       bio: `${c.party === "Democratic" ? "45th" : "46th"} President of the United States.`,
-      follower_count: 92_000_000, following_count: 18, persona: "potus",
+      follower_count: 25_000_000 + Math.floor(rng() * 25_000_000),
+      following_count: 24 + Math.floor(rng() * 40),
+      persona: "potus",
       joined_year: 2017,
+      is_followed_by_potus: false,
     });
   }
 
-  // Cabinet — blue checkmarks
+  // Cabinet — blue checkmarks. POTUS auto-follows all of them.
   const { data: cab } = await supabase.from("cabinet_members").select("id, name, role, persona").eq("campaign_id", campaign_id);
   for (const m of (cab || [])) {
     if ((existing || []).some((x: any) => x.cabinet_member_id === m.id)) continue;
@@ -5255,12 +5269,14 @@ async function seedXUsers(supabase: any, campaign_id: string) {
       handle: handle || ("Sec" + Math.floor(rng() * 9999)),
       display_name: m.name, verified_kind: "blue",
       bio: `${m.role}. ${m.persona || ""}`.slice(0, 160),
-      follower_count: 200_000 + Math.floor(rng() * 4_000_000),
+      follower_count: 500_000 + Math.floor(rng() * 4_500_000),
       following_count: 100 + Math.floor(rng() * 800),
       persona: "official",
       joined_year: 2014,
+      is_followed_by_potus: true,
     });
   }
+
 
   const existingPublic = (existing || []).filter((x: any) => x.ref_kind === "public" || x.ref_kind === "org" || x.ref_kind === "pundit").length;
   const need = Math.max(0, 150 - existingPublic);
@@ -5424,7 +5440,7 @@ async function weeklyAmbientTweets(supabase: any, campaign_id: string) {
   if ((have?.length ?? 0) > 0) return { ok: true, skipped: true };
 
   // Pick 4 random users; 2 may reference active events, 2 about random life/news.
-  const shuffled = [...users].sort(() => Math.random() - 0.5).slice(0, 4);
+  const shuffled = [...users].sort(() => Math.random() - 0.5).slice(0, 3 + Math.floor(Math.random() * 3));
   const events = (c.active_events || []).slice(0, 3).map((e: any) => `${e.title}: ${(e.summary || "").slice(0,100)}`).join(" | ") || "(no active crisis)";
   const sys = "You write short realistic X/Twitter posts (max 240 chars). Voice MUST match the user's bio/persona — pundits are sharp, news orgs are headline-style, randos can be off-topic, snarky, or about daily life. About half should reference current events, the rest off-topic (sports, weather, food, opinions, memes).";
   const userMsg = `Active US events: ${events}\nWrite one tweet for EACH user below. Match their voice strictly.\n${shuffled.map((u, i) => `${i+1}. @${u.handle} — ${u.display_name} (${u.persona}) — bio: ${u.bio}`).join("\n")}`;
@@ -5443,14 +5459,21 @@ async function weeklyAmbientTweets(supabase: any, campaign_id: string) {
     const u = shuffled[((p.idx || 1) - 1) % shuffled.length];
     if (!u) continue;
     const authorType = u.ref_kind === "pundit" ? "pundit" : u.ref_kind === "org" ? "politician" : "public";
+    // Realistic engagement: news orgs / pundits 10K-200K, public 100-30K, rare 2% viral up to 2M.
+    const baseLikes =
+      u.ref_kind === "org" || u.ref_kind === "pundit"
+        ? 10_000 + Math.floor(Math.random() * 190_000)
+        : 100 + Math.floor(Math.random() * 30_000);
+    const likes = Math.random() < 0.02 ? baseLikes + Math.floor(Math.random() * 2_000_000) : baseLikes;
+    const retweets = Math.floor(likes / (4 + Math.random() * 8));
     await supabase.from("tweets").insert({
       campaign_id, week: c.current_week,
       author_handle: "@" + u.handle, author_name: u.display_name,
       author_type: authorType, verified_kind: u.verified_kind, x_user_id: u.id,
       content: String(p.content || "").slice(0, 280),
-      likes: Math.floor(Math.random() * (u.follower_count / 20)),
-      retweets: Math.floor(Math.random() * (u.follower_count / 80)),
+      likes, retweets,
     });
   }
   return { ok: true, posted: posts.length };
 }
+
