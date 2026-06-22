@@ -80,6 +80,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
   const [viewingHandle, setViewingHandle] = useState<string | null>(null);
   const [profileTab, setProfileTab] = useState<"posts" | "replies">("posts");
   const [feedTab, setFeedTab] = useState<"foryou" | "following">("foryou");
+  const [expandedTweetId, setExpandedTweetId] = useState<string | null>(null);
 
   const cabinetHandle = secretary?.x_user?.handle || null;
   const isSec = !!secretary;
