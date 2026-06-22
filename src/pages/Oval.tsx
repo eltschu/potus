@@ -10,6 +10,8 @@ import { toast } from "sonner";
 import { DecisionPanel } from "@/components/oval/DecisionPanel";
 import { PressConferenceDialog } from "@/components/oval/PressConferenceDialog";
 import { StatementChoiceDialog } from "@/components/oval/StatementChoiceDialog";
+import { PolicyChoiceDialog } from "@/components/oval/PolicyChoiceDialog";
+import { SignLawDialog } from "@/components/oval/SignLawDialog";
 import { StatsRibbon } from "@/components/oval/StatsRibbon";
 import { ActiveEvents } from "@/components/oval/ActiveEvents";
 import { PendingDecisions } from "@/components/oval/PendingDecisions";
@@ -55,6 +57,8 @@ export default function Oval() {
   const [advancing, setAdvancing] = useState(false);
   const [decisionKind, setDecisionKind] = useState<null | "policy" | "statement">(null);
   const [statementChooser, setStatementChooser] = useState(false);
+  const [policyChooser, setPolicyChooser] = useState(false);
+  const [signLawOpen, setSignLawOpen] = useState(false);
   const [pressConference, setPressConference] = useState(false);
   const [latestResult, setLatestResult] = useState<any>(null);
   const [latestElection, setLatestElection] = useState<any>(null);
@@ -238,7 +242,7 @@ export default function Oval() {
             </div>
 
             <div className="grid sm:grid-cols-2 gap-3">
-              <ActionTile icon={FileText} label="Issue Policy" desc={L.code === "UK" ? "Sign a directive or push legislation through Parliament." : "Sign an executive order or push legislation."} onClick={lock(() => setDecisionKind("policy"))} />
+              <ActionTile icon={FileText} label="Issue Policy" desc={L.code === "UK" ? "Sign laws or issue a directive." : "Sign laws or issue an executive order."} onClick={lock(() => setPolicyChooser(true))} />
               <ActionTile icon={Megaphone} label="Address the Nation" desc={L.code === "UK" ? "Issue a statement or face the lobby press." : "Issue a statement or face the press corps."} onClick={lock(() => setStatementChooser(true))} />
               {(() => {
                 const med = mediumForYear(displayYear);
@@ -351,6 +355,20 @@ export default function Oval() {
             else setDecisionKind("statement");
           }}
         />
+      )}
+      {policyChooser && (
+        <PolicyChoiceDialog
+          country={campaign.country}
+          onClose={() => setPolicyChooser(false)}
+          onPick={(k: string) => {
+            setPolicyChooser(false);
+            if (k === "sign_laws") setSignLawOpen(true);
+            else setDecisionKind("policy");
+          }}
+        />
+      )}
+      {signLawOpen && (
+        <SignLawDialog campaign={campaign} onClose={() => setSignLawOpen(false)} onChange={load} />
       )}
       {pressConference && (
         <PressConferenceDialog campaign={campaign} onClose={() => setPressConference(false)} onSaved={load} />
