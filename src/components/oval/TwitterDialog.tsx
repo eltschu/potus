@@ -403,7 +403,7 @@ function TweetCard({ t, reply, loading, onProfile, replyCount, threadTop, onClic
             <span className="text-zinc-500 text-[14px]">W{t.week}</span>
           </div>
           <TweetBody text={t.content} onMention={onProfile} />
-          <div className="flex items-center justify-between mt-3 max-w-md text-zinc-500">
+          <div className="flex items-center justify-between mt-3 max-w-md text-zinc-500" onClick={(e) => e.stopPropagation()}>
             <button className="flex items-center gap-1.5 group hover:text-sky-400 transition-colors text-[13px]">
               <div className="p-1.5 rounded-full group-hover:bg-sky-500/10"><MessageCircle className="w-[18px] h-[18px]" /></div>
               {fmt(replyCount ?? Math.max(1, Math.floor(t.likes / 20)))}
