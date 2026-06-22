@@ -1491,7 +1491,8 @@ async function advanceWeek(supabase: any, campaignId: string, extraContext?: str
   const [
     { data: decisions }, { data: lastResults }, { data: members }, { data: world },
     { data: military }, { data: campActs }, { data: eventResponses }, { data: unbox },
-    { data: allConflicts }, { data: pendingConflictEvents }, { data: recentResults }
+    { data: allConflicts }, { data: pendingConflictEvents }, { data: recentResults },
+    { data: recentBillsResolved },
   ] = await Promise.all([
     supabase.from("decisions").select("*").eq("campaign_id", campaignId).eq("week", week),
     supabase.from("week_results").select("week, score, summary, events").eq("campaign_id", campaignId).order("week", { ascending: false }).limit(2),
@@ -1504,6 +1505,9 @@ async function advanceWeek(supabase: any, campaignId: string, extraContext?: str
     supabase.from("conflicts").select("*").eq("campaign_id", campaignId),
     supabase.from("conflict_events").select("*").eq("campaign_id", campaignId).eq("status", "ordered"),
     supabase.from("week_results").select("events, headlines").eq("campaign_id", campaignId).order("week", { ascending: false }).limit(6),
+    supabase.from("bills").select("title, summary, status, week_resolved, effects, potus_action")
+      .eq("campaign_id", campaignId).neq("status", "pending_signature")
+      .order("week_resolved", { ascending: false }).limit(8),
   ]);
 
   // Active wars drive conflict_updates; the full list powers the war-status checklist.
@@ -1686,6 +1690,11 @@ OPEN/RECENT UN RESOLUTIONS: ${resolutionsLine}
 
 RECENT FOREIGN CHAT MEMORY (use to make leaders react consistently and inbox messages reference what was said): ${foreignChatDigest || "(none)"}
 RECENT CABINET CHAT MEMORY (use to color staff_actions + inbox): ${cabinetChatDigest || "(none)"}
+RECENT BILLS (signed = now law; vetoed/overridden too — POTUS, staff, press and foreign leaders all know these passed/failed and should reference their effects in narrative, inbox, leader reactions, and stat shifts): ${
+  ((recentBillsResolved || []) as any[]).length === 0
+    ? "(none yet)"
+    : (recentBillsResolved as any[]).map((b: any) => `W${b.week_resolved} ${String(b.status || "").toUpperCase()}${b.potus_action ? ` (${b.potus_action})` : ""}: "${b.title}" — ${(b.summary || "").slice(0, 140)}`).join(" || ")
+}
 
 DO NOT REPEAT — recent event titles (banned): ${bannedTitles.join(" | ") || "(none)"}
 DO NOT REPEAT — recent headlines (banned): ${bannedHeadlines.join(" | ") || "(none)"}
@@ -1708,7 +1717,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
           score: { type: "integer", minimum: 1, maximum: 100 },
           summary: { type: "string" },
           narrative_recap: { type: "string" },
-          headlines: { type: "array", items: { type: "string" } },
+          headlines: { type: "array", minItems: 4, maxItems: 7, description: "4-7 distinct press headlines covering the week's major beats — mix wire-service, prestige, tabloid, opinion. Never fewer than 4.", items: { type: "string" } },
           state_approval: { type: "object", description: "Only states whose approval changed >=3pts this week. Omit unchanged states.", additionalProperties: { type: "integer" } },
           key_leader_reactions: { type: "array", description: "4-6 reactions. Always include any country named in events or active conflicts. Use relation_delta -15..+15.", items: { type: "object", properties: {
             actor: { type: "string" }, country_or_org: { type: "string" },
@@ -1883,10 +1892,14 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       mergedStateApproval[s] = clamp(prev + Math.round((Math.random() - 0.5) * 2), 0, 100);
     }
   }
-  const ensuredHeadlines = (Array.isArray(result.headlines) && result.headlines.length > 0)
+  const ensuredHeadlines = (Array.isArray(result.headlines) && result.headlines.length >= 4)
     ? result.headlines
-    : [`Week ${week}: ${String(result.summary || "President weighs major decisions").slice(0, 120)}`,
-       `White House briefing: stats shift as nation reacts to week ${week}`];
+    : [
+        `Week ${week}: ${String(result.summary || "President weighs major decisions").slice(0, 120)}`,
+        `White House briefing: stats shift as nation reacts to week ${week}`,
+        `Opinion: a presidency at the crossroads of week ${week}`,
+        `Wire: lawmakers, voters, and markets weigh in on the latest from ${c.president_name}'s desk`,
+      ];
   const ensuredStateApproval = mergedStateApproval;
   result.headlines = ensuredHeadlines;
   result.state_approval = ensuredStateApproval;
