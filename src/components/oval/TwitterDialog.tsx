@@ -374,11 +374,14 @@ function EmptyState({ handle, kind }: { handle: string; kind: string }) {
   );
 }
 
-function TweetCard({ t, reply, loading, onProfile, replyCount, threadTop }: any) {
+function TweetCard({ t, reply, loading, onProfile, replyCount, threadTop, onClick }: any) {
   const kind = deriveKind(t);
   const cleanHandle = (t.author_handle || "").replace(/^@/, "");
   return (
-    <div className={`px-4 py-3 hover:bg-zinc-950/60 transition-colors relative ${reply ? "pl-16" : ""}`}>
+    <div
+      onClick={onClick}
+      className={`px-4 py-3 hover:bg-zinc-950/60 transition-colors relative ${reply ? "pl-16" : ""} ${onClick ? "cursor-pointer" : ""}`}
+    >
       {/* Thread connector when this card is the parent of a reply pair */}
       {threadTop && (
         <div className="absolute left-[35px] top-[60px] bottom-0 w-px bg-zinc-700" />
