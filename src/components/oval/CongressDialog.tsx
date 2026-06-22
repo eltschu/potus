@@ -7,6 +7,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { Loader2, Mic, Landmark, Gavel, Lock, FileText, Check, X, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { getLocale } from "@/lib/locale";
+import { LawDocument } from "./LawDocument";
 
 const TONE: Record<string, { label: string; cls: string }> = {
   standing_ovation: { label: "Standing ovation", cls: "bg-emerald-600 text-white" },
@@ -32,10 +33,11 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
   const [bills, setBills] = useState<any[]>([]);
   const [genBusy, setGenBusy] = useState(false);
   const [billBusy, setBillBusy] = useState<string | null>(null);
+  const [viewBill, setViewBill] = useState<any | null>(null);
 
   const loadBills = async () => {
     const { data } = await supabase.from("bills").select("*").eq("campaign_id", campaign.id)
-      .order("status", { ascending: true }).order("week_proposed", { ascending: false }).limit(20);
+      .order("status", { ascending: true }).order("week_proposed", { ascending: false }).limit(80);
     setBills(data || []);
   };
 
@@ -177,7 +179,7 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
           {/* Legislative Calendar — Bills */}
           {(() => {
             const pending = bills.filter(b => b.status === "pending_signature");
-            const recent = bills.filter(b => b.status !== "pending_signature").slice(0, 6);
+            const recent = bills.filter(b => b.status !== "pending_signature").slice(0, 40);
             const houseTotal = houseDem + houseRep;
             const senateTotal = senateDem + senateRep;
             return (
@@ -242,19 +244,20 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
                   })}
                   {recent.length > 0 && (
                     <div className="border-t border-dashed border-border pt-2 mt-2">
-                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1.5">Recent action</div>
-                      <div className="space-y-1">
+                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1.5">Recent action · tap to read the full text</div>
+                      <div className="space-y-1 max-h-64 overflow-y-auto pr-1">
                         {recent.map(b => (
-                          <div key={b.id} className="flex items-center gap-2 text-[11px]">
+                          <button key={b.id} onClick={() => setViewBill(b)}
+                            className="w-full flex items-center gap-2 text-[11px] text-left hover:bg-accent/10 rounded px-1.5 py-1 transition-colors">
                             <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold shrink-0 ${
                               b.status === "signed" ? "bg-success text-success-foreground" :
                               b.status === "vetoed" ? "bg-amber-600 text-white" :
                               b.status === "overridden" ? "bg-destructive text-destructive-foreground" :
                               "bg-muted text-muted-foreground"
                             }`}>{b.status === "overridden" ? "OVERRIDDEN" : b.status.replace(/_/g, " ").toUpperCase()}</span>
-                            <span className="truncate flex-1">{b.title}</span>
+                            <span className="truncate flex-1 underline-offset-2 hover:underline">{b.title}</span>
                             <span className="text-muted-foreground shrink-0">W{b.week_resolved || b.week_proposed}</span>
-                          </div>
+                          </button>
                         ))}
                       </div>
                     </div>
@@ -332,6 +335,13 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
                   Deliver Address
                 </Button>
               </div>
+            </DialogContent>
+          </Dialog>
+        )}
+        {viewBill && (
+          <Dialog open onOpenChange={() => setViewBill(null)}>
+            <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto p-0 bg-[hsl(38,38%,94%)] border-2 border-[hsl(38,18%,75%)]">
+              <LawDocument bill={viewBill} campaign={campaign} />
             </DialogContent>
           </Dialog>
         )}

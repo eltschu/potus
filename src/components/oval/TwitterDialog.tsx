@@ -80,6 +80,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
   const [viewingHandle, setViewingHandle] = useState<string | null>(null);
   const [profileTab, setProfileTab] = useState<"posts" | "replies">("posts");
   const [feedTab, setFeedTab] = useState<"foryou" | "following">("foryou");
+  const [expandedTweetId, setExpandedTweetId] = useState<string | null>(null);
 
   const cabinetHandle = secretary?.x_user?.handle || null;
   const isSec = !!secretary;
@@ -332,10 +333,32 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
                 : <><p className="text-base mb-2">The timeline is quiet.</p><p className="text-xs">Post something — or advance the week to see what people are saying.</p></>}
             </div>
           )}
-          {feed.map((t) => (
-            <TweetCard key={t.id} t={t} loading={reactingTo === t.id} onProfile={openProfile}
-              replyCount={repliesByParent[t.id]?.length || 0} />
-          ))}
+          {feed.map((t) => {
+            const replies = (repliesByParent[t.id] || []).slice(0, 8);
+            const expanded = expandedTweetId === t.id;
+            return (
+              <div key={t.id}>
+                <TweetCard t={t} loading={reactingTo === t.id} onProfile={openProfile}
+                  replyCount={repliesByParent[t.id]?.length || 0}
+                  onClick={() => setExpandedTweetId(expanded ? null : t.id)} />
+                {expanded && replies.length > 0 && (
+                  <div className="bg-zinc-950/40 border-t border-zinc-800">
+                    <div className="px-4 py-2 text-[11px] uppercase tracking-wider text-zinc-500 font-semibold">
+                      Showing {replies.length} {replies.length === 1 ? "reply" : "replies"}
+                    </div>
+                    {replies.map((r) => (
+                      <TweetCard key={r.id} t={r} reply onProfile={openProfile} />
+                    ))}
+                  </div>
+                )}
+                {expanded && replies.length === 0 && (
+                  <div className="px-4 py-3 text-xs text-zinc-500 italic bg-zinc-950/40 border-t border-zinc-800">
+                    No replies yet on this post.
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </DialogContent>
     </Dialog>
@@ -351,11 +374,14 @@ function EmptyState({ handle, kind }: { handle: string; kind: string }) {
   );
 }
 
-function TweetCard({ t, reply, loading, onProfile, replyCount, threadTop }: any) {
+function TweetCard({ t, reply, loading, onProfile, replyCount, threadTop, onClick }: any) {
   const kind = deriveKind(t);
   const cleanHandle = (t.author_handle || "").replace(/^@/, "");
   return (
-    <div className={`px-4 py-3 hover:bg-zinc-950/60 transition-colors relative ${reply ? "pl-16" : ""}`}>
+    <div
+      onClick={onClick}
+      className={`px-4 py-3 hover:bg-zinc-950/60 transition-colors relative ${reply ? "pl-16" : ""} ${onClick ? "cursor-pointer" : ""}`}
+    >
       {/* Thread connector when this card is the parent of a reply pair */}
       {threadTop && (
         <div className="absolute left-[35px] top-[60px] bottom-0 w-px bg-zinc-700" />
@@ -377,7 +403,7 @@ function TweetCard({ t, reply, loading, onProfile, replyCount, threadTop }: any)
             <span className="text-zinc-500 text-[14px]">W{t.week}</span>
           </div>
           <TweetBody text={t.content} onMention={onProfile} />
-          <div className="flex items-center justify-between mt-3 max-w-md text-zinc-500">
+          <div className="flex items-center justify-between mt-3 max-w-md text-zinc-500" onClick={(e) => e.stopPropagation()}>
             <button className="flex items-center gap-1.5 group hover:text-sky-400 transition-colors text-[13px]">
               <div className="p-1.5 rounded-full group-hover:bg-sky-500/10"><MessageCircle className="w-[18px] h-[18px]" /></div>
               {fmt(replyCount ?? Math.max(1, Math.floor(t.likes / 20)))}
