@@ -338,6 +338,13 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
             </DialogContent>
           </Dialog>
         )}
+        {viewBill && (
+          <Dialog open onOpenChange={() => setViewBill(null)}>
+            <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto p-0 bg-[hsl(38,38%,94%)] border-2 border-[hsl(38,18%,75%)]">
+              <LawDocument bill={viewBill} campaign={campaign} />
+            </DialogContent>
+          </Dialog>
+        )}
       </DialogContent>
     </Dialog>
   );
