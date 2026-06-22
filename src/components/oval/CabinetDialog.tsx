@@ -10,6 +10,8 @@ import { Loader2, Send, ArrowLeft, UserPlus, UserX, Lock, Users, X as XIcon } fr
 import { TwitterDialog } from "@/components/oval/TwitterDialog";
 import { toast } from "sonner";
 import { getLocale } from "@/lib/locale";
+import { yearOf } from "@/lib/eras";
+import { mediumForYear } from "@/lib/orgs";
 
 const CATEGORIES_US = [
   { key: "cabinet", label: "Cabinet" },
@@ -265,7 +267,6 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
                               <div className="text-[9px] uppercase tracking-[0.18em] text-accent font-bold truncate">{m.role}</div>
                               <div className="font-bold serif text-sm leading-tight truncate">{m.name}</div>
                               <div className="text-[10px] uppercase tracking-wider text-accent/80 font-semibold truncate mt-0.5">{m.persona}</div>
-                              <p className="text-[11px] text-muted-foreground line-clamp-3 mt-1 leading-snug">{m.backstory || m.persona}</p>
                             </div>
                           </div>
                           <div className="flex items-center gap-2 mt-2 pt-2 border-t border-dashed border-border">
@@ -317,17 +318,36 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
                   </ul>}
             </Card>
 
-            <Card className="paper p-4">
-              <div className="flex items-center justify-between mb-2">
-                <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">X / Twitter</div>
-                <Button size="sm" variant="outline" onClick={() => setViewingTwitter(true)} className="h-7 text-[11px]">
-                  <XIcon className="w-3 h-3 mr-1.5" /> View Twitter
-                </Button>
-              </div>
-              <p className="text-xs text-muted-foreground italic">
-                Opens {active.name}'s X profile with their full post history.
-              </p>
-            </Card>
+            {(() => {
+              const year = yearOf(campaign.start_year || 2026, campaign.current_week);
+              const isXEra = mediumForYear(year) === "x";
+              if (isXEra) {
+                return (
+                  <Button
+                    onClick={() => setViewingTwitter(true)}
+                    className="w-full h-12 text-base font-bold bg-sky-500 hover:bg-sky-600 text-white shadow-md rounded-md"
+                  >
+                    <XIcon className="w-5 h-5 mr-2" /> View Twitter
+                  </Button>
+                );
+              }
+              const statements = (active.member_tweets || []) as any[];
+              return (
+                <Card className="paper p-4">
+                  <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-2">Statements</div>
+                  {statements.length === 0
+                    ? <p className="text-xs text-muted-foreground italic">No public statements on record yet.</p>
+                    : <ul className="space-y-2">
+                        {statements.slice(0, 12).map((mt: any, i: number) => (
+                          <li key={i} className="text-sm border-l-2 border-accent pl-2.5">
+                            <div className="text-[10px] uppercase tracking-wider text-accent font-bold">W{mt.week}</div>
+                            <p className="leading-snug">{mt.content}</p>
+                          </li>
+                        ))}
+                      </ul>}
+                </Card>
+              );
+            })()}
 
             <div className="flex gap-2 flex-wrap">
               <Button onClick={() => setChatting(true)} className="flex-1 bg-gradient-gold text-accent-foreground">
