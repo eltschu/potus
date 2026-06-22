@@ -333,10 +333,32 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
                 : <><p className="text-base mb-2">The timeline is quiet.</p><p className="text-xs">Post something — or advance the week to see what people are saying.</p></>}
             </div>
           )}
-          {feed.map((t) => (
-            <TweetCard key={t.id} t={t} loading={reactingTo === t.id} onProfile={openProfile}
-              replyCount={repliesByParent[t.id]?.length || 0} />
-          ))}
+          {feed.map((t) => {
+            const replies = (repliesByParent[t.id] || []).slice(0, 8);
+            const expanded = expandedTweetId === t.id;
+            return (
+              <div key={t.id}>
+                <TweetCard t={t} loading={reactingTo === t.id} onProfile={openProfile}
+                  replyCount={repliesByParent[t.id]?.length || 0}
+                  onClick={() => setExpandedTweetId(expanded ? null : t.id)} />
+                {expanded && replies.length > 0 && (
+                  <div className="bg-zinc-950/40 border-t border-zinc-800">
+                    <div className="px-4 py-2 text-[11px] uppercase tracking-wider text-zinc-500 font-semibold">
+                      Showing {replies.length} {replies.length === 1 ? "reply" : "replies"}
+                    </div>
+                    {replies.map((r) => (
+                      <TweetCard key={r.id} t={r} reply onProfile={openProfile} />
+                    ))}
+                  </div>
+                )}
+                {expanded && replies.length === 0 && (
+                  <div className="px-4 py-3 text-xs text-zinc-500 italic bg-zinc-950/40 border-t border-zinc-800">
+                    No replies yet on this post.
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </DialogContent>
     </Dialog>
