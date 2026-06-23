@@ -174,20 +174,27 @@ export const WeekResultDialog = ({ result, week, election, rankings, onClose }: 
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
-          {step === 0 && (
-            <>
-              {(result.headlines?.length ?? 0) > 0 ? (
-                <div className="space-y-3">
-                  {result.headlines.map((h: string, i: number) => {
-                    const p = PAPERS[(i + week) % PAPERS.length];
-                    return <div key={i}>{p.render(h, week)}</div>;
-                  })}
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground italic">The press had nothing to report this week.</p>
-              )}
-            </>
-          )}
+          {step === 0 && (() => {
+            const raw: string[] = result.headlines || [];
+            // Always show at least 3 newspapers — pad with generic angle headlines if AI returned fewer.
+            const padFillers = [
+              `Week ${week} in Washington: White House navigates a packed agenda`,
+              `Analysis: Where the administration stands heading into week ${week + 1}`,
+              `On the Hill: lawmakers react to the President's latest moves`,
+            ];
+            const headlines = raw.length >= 3 ? raw : [...raw, ...padFillers].slice(0, Math.max(3, raw.length));
+            if (headlines.length === 0) {
+              return <p className="text-sm text-muted-foreground italic">The press had nothing to report this week.</p>;
+            }
+            return (
+              <div className="space-y-3">
+                {headlines.map((h, i) => {
+                  const p = PAPERS[(i + week) % PAPERS.length];
+                  return <div key={i}>{p.render(h, week)}</div>;
+                })}
+              </div>
+            );
+          })()}
 
           {step === 1 && (
             <>

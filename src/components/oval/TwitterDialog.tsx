@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Heart, Repeat2, MessageCircle, Loader2, Share, BarChart2,
-  X as XIcon, ArrowLeft, CalendarDays, Sparkles,
+  X as XIcon, ArrowLeft, CalendarDays, Sparkles, Pencil, Check,
 } from "lucide-react";
 import { VerifiedX, VerifiedGold } from "@/components/icons/VerifiedX";
 import { toast } from "sonner";
@@ -25,14 +25,32 @@ function deriveKind(t: any): string {
   return "none";
 }
 
+// Patriotic POTUS avatar presets (each = DiceBear seed + gradient bg).
+const POTUS_AVATAR_PRESETS = [
+  { id: "eagle",  seed: "Eagle-1",  bg: "1d4ed8,1e3a8a" },
+  { id: "stars",  seed: "Stars-2",  bg: "b91c1c,7f1d1d" },
+  { id: "liberty",seed: "Liberty-3",bg: "ffffff,e5e7eb" },
+  { id: "capitol",seed: "Capitol-4",bg: "0f172a,1e293b" },
+  { id: "flag",   seed: "Flag-5",   bg: "b91c1c,1d4ed8" },
+  { id: "freedom",seed: "Freedom-6",bg: "f59e0b,b45309" },
+];
+
+function potusAvatarUrl(preset: { seed: string; bg: string }) {
+  return `https://api.dicebear.com/9.x/notionists/svg?seed=${encodeURIComponent(preset.seed)}&backgroundType=gradientLinear&backgroundColor=${preset.bg}&radius=50`;
+}
+
 // === DiceBear avatar — visually distinct per user / verified tier ===
-function avatarUrl(handle: string, kind: string) {
+function avatarUrl(handle: string, kind: string, overrideSeed?: string | null) {
+  if (kind === "gray" && overrideSeed) {
+    const preset = POTUS_AVATAR_PRESETS.find(p => p.id === overrideSeed);
+    if (preset) return potusAvatarUrl(preset);
+  }
   const seed = encodeURIComponent((handle || "anon").replace(/^@/, ""));
   const style =
-    kind === "gray" ? "notionists"        // gov / POTUS
-    : kind === "gold" ? "shapes"          // orgs / news
-    : kind === "blue" ? "avataaars"       // verified / cabinet / pundits
-    : "personas";                         // regular public
+    kind === "gray" ? "notionists"
+    : kind === "gold" ? "shapes"
+    : kind === "blue" ? "avataaars"
+    : "personas";
   const bg =
     kind === "gray" ? "1d4ed8,1e3a8a"
     : kind === "gold" ? "f59e0b,b45309"
@@ -41,8 +59,14 @@ function avatarUrl(handle: string, kind: string) {
   return `https://api.dicebear.com/9.x/${style}/svg?seed=${seed}&backgroundType=gradientLinear&backgroundColor=${bg}&radius=50`;
 }
 
-function Avatar({ handle, kind, name, size = 44, onClick }: { handle: string; kind: string; name?: string; size?: number; onClick?: () => void }) {
-  const url = avatarUrl(handle, kind);
+// Banner: deterministic nature-style background via picsum seed.
+function bannerUrl(handle: string) {
+  const seed = encodeURIComponent((handle || "anon").replace(/^@/, "")) || "x";
+  return `https://picsum.photos/seed/${seed}-banner/900/300`;
+}
+
+function Avatar({ handle, kind, name, size = 44, onClick, overrideSeed }: { handle: string; kind: string; name?: string; size?: number; onClick?: () => void; overrideSeed?: string | null }) {
+  const url = avatarUrl(handle, kind, overrideSeed);
   const Cmp: any = onClick ? "button" : "div";
   return (
     <Cmp onClick={onClick}
@@ -54,7 +78,6 @@ function Avatar({ handle, kind, name, size = 44, onClick }: { handle: string; ki
   );
 }
 
-// Render tweet body with blue #hashtags and @mentions.
 function TweetBody({ text, onMention }: { text: string; onMention?: (h: string) => void }) {
   const parts = (text || "").split(/(\s+)/).map((tok, i) => {
     if (/^[#][\w]+$/.test(tok))
@@ -81,6 +104,10 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
   const [profileTab, setProfileTab] = useState<"posts" | "replies">("posts");
   const [feedTab, setFeedTab] = useState<"foryou" | "following">("foryou");
   const [expandedTweetId, setExpandedTweetId] = useState<string | null>(null);
+  const [pfpPicker, setPfpPicker] = useState(false);
+
+  const initialPfp = campaign?.mods?.potus_avatar || "eagle";
+  const [potusAvatar, setPotusAvatar] = useState<string>(initialPfp);
 
   const cabinetHandle = secretary?.x_user?.handle || null;
   const isSec = !!secretary;
@@ -117,7 +144,14 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
   const potusUser = xUsers.find((u) => u.ref_kind === "potus");
   const potusHandle = potusUser?.handle || "POTUS";
 
-  // === POTUS tweet (never available when viewing a secretary) ===
+  const savePotusAvatar = async (id: string) => {
+    setPotusAvatar(id);
+    setPfpPicker(false);
+    const newMods = { ...(campaign.mods || {}), potus_avatar: id };
+    const { error } = await supabase.from("campaigns").update({ mods: newMods }).eq("id", campaign.id);
+    if (error) toast.error(error.message); else { toast.success("Profile picture updated."); onChange?.(); }
+  };
+
   const tweet = async () => {
     if (isSec || !content.trim()) return;
     setBusy(true);
@@ -138,7 +172,6 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
       });
       setContent("");
       setReactingTo(data.id);
-      // Always generate replies to POTUS posts.
       supabase.functions
         .invoke("potus-ai", { body: { action: "tweet_reactions", campaign_id: campaign.id, tweet_id: data.id } })
         .then(() => { load(); setReactingTo(null); });
@@ -171,23 +204,27 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
     const fallbackName = u?.display_name || samplePost?.author_name || viewingHandle;
     const kind = u?.verified_kind || (samplePost ? deriveKind(samplePost) : "none");
 
-    // Posts owned by this user.
+    // Current real posts.
     let posts: any[] = tweets.filter((t) => cleanHandle(t.author_handle) === viewingHandle && !t.reply_to);
 
-    // Secretary fallback: synthesize cards from cabinet_members.member_tweets when the X table is empty.
-    if (isSec && cleanHandle(cabinetHandle || "") === viewingHandle && posts.length === 0) {
+    // Always include secretary's historical statements (member_tweets) on top of any live posts.
+    if (isSec && cleanHandle(cabinetHandle || "") === viewingHandle) {
       const memberTweets = (secretary?.member_tweets || []) as any[];
-      posts = memberTweets.map((mt: any, i: number) => ({
-        id: `mt-${i}`,
+      const historical = memberTweets.map((mt: any, i: number) => ({
+        id: `mt-${i}-${mt.week ?? i}`,
         author_handle: "@" + viewingHandle,
         author_name: secretary.name,
         author_type: "politician",
         verified_kind: "blue",
         content: mt.content,
-        week: mt.week,
+        week: mt.week ?? 0,
         likes: 20_000 + Math.floor(Math.random() * 480_000),
         retweets: 5_000 + Math.floor(Math.random() * 140_000),
+        _historical: true,
       }));
+      // Live posts first, then historical (de-dup by content).
+      const seen = new Set(posts.map((p) => p.content));
+      for (const h of historical) if (!seen.has(h.content)) posts.push(h);
     }
 
     const userReplies = tweets.filter((t) => cleanHandle(t.author_handle) === viewingHandle && t.reply_to);
@@ -198,7 +235,6 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
     return (
       <Dialog open onOpenChange={onClose}>
         <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto p-0 bg-black text-white border-zinc-700">
-          {/* Top nav */}
           <div className="sticky top-0 z-20 bg-black/85 backdrop-blur-md border-b border-zinc-800 px-3 py-2.5 flex items-center gap-4">
             <button onClick={() => setViewingHandle(null)} className="p-2 rounded-full hover:bg-zinc-900">
               <ArrowLeft className="w-5 h-5" />
@@ -208,13 +244,22 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
               <div className="text-[12px] text-zinc-500">{posts.length} post{posts.length === 1 ? "" : "s"}</div>
             </div>
           </div>
-          {/* Banner */}
-          <div className="h-32 bg-gradient-to-br from-zinc-700 via-zinc-800 to-black" />
-          {/* Header */}
-          <div className="px-4 pb-3 -mt-12">
+          {/* Banner image */}
+          <div className="h-36 bg-zinc-800 overflow-hidden">
+            <img src={bannerUrl(viewingHandle)} alt="" className="w-full h-full object-cover" loading="lazy" />
+          </div>
+          <div className="px-4 pb-3 -mt-14">
             <div className="flex items-end justify-between">
-              <div className="border-4 border-black rounded-full">
-                <Avatar handle={viewingHandle} kind={kind} name={fallbackName} size={88} />
+              <div className="relative border-4 border-black rounded-full">
+                <Avatar handle={viewingHandle} kind={kind} name={fallbackName} size={96}
+                  overrideSeed={isMe ? potusAvatar : null} />
+                {isMe && (
+                  <button onClick={() => setPfpPicker(true)}
+                    className="absolute bottom-1 right-1 w-7 h-7 rounded-full bg-sky-500 hover:bg-sky-600 border-2 border-black flex items-center justify-center"
+                    aria-label="Change profile picture">
+                    <Pencil className="w-3.5 h-3.5 text-white" />
+                  </button>
+                )}
               </div>
               {!isMe && !isSec && (
                 <Button
@@ -242,7 +287,6 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
               </div>
             </div>
           </div>
-          {/* Tabs */}
           <div className="border-b border-zinc-800 grid grid-cols-2 text-[15px] font-semibold">
             <button onClick={() => setProfileTab("posts")} className={`py-3.5 text-center relative ${profileTab === "posts" ? "" : "text-zinc-500"}`}>
               Posts
@@ -253,13 +297,14 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
               {profileTab === "replies" && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-14 h-1 rounded-full bg-sky-500" />}
             </button>
           </div>
-          {/* Posts / Replies */}
           <div className="divide-y divide-zinc-800">
             {profileTab === "posts" && posts.length === 0 && (
               <EmptyState handle={viewingHandle} kind="posts" />
             )}
             {profileTab === "posts" && posts.map((t) => (
-              <TweetCard key={t.id} t={t} onProfile={openProfile} />
+              <TweetCard key={t.id} t={t} onProfile={openProfile}
+                replyCount={repliesByParent[t.id]?.length || 0}
+                potusAvatarOverride={isMe ? potusAvatar : null} />
             ))}
             {profileTab === "replies" && userReplies.length === 0 && (
               <EmptyState handle={viewingHandle} kind="replies" />
@@ -268,12 +313,38 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
               const parent = tweetById[r.reply_to];
               return (
                 <div key={r.id}>
-                  {parent && <TweetCard t={parent} onProfile={openProfile} threadTop />}
-                  <TweetCard t={r} reply onProfile={openProfile} />
+                  {parent && <TweetCard t={parent} onProfile={openProfile} threadTop
+                    replyCount={repliesByParent[parent.id]?.length || 0}
+                    potusAvatarOverride={potusAvatar} />}
+                  <TweetCard t={r} reply onProfile={openProfile} potusAvatarOverride={potusAvatar} />
                 </div>
               );
             })}
           </div>
+
+          {/* PFP picker overlay */}
+          {pfpPicker && isMe && (
+            <Dialog open onOpenChange={() => setPfpPicker(false)}>
+              <DialogContent className="max-w-md bg-black text-white border-zinc-700">
+                <div className="text-lg font-bold mb-3">Choose your profile picture</div>
+                <div className="grid grid-cols-3 gap-3">
+                  {POTUS_AVATAR_PRESETS.map((p) => (
+                    <button key={p.id} onClick={() => savePotusAvatar(p.id)}
+                      className={`relative aspect-square rounded-full overflow-hidden border-2 transition
+                        ${potusAvatar === p.id ? "border-sky-500 ring-2 ring-sky-500/40" : "border-zinc-700 hover:border-zinc-500"}`}>
+                      <img src={potusAvatarUrl(p)} alt="" className="w-full h-full object-cover" />
+                      {potusAvatar === p.id && (
+                        <span className="absolute bottom-1 right-1 bg-sky-500 rounded-full p-0.5">
+                          <Check className="w-3 h-3 text-white" />
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs text-zinc-500 mt-3">Patriotic presets. Tap to set.</p>
+              </DialogContent>
+            </Dialog>
+          )}
         </DialogContent>
       </Dialog>
     );
@@ -290,7 +361,8 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
               <XIcon className="w-6 h-6 fill-white" strokeWidth={3} />
               <span className="font-bold text-[20px]">Home</span>
             </div>
-            <Avatar handle={potusHandle} kind="gray" name={authorName} size={32} onClick={() => openProfile(potusHandle)} />
+            <Avatar handle={potusHandle} kind="gray" name={authorName} size={32}
+              overrideSeed={potusAvatar} onClick={() => openProfile(potusHandle)} />
           </div>
           <div className="grid grid-cols-2 text-[15px] font-semibold border-b border-zinc-800">
             <button onClick={() => setFeedTab("foryou")} className={`py-3.5 text-center relative ${feedTab === "foryou" ? "" : "text-zinc-500"}`}>
@@ -304,10 +376,9 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
           </div>
         </div>
 
-        {/* Compose (POTUS only) */}
         <div className="border-b border-zinc-800 px-4 py-3">
           <div className="flex gap-3">
-            <Avatar handle={potusHandle} kind="gray" name={authorName} size={40} />
+            <Avatar handle={potusHandle} kind="gray" name={authorName} size={40} overrideSeed={potusAvatar} />
             <div className="flex-1">
               <Textarea placeholder="What is happening?!" value={content}
                 onChange={(e) => setContent(e.target.value.slice(0, 280))} rows={2}
@@ -335,23 +406,26 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
           )}
           {feed.map((t) => {
             const replies = (repliesByParent[t.id] || []).slice(0, 8);
+            const totalReplies = repliesByParent[t.id]?.length || 0;
             const expanded = expandedTweetId === t.id;
+            const isOwn = t.author_type === "potus";
             return (
               <div key={t.id}>
                 <TweetCard t={t} loading={reactingTo === t.id} onProfile={openProfile}
-                  replyCount={repliesByParent[t.id]?.length || 0}
-                  onClick={() => setExpandedTweetId(expanded ? null : t.id)} />
-                {expanded && replies.length > 0 && (
+                  replyCount={totalReplies}
+                  potusAvatarOverride={potusAvatar}
+                  onClick={isOwn ? () => setExpandedTweetId(expanded ? null : t.id) : undefined} />
+                {expanded && isOwn && replies.length > 0 && (
                   <div className="bg-zinc-950/40 border-t border-zinc-800">
                     <div className="px-4 py-2 text-[11px] uppercase tracking-wider text-zinc-500 font-semibold">
-                      Showing {replies.length} {replies.length === 1 ? "reply" : "replies"}
+                      Showing {replies.length} of {totalReplies} {totalReplies === 1 ? "reply" : "replies"}
                     </div>
                     {replies.map((r) => (
-                      <TweetCard key={r.id} t={r} reply onProfile={openProfile} />
+                      <TweetCard key={r.id} t={r} reply onProfile={openProfile} potusAvatarOverride={potusAvatar} />
                     ))}
                   </div>
                 )}
-                {expanded && replies.length === 0 && (
+                {expanded && isOwn && replies.length === 0 && (
                   <div className="px-4 py-3 text-xs text-zinc-500 italic bg-zinc-950/40 border-t border-zinc-800">
                     No replies yet on this post.
                   </div>
@@ -374,21 +448,22 @@ function EmptyState({ handle, kind }: { handle: string; kind: string }) {
   );
 }
 
-function TweetCard({ t, reply, loading, onProfile, replyCount, threadTop, onClick }: any) {
+function TweetCard({ t, reply, loading, onProfile, replyCount, threadTop, onClick, potusAvatarOverride }: any) {
   const kind = deriveKind(t);
   const cleanHandle = (t.author_handle || "").replace(/^@/, "");
+  const isPotus = t.author_type === "potus";
   return (
     <div
       onClick={onClick}
       className={`px-4 py-3 hover:bg-zinc-950/60 transition-colors relative ${reply ? "pl-16" : ""} ${onClick ? "cursor-pointer" : ""}`}
     >
-      {/* Thread connector when this card is the parent of a reply pair */}
       {threadTop && (
         <div className="absolute left-[35px] top-[60px] bottom-0 w-px bg-zinc-700" />
       )}
       <div className="flex items-start gap-3">
         <Avatar handle={cleanHandle} kind={kind} name={t.author_name}
           size={reply ? 36 : 44}
+          overrideSeed={isPotus ? potusAvatarOverride : null}
           onClick={() => onProfile?.(t.author_handle)} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1 text-[15px] flex-wrap leading-tight">
@@ -406,7 +481,7 @@ function TweetCard({ t, reply, loading, onProfile, replyCount, threadTop, onClic
           <div className="flex items-center justify-between mt-3 max-w-md text-zinc-500" onClick={(e) => e.stopPropagation()}>
             <button className="flex items-center gap-1.5 group hover:text-sky-400 transition-colors text-[13px]">
               <div className="p-1.5 rounded-full group-hover:bg-sky-500/10"><MessageCircle className="w-[18px] h-[18px]" /></div>
-              {fmt(replyCount ?? Math.max(1, Math.floor(t.likes / 20)))}
+              {fmt(replyCount ?? 0)}
             </button>
             <button className="flex items-center gap-1.5 group hover:text-green-400 transition-colors text-[13px]">
               <div className="p-1.5 rounded-full group-hover:bg-green-500/10"><Repeat2 className="w-[18px] h-[18px]" /></div>
