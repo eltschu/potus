@@ -481,7 +481,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
               <span className="font-bold text-[20px]">Home</span>
             </div>
             <Avatar handle={potusHandle} kind="gray" name={authorName} size={32}
-              overrideSeed={potusAvatar} onClick={() => openProfile(potusHandle)} />
+              overrideSeed={potusAvatar} customUrl={potusAvatarUrlCustom} onClick={() => openProfile(potusHandle)} />
           </div>
           <div className="grid grid-cols-2 text-[15px] font-semibold border-b border-zinc-800">
             <button onClick={() => setFeedTab("foryou")} className={`py-3.5 text-center relative ${feedTab === "foryou" ? "" : "text-zinc-500"}`}>
@@ -497,7 +497,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
 
         <div className="border-b border-zinc-800 px-4 py-3">
           <div className="flex gap-3">
-            <Avatar handle={potusHandle} kind="gray" name={authorName} size={40} overrideSeed={potusAvatar} />
+            <Avatar handle={potusHandle} kind="gray" name={authorName} size={40} overrideSeed={potusAvatar} customUrl={potusAvatarUrlCustom} />
             <div className="flex-1">
               <Textarea placeholder="What is happening?!" value={content}
                 onChange={(e) => setContent(e.target.value.slice(0, 280))} rows={2}
