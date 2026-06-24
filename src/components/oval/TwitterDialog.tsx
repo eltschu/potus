@@ -540,7 +540,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
                       Showing {replies.length} of {totalReplies} {totalReplies === 1 ? "reply" : "replies"}
                     </div>
                     {replies.map((r) => (
-                      <TweetCard key={r.id} t={r} reply onProfile={openProfile} potusAvatarOverride={potusAvatar} />
+                      <TweetCard key={r.id} t={r} reply onProfile={openProfile} potusAvatarOverride={potusAvatar} potusCustomUrl={potusAvatarUrlCustom} />
                     ))}
                   </div>
                 )}
