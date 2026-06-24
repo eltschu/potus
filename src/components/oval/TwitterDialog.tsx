@@ -28,6 +28,7 @@ function deriveKind(t: any): string {
 }
 
 // Patriotic POTUS avatar presets (each = DiceBear seed + gradient bg).
+// Patriotic POTUS avatar presets (each = DiceBear seed + gradient bg).
 const POTUS_AVATAR_PRESETS = [
   { id: "eagle",  seed: "Eagle-1",  bg: "1d4ed8,1e3a8a" },
   { id: "stars",  seed: "Stars-2",  bg: "b91c1c,7f1d1d" },
@@ -37,12 +38,26 @@ const POTUS_AVATAR_PRESETS = [
   { id: "freedom",seed: "Freedom-6",bg: "f59e0b,b45309" },
 ];
 
+// Patriotic POTUS-exclusive banner presets (Picsum seeds for distinctive imagery).
+const POTUS_BANNER_PRESETS = [
+  { id: "capitol-dome", label: "Capitol Dome", seed: "potus-capitol-dome-1067" },
+  { id: "flag-wave",    label: "Old Glory",    seed: "potus-american-flag-237" },
+  { id: "wh-lawn",      label: "WH Lawn",      seed: "potus-white-house-1019" },
+  { id: "monument",     label: "Monument",     seed: "potus-washington-mon-152" },
+  { id: "eagle-sky",    label: "Eagle Sky",    seed: "potus-bald-eagle-784" },
+  { id: "stars-night",  label: "Night Stars",  seed: "potus-stars-night-433" },
+];
+
 function potusAvatarUrl(preset: { seed: string; bg: string }) {
   return `https://api.dicebear.com/9.x/notionists/svg?seed=${encodeURIComponent(preset.seed)}&backgroundType=gradientLinear&backgroundColor=${preset.bg}&radius=50`;
 }
+function potusBannerUrl(preset: { seed: string }) {
+  return `https://picsum.photos/seed/${preset.seed}/1200/400`;
+}
 
 // === DiceBear avatar — visually distinct per user / verified tier ===
-function avatarUrl(handle: string, kind: string, overrideSeed?: string | null) {
+function avatarUrl(handle: string, kind: string, overrideSeed?: string | null, customUrl?: string | null) {
+  if (customUrl) return customUrl;
   if (kind === "gray" && overrideSeed) {
     const preset = POTUS_AVATAR_PRESETS.find(p => p.id === overrideSeed);
     if (preset) return potusAvatarUrl(preset);
@@ -61,14 +76,19 @@ function avatarUrl(handle: string, kind: string, overrideSeed?: string | null) {
   return `https://api.dicebear.com/9.x/${style}/svg?seed=${seed}&backgroundType=gradientLinear&backgroundColor=${bg}&radius=50`;
 }
 
-// Banner: deterministic nature-style background via picsum seed.
-function bannerUrl(handle: string) {
+// Banner: deterministic nature-style background via picsum seed; with POTUS preset/custom override.
+function bannerUrl(handle: string, potusOverrideId?: string | null, customUrl?: string | null) {
+  if (customUrl) return customUrl;
+  if (potusOverrideId) {
+    const p = POTUS_BANNER_PRESETS.find(b => b.id === potusOverrideId);
+    if (p) return potusBannerUrl(p);
+  }
   const seed = encodeURIComponent((handle || "anon").replace(/^@/, "")) || "x";
   return `https://picsum.photos/seed/${seed}-banner/900/300`;
 }
 
-function Avatar({ handle, kind, name, size = 44, onClick, overrideSeed }: { handle: string; kind: string; name?: string; size?: number; onClick?: () => void; overrideSeed?: string | null }) {
-  const url = avatarUrl(handle, kind, overrideSeed);
+function Avatar({ handle, kind, name, size = 44, onClick, overrideSeed, customUrl }: { handle: string; kind: string; name?: string; size?: number; onClick?: () => void; overrideSeed?: string | null; customUrl?: string | null }) {
+  const url = avatarUrl(handle, kind, overrideSeed, customUrl);
   const Cmp: any = onClick ? "button" : "div";
   return (
     <Cmp onClick={onClick}
