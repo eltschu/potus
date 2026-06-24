@@ -297,7 +297,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
           {/* Banner image */}
           <div className="relative h-36 bg-zinc-800 overflow-hidden">
             <img
-              src={bannerUrl(viewingHandle, isMe ? potusBanner : null, isMe ? potusAvatarUrlCustom && potusBannerUrlCustom : null) /* fallback */}
+              src={bannerUrl(viewingHandle, isMe ? potusBanner : null, isMe ? potusBannerUrlCustom : null)}
               alt=""
               className="w-full h-full object-cover"
               loading="lazy"
