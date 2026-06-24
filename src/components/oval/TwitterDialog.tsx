@@ -176,12 +176,30 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
   const potusUser = xUsers.find((u) => u.ref_kind === "potus");
   const potusHandle = potusUser?.handle || "POTUS";
 
-  const savePotusAvatar = async (id: string) => {
-    setPotusAvatar(id);
-    setPfpPicker(false);
-    const newMods = { ...(campaign.mods || {}), potus_avatar: id };
+  const savePotusMods = async (patch: Record<string, any>, successMsg: string) => {
+    const newMods = { ...(campaign.mods || {}), ...patch };
     const { error } = await supabase.from("campaigns").update({ mods: newMods }).eq("id", campaign.id);
-    if (error) toast.error(error.message); else { toast.success("Profile picture updated."); onChange?.(); }
+    if (error) toast.error(error.message); else { toast.success(successMsg); onChange?.(); }
+  };
+  const savePotusAvatar = async (id: string) => {
+    setPotusAvatar(id); setPotusAvatarUrlCustom(null); setPfpPicker(false);
+    await savePotusMods({ potus_avatar: id, potus_avatar_url: null }, "Profile picture updated.");
+  };
+  const savePotusBanner = async (id: string) => {
+    setPotusBanner(id); setPotusBannerUrlCustom(null); setBannerPicker(false);
+    await savePotusMods({ potus_banner: id, potus_banner_url: null }, "Banner updated.");
+  };
+  const saveCustomAvatarUrl = async () => {
+    const url = customPfpInput.trim();
+    if (!url) return;
+    setPotusAvatarUrlCustom(url); setPfpPicker(false); setCustomPfpInput("");
+    await savePotusMods({ potus_avatar_url: url }, "Custom profile picture set.");
+  };
+  const saveCustomBannerUrl = async () => {
+    const url = customBannerInput.trim();
+    if (!url) return;
+    setPotusBannerUrlCustom(url); setBannerPicker(false); setCustomBannerInput("");
+    await savePotusMods({ potus_banner_url: url }, "Custom banner set.");
   };
 
   const tweet = async () => {
