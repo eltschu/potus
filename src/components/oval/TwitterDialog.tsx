@@ -368,7 +368,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
             {profileTab === "posts" && posts.map((t) => (
               <TweetCard key={t.id} t={t} onProfile={openProfile}
                 replyCount={repliesByParent[t.id]?.length || 0}
-                potusAvatarOverride={isMe ? potusAvatar : null} />
+                potusAvatarOverride={isMe ? potusAvatar : null} potusCustomUrl={isMe ? potusAvatarUrlCustom : null} />
             ))}
             {profileTab === "replies" && userReplies.length === 0 && (
               <EmptyState handle={viewingHandle} kind="replies" />
@@ -379,8 +379,8 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
                 <div key={r.id}>
                   {parent && <TweetCard t={parent} onProfile={openProfile} threadTop
                     replyCount={repliesByParent[parent.id]?.length || 0}
-                    potusAvatarOverride={potusAvatar} />}
-                  <TweetCard t={r} reply onProfile={openProfile} potusAvatarOverride={potusAvatar} />
+                    potusAvatarOverride={potusAvatar} potusCustomUrl={potusAvatarUrlCustom} />}
+                  <TweetCard t={r} reply onProfile={openProfile} potusAvatarOverride={potusAvatar} potusCustomUrl={potusAvatarUrlCustom} />
                 </div>
               );
             })}
@@ -532,7 +532,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
               <div key={t.id}>
                 <TweetCard t={t} loading={reactingTo === t.id} onProfile={openProfile}
                   replyCount={totalReplies}
-                  potusAvatarOverride={potusAvatar}
+                  potusAvatarOverride={potusAvatar} potusCustomUrl={potusAvatarUrlCustom}
                   onClick={isOwn ? () => setExpandedTweetId(expanded ? null : t.id) : undefined} />
                 {expanded && isOwn && replies.length > 0 && (
                   <div className="bg-zinc-950/40 border-t border-zinc-800">
@@ -567,7 +567,7 @@ function EmptyState({ handle, kind }: { handle: string; kind: string }) {
   );
 }
 
-function TweetCard({ t, reply, loading, onProfile, replyCount, threadTop, onClick, potusAvatarOverride }: any) {
+function TweetCard({ t, reply, loading, onProfile, replyCount, threadTop, onClick, potusAvatarOverride, potusCustomUrl }: any) {
   const kind = deriveKind(t);
   const cleanHandle = (t.author_handle || "").replace(/^@/, "");
   const isPotus = t.author_type === "potus";
@@ -583,6 +583,7 @@ function TweetCard({ t, reply, loading, onProfile, replyCount, threadTop, onClic
         <Avatar handle={cleanHandle} kind={kind} name={t.author_name}
           size={reply ? 36 : 44}
           overrideSeed={isPotus ? potusAvatarOverride : null}
+          customUrl={isPotus ? potusCustomUrl : null}
           onClick={() => onProfile?.(t.author_handle)} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1 text-[15px] flex-wrap leading-tight">
