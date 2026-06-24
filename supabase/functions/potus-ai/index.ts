@@ -5272,15 +5272,21 @@ async function seedXUsers(supabase: any, campaign_id: string) {
     });
   }
 
-  // Cabinet — blue checkmarks. POTUS auto-follows all of them.
+  // Cabinet — GRAY gov checkmark. Handle = "Sec" + Surname. POTUS auto-follows all.
+  const surname = (full: string) => {
+    const parts = (full || "").trim().split(/\s+/);
+    const last = parts[parts.length - 1] || full || "";
+    return last.replace(/[^A-Za-z]/g, "");
+  };
   const { data: cab } = await supabase.from("cabinet_members").select("id, name, role, persona").eq("campaign_id", campaign_id);
   for (const m of (cab || [])) {
     if ((existing || []).some((x: any) => x.cabinet_member_id === m.id)) continue;
-    const handle = "Sec" + (m.name || "").replace(/[^A-Za-z]/g, "").slice(0, 12);
+    const sn = surname(m.name);
+    const handle = "Sec" + (sn || "").slice(0, 14);
     rows.push({
       campaign_id, ref_kind: "cabinet", cabinet_member_id: m.id,
       handle: handle || ("Sec" + Math.floor(rng() * 9999)),
-      display_name: m.name, verified_kind: "blue",
+      display_name: m.name, verified_kind: "gray",
       bio: `${m.role}. ${m.persona || ""}`.slice(0, 160),
       follower_count: 500_000 + Math.floor(rng() * 4_500_000),
       following_count: 100 + Math.floor(rng() * 800),
@@ -5288,6 +5294,17 @@ async function seedXUsers(supabase: any, campaign_id: string) {
       joined_year: 2014,
       is_followed_by_potus: true,
     });
+  }
+
+  // Backfill existing cabinet rows: enforce GRAY check + SecSurname handle.
+  for (const ex of (existing || []) as any[]) {
+    if (ex.ref_kind !== "cabinet" || !ex.cabinet_member_id) continue;
+    const m = (cab || []).find((c: any) => c.id === ex.cabinet_member_id);
+    if (!m) continue;
+    const newHandle = "Sec" + (surname(m.name) || "").slice(0, 14);
+    await supabase.from("x_users")
+      .update({ verified_kind: "gray", handle: newHandle, is_followed_by_potus: true })
+      .eq("id", ex.id);
   }
 
 
