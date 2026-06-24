@@ -395,9 +395,9 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
                   {POTUS_AVATAR_PRESETS.map((p) => (
                     <button key={p.id} onClick={() => savePotusAvatar(p.id)}
                       className={`relative aspect-square rounded-full overflow-hidden border-2 transition
-                        ${potusAvatar === p.id ? "border-sky-500 ring-2 ring-sky-500/40" : "border-zinc-700 hover:border-zinc-500"}`}>
+                        ${potusAvatar === p.id && !potusAvatarUrlCustom ? "border-sky-500 ring-2 ring-sky-500/40" : "border-zinc-700 hover:border-zinc-500"}`}>
                       <img src={potusAvatarUrl(p)} alt="" className="w-full h-full object-cover" />
-                      {potusAvatar === p.id && (
+                      {potusAvatar === p.id && !potusAvatarUrlCustom && (
                         <span className="absolute bottom-1 right-1 bg-sky-500 rounded-full p-0.5">
                           <Check className="w-3 h-3 text-white" />
                         </span>
@@ -405,7 +405,62 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
                     </button>
                   ))}
                 </div>
-                <p className="text-xs text-zinc-500 mt-3">Patriotic presets. Tap to set.</p>
+                {isUltimate ? (
+                  <div className="mt-4 border-t border-zinc-800 pt-3">
+                    <div className="text-xs uppercase tracking-wider text-amber-400 font-bold mb-2">Ultimate · Custom image URL</div>
+                    <div className="flex gap-2">
+                      <Input value={customPfpInput} onChange={(e) => setCustomPfpInput(e.target.value)}
+                        placeholder="https://your-image.png" className="bg-zinc-900 border-zinc-700 text-white text-sm" />
+                      <Button onClick={saveCustomAvatarUrl} disabled={!customPfpInput.trim()}
+                        className="bg-amber-500 hover:bg-amber-600 text-black font-bold">Set</Button>
+                    </div>
+                    {potusAvatarUrlCustom && (
+                      <p className="text-[11px] text-zinc-500 mt-2 truncate">Current custom: {potusAvatarUrlCustom}</p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-zinc-500 mt-3">Patriotic presets. Upgrade to Ultimate for custom uploads.</p>
+                )}
+              </DialogContent>
+            </Dialog>
+          )}
+
+          {/* Banner picker overlay */}
+          {bannerPicker && isMe && (
+            <Dialog open onOpenChange={() => setBannerPicker(false)}>
+              <DialogContent className="max-w-lg bg-black text-white border-zinc-700">
+                <div className="text-lg font-bold mb-3">Choose your banner</div>
+                <div className="grid grid-cols-2 gap-3">
+                  {POTUS_BANNER_PRESETS.map((p) => (
+                    <button key={p.id} onClick={() => savePotusBanner(p.id)}
+                      className={`relative aspect-[3/1] rounded-lg overflow-hidden border-2 transition
+                        ${potusBanner === p.id && !potusBannerUrlCustom ? "border-sky-500 ring-2 ring-sky-500/40" : "border-zinc-700 hover:border-zinc-500"}`}>
+                      <img src={potusBannerUrl(p)} alt={p.label} className="w-full h-full object-cover" />
+                      <span className="absolute bottom-1 left-1 right-1 text-[10px] font-semibold text-white bg-black/55 rounded px-1.5 py-0.5 truncate">{p.label}</span>
+                      {potusBanner === p.id && !potusBannerUrlCustom && (
+                        <span className="absolute top-1 right-1 bg-sky-500 rounded-full p-0.5">
+                          <Check className="w-3 h-3 text-white" />
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+                {isUltimate ? (
+                  <div className="mt-4 border-t border-zinc-800 pt-3">
+                    <div className="text-xs uppercase tracking-wider text-amber-400 font-bold mb-2">Ultimate · Custom banner URL</div>
+                    <div className="flex gap-2">
+                      <Input value={customBannerInput} onChange={(e) => setCustomBannerInput(e.target.value)}
+                        placeholder="https://your-banner.jpg" className="bg-zinc-900 border-zinc-700 text-white text-sm" />
+                      <Button onClick={saveCustomBannerUrl} disabled={!customBannerInput.trim()}
+                        className="bg-amber-500 hover:bg-amber-600 text-black font-bold">Set</Button>
+                    </div>
+                    {potusBannerUrlCustom && (
+                      <p className="text-[11px] text-zinc-500 mt-2 truncate">Current custom: {potusBannerUrlCustom}</p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-zinc-500 mt-3">Patriotic presets. Upgrade to Ultimate for custom uploads.</p>
+                )}
               </DialogContent>
             </Dialog>
           )}
