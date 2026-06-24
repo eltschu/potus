@@ -127,9 +127,19 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
   const [feedTab, setFeedTab] = useState<"foryou" | "following">("foryou");
   const [expandedTweetId, setExpandedTweetId] = useState<string | null>(null);
   const [pfpPicker, setPfpPicker] = useState(false);
+  const [bannerPicker, setBannerPicker] = useState(false);
 
+  const { isUltimate } = useIsUltimate();
   const initialPfp = campaign?.mods?.potus_avatar || "eagle";
+  const initialBanner = campaign?.mods?.potus_banner || "capitol-dome";
+  const initialPfpUrl = campaign?.mods?.potus_avatar_url || null;
+  const initialBannerUrl = campaign?.mods?.potus_banner_url || null;
   const [potusAvatar, setPotusAvatar] = useState<string>(initialPfp);
+  const [potusBanner, setPotusBanner] = useState<string>(initialBanner);
+  const [potusAvatarUrlCustom, setPotusAvatarUrlCustom] = useState<string | null>(initialPfpUrl);
+  const [potusBannerUrlCustom, setPotusBannerUrlCustom] = useState<string | null>(initialBannerUrl);
+  const [customPfpInput, setCustomPfpInput] = useState("");
+  const [customBannerInput, setCustomBannerInput] = useState("");
 
   const cabinetHandle = secretary?.x_user?.handle || null;
   const isSec = !!secretary;
