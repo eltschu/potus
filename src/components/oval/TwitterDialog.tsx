@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Heart, Repeat2, MessageCircle, Loader2, Share, BarChart2,
-  X as XIcon, ArrowLeft, CalendarDays, Sparkles, Pencil, Check,
+  X as XIcon, ArrowLeft, CalendarDays, Sparkles, Pencil, Check, Image as ImageIcon,
 } from "lucide-react";
 import { VerifiedX, VerifiedGold } from "@/components/icons/VerifiedX";
+import { useIsUltimate } from "@/hooks/useIsUltimate";
 import { toast } from "sonner";
 
 // === Verified badge ===
