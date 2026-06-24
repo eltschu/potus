@@ -295,14 +295,28 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
             </div>
           </div>
           {/* Banner image */}
-          <div className="h-36 bg-zinc-800 overflow-hidden">
-            <img src={bannerUrl(viewingHandle)} alt="" className="w-full h-full object-cover" loading="lazy" />
+          <div className="relative h-36 bg-zinc-800 overflow-hidden">
+            <img
+              src={bannerUrl(viewingHandle, isMe ? potusBanner : null, isMe ? potusAvatarUrlCustom && potusBannerUrlCustom : null) /* fallback */}
+              alt=""
+              className="w-full h-full object-cover"
+              loading="lazy"
+              onError={(e) => { (e.currentTarget as HTMLImageElement).src = bannerUrl(viewingHandle); }}
+            />
+            {isMe && (
+              <button onClick={() => setBannerPicker(true)}
+                className="absolute top-2 right-2 px-2.5 h-8 rounded-full bg-black/65 hover:bg-black/85 border border-white/20 flex items-center gap-1.5 text-xs font-semibold"
+                aria-label="Change banner">
+                <ImageIcon className="w-3.5 h-3.5" /> Edit banner
+              </button>
+            )}
           </div>
           <div className="px-4 pb-3 -mt-14">
             <div className="flex items-end justify-between">
               <div className="relative border-4 border-black rounded-full">
                 <Avatar handle={viewingHandle} kind={kind} name={fallbackName} size={96}
-                  overrideSeed={isMe ? potusAvatar : null} />
+                  overrideSeed={isMe ? potusAvatar : null}
+                  customUrl={isMe ? potusAvatarUrlCustom : null} />
                 {isMe && (
                   <button onClick={() => setPfpPicker(true)}
                     className="absolute bottom-1 right-1 w-7 h-7 rounded-full bg-sky-500 hover:bg-sky-600 border-2 border-black flex items-center justify-center"
