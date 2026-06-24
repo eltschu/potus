@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Heart, Repeat2, MessageCircle, Loader2, Share, BarChart2,
-  X as XIcon, ArrowLeft, CalendarDays, Sparkles, Pencil, Check,
+  X as XIcon, ArrowLeft, CalendarDays, Sparkles, Pencil, Check, Image as ImageIcon,
 } from "lucide-react";
 import { VerifiedX, VerifiedGold } from "@/components/icons/VerifiedX";
+import { useIsUltimate } from "@/hooks/useIsUltimate";
 import { toast } from "sonner";
 
 // === Verified badge ===
@@ -26,6 +28,7 @@ function deriveKind(t: any): string {
 }
 
 // Patriotic POTUS avatar presets (each = DiceBear seed + gradient bg).
+// Patriotic POTUS avatar presets (each = DiceBear seed + gradient bg).
 const POTUS_AVATAR_PRESETS = [
   { id: "eagle",  seed: "Eagle-1",  bg: "1d4ed8,1e3a8a" },
   { id: "stars",  seed: "Stars-2",  bg: "b91c1c,7f1d1d" },
@@ -35,12 +38,26 @@ const POTUS_AVATAR_PRESETS = [
   { id: "freedom",seed: "Freedom-6",bg: "f59e0b,b45309" },
 ];
 
+// Patriotic POTUS-exclusive banner presets (Picsum seeds for distinctive imagery).
+const POTUS_BANNER_PRESETS = [
+  { id: "capitol-dome", label: "Capitol Dome", seed: "potus-capitol-dome-1067" },
+  { id: "flag-wave",    label: "Old Glory",    seed: "potus-american-flag-237" },
+  { id: "wh-lawn",      label: "WH Lawn",      seed: "potus-white-house-1019" },
+  { id: "monument",     label: "Monument",     seed: "potus-washington-mon-152" },
+  { id: "eagle-sky",    label: "Eagle Sky",    seed: "potus-bald-eagle-784" },
+  { id: "stars-night",  label: "Night Stars",  seed: "potus-stars-night-433" },
+];
+
 function potusAvatarUrl(preset: { seed: string; bg: string }) {
   return `https://api.dicebear.com/9.x/notionists/svg?seed=${encodeURIComponent(preset.seed)}&backgroundType=gradientLinear&backgroundColor=${preset.bg}&radius=50`;
 }
+function potusBannerUrl(preset: { seed: string }) {
+  return `https://picsum.photos/seed/${preset.seed}/1200/400`;
+}
 
 // === DiceBear avatar — visually distinct per user / verified tier ===
-function avatarUrl(handle: string, kind: string, overrideSeed?: string | null) {
+function avatarUrl(handle: string, kind: string, overrideSeed?: string | null, customUrl?: string | null) {
+  if (customUrl) return customUrl;
   if (kind === "gray" && overrideSeed) {
     const preset = POTUS_AVATAR_PRESETS.find(p => p.id === overrideSeed);
     if (preset) return potusAvatarUrl(preset);
@@ -59,14 +76,19 @@ function avatarUrl(handle: string, kind: string, overrideSeed?: string | null) {
   return `https://api.dicebear.com/9.x/${style}/svg?seed=${seed}&backgroundType=gradientLinear&backgroundColor=${bg}&radius=50`;
 }
 
-// Banner: deterministic nature-style background via picsum seed.
-function bannerUrl(handle: string) {
+// Banner: deterministic nature-style background via picsum seed; with POTUS preset/custom override.
+function bannerUrl(handle: string, potusOverrideId?: string | null, customUrl?: string | null) {
+  if (customUrl) return customUrl;
+  if (potusOverrideId) {
+    const p = POTUS_BANNER_PRESETS.find(b => b.id === potusOverrideId);
+    if (p) return potusBannerUrl(p);
+  }
   const seed = encodeURIComponent((handle || "anon").replace(/^@/, "")) || "x";
   return `https://picsum.photos/seed/${seed}-banner/900/300`;
 }
 
-function Avatar({ handle, kind, name, size = 44, onClick, overrideSeed }: { handle: string; kind: string; name?: string; size?: number; onClick?: () => void; overrideSeed?: string | null }) {
-  const url = avatarUrl(handle, kind, overrideSeed);
+function Avatar({ handle, kind, name, size = 44, onClick, overrideSeed, customUrl }: { handle: string; kind: string; name?: string; size?: number; onClick?: () => void; overrideSeed?: string | null; customUrl?: string | null }) {
+  const url = avatarUrl(handle, kind, overrideSeed, customUrl);
   const Cmp: any = onClick ? "button" : "div";
   return (
     <Cmp onClick={onClick}
@@ -105,9 +127,19 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
   const [feedTab, setFeedTab] = useState<"foryou" | "following">("foryou");
   const [expandedTweetId, setExpandedTweetId] = useState<string | null>(null);
   const [pfpPicker, setPfpPicker] = useState(false);
+  const [bannerPicker, setBannerPicker] = useState(false);
 
+  const { isUltimate } = useIsUltimate();
   const initialPfp = campaign?.mods?.potus_avatar || "eagle";
+  const initialBanner = campaign?.mods?.potus_banner || "capitol-dome";
+  const initialPfpUrl = campaign?.mods?.potus_avatar_url || null;
+  const initialBannerUrl = campaign?.mods?.potus_banner_url || null;
   const [potusAvatar, setPotusAvatar] = useState<string>(initialPfp);
+  const [potusBanner, setPotusBanner] = useState<string>(initialBanner);
+  const [potusAvatarUrlCustom, setPotusAvatarUrlCustom] = useState<string | null>(initialPfpUrl);
+  const [potusBannerUrlCustom, setPotusBannerUrlCustom] = useState<string | null>(initialBannerUrl);
+  const [customPfpInput, setCustomPfpInput] = useState("");
+  const [customBannerInput, setCustomBannerInput] = useState("");
 
   const cabinetHandle = secretary?.x_user?.handle || null;
   const isSec = !!secretary;
@@ -144,12 +176,30 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
   const potusUser = xUsers.find((u) => u.ref_kind === "potus");
   const potusHandle = potusUser?.handle || "POTUS";
 
-  const savePotusAvatar = async (id: string) => {
-    setPotusAvatar(id);
-    setPfpPicker(false);
-    const newMods = { ...(campaign.mods || {}), potus_avatar: id };
+  const savePotusMods = async (patch: Record<string, any>, successMsg: string) => {
+    const newMods = { ...(campaign.mods || {}), ...patch };
     const { error } = await supabase.from("campaigns").update({ mods: newMods }).eq("id", campaign.id);
-    if (error) toast.error(error.message); else { toast.success("Profile picture updated."); onChange?.(); }
+    if (error) toast.error(error.message); else { toast.success(successMsg); onChange?.(); }
+  };
+  const savePotusAvatar = async (id: string) => {
+    setPotusAvatar(id); setPotusAvatarUrlCustom(null); setPfpPicker(false);
+    await savePotusMods({ potus_avatar: id, potus_avatar_url: null }, "Profile picture updated.");
+  };
+  const savePotusBanner = async (id: string) => {
+    setPotusBanner(id); setPotusBannerUrlCustom(null); setBannerPicker(false);
+    await savePotusMods({ potus_banner: id, potus_banner_url: null }, "Banner updated.");
+  };
+  const saveCustomAvatarUrl = async () => {
+    const url = customPfpInput.trim();
+    if (!url) return;
+    setPotusAvatarUrlCustom(url); setPfpPicker(false); setCustomPfpInput("");
+    await savePotusMods({ potus_avatar_url: url }, "Custom profile picture set.");
+  };
+  const saveCustomBannerUrl = async () => {
+    const url = customBannerInput.trim();
+    if (!url) return;
+    setPotusBannerUrlCustom(url); setBannerPicker(false); setCustomBannerInput("");
+    await savePotusMods({ potus_banner_url: url }, "Custom banner set.");
   };
 
   const tweet = async () => {
@@ -215,7 +265,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
         author_handle: "@" + viewingHandle,
         author_name: secretary.name,
         author_type: "politician",
-        verified_kind: "blue",
+        verified_kind: "gray",
         content: mt.content,
         week: mt.week ?? 0,
         likes: 20_000 + Math.floor(Math.random() * 480_000),
@@ -245,14 +295,28 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
             </div>
           </div>
           {/* Banner image */}
-          <div className="h-36 bg-zinc-800 overflow-hidden">
-            <img src={bannerUrl(viewingHandle)} alt="" className="w-full h-full object-cover" loading="lazy" />
+          <div className="relative h-36 bg-zinc-800 overflow-hidden">
+            <img
+              src={bannerUrl(viewingHandle, isMe ? potusBanner : null, isMe ? potusBannerUrlCustom : null)}
+              alt=""
+              className="w-full h-full object-cover"
+              loading="lazy"
+              onError={(e) => { (e.currentTarget as HTMLImageElement).src = bannerUrl(viewingHandle); }}
+            />
+            {isMe && (
+              <button onClick={() => setBannerPicker(true)}
+                className="absolute top-2 right-2 px-2.5 h-8 rounded-full bg-black/65 hover:bg-black/85 border border-white/20 flex items-center gap-1.5 text-xs font-semibold"
+                aria-label="Change banner">
+                <ImageIcon className="w-3.5 h-3.5" /> Edit banner
+              </button>
+            )}
           </div>
           <div className="px-4 pb-3 -mt-14">
             <div className="flex items-end justify-between">
               <div className="relative border-4 border-black rounded-full">
                 <Avatar handle={viewingHandle} kind={kind} name={fallbackName} size={96}
-                  overrideSeed={isMe ? potusAvatar : null} />
+                  overrideSeed={isMe ? potusAvatar : null}
+                  customUrl={isMe ? potusAvatarUrlCustom : null} />
                 {isMe && (
                   <button onClick={() => setPfpPicker(true)}
                     className="absolute bottom-1 right-1 w-7 h-7 rounded-full bg-sky-500 hover:bg-sky-600 border-2 border-black flex items-center justify-center"
@@ -304,7 +368,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
             {profileTab === "posts" && posts.map((t) => (
               <TweetCard key={t.id} t={t} onProfile={openProfile}
                 replyCount={repliesByParent[t.id]?.length || 0}
-                potusAvatarOverride={isMe ? potusAvatar : null} />
+                potusAvatarOverride={isMe ? potusAvatar : null} potusCustomUrl={isMe ? potusAvatarUrlCustom : null} />
             ))}
             {profileTab === "replies" && userReplies.length === 0 && (
               <EmptyState handle={viewingHandle} kind="replies" />
@@ -315,8 +379,8 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
                 <div key={r.id}>
                   {parent && <TweetCard t={parent} onProfile={openProfile} threadTop
                     replyCount={repliesByParent[parent.id]?.length || 0}
-                    potusAvatarOverride={potusAvatar} />}
-                  <TweetCard t={r} reply onProfile={openProfile} potusAvatarOverride={potusAvatar} />
+                    potusAvatarOverride={potusAvatar} potusCustomUrl={potusAvatarUrlCustom} />}
+                  <TweetCard t={r} reply onProfile={openProfile} potusAvatarOverride={potusAvatar} potusCustomUrl={potusAvatarUrlCustom} />
                 </div>
               );
             })}
@@ -331,9 +395,9 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
                   {POTUS_AVATAR_PRESETS.map((p) => (
                     <button key={p.id} onClick={() => savePotusAvatar(p.id)}
                       className={`relative aspect-square rounded-full overflow-hidden border-2 transition
-                        ${potusAvatar === p.id ? "border-sky-500 ring-2 ring-sky-500/40" : "border-zinc-700 hover:border-zinc-500"}`}>
+                        ${potusAvatar === p.id && !potusAvatarUrlCustom ? "border-sky-500 ring-2 ring-sky-500/40" : "border-zinc-700 hover:border-zinc-500"}`}>
                       <img src={potusAvatarUrl(p)} alt="" className="w-full h-full object-cover" />
-                      {potusAvatar === p.id && (
+                      {potusAvatar === p.id && !potusAvatarUrlCustom && (
                         <span className="absolute bottom-1 right-1 bg-sky-500 rounded-full p-0.5">
                           <Check className="w-3 h-3 text-white" />
                         </span>
@@ -341,7 +405,62 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
                     </button>
                   ))}
                 </div>
-                <p className="text-xs text-zinc-500 mt-3">Patriotic presets. Tap to set.</p>
+                {isUltimate ? (
+                  <div className="mt-4 border-t border-zinc-800 pt-3">
+                    <div className="text-xs uppercase tracking-wider text-amber-400 font-bold mb-2">Ultimate · Custom image URL</div>
+                    <div className="flex gap-2">
+                      <Input value={customPfpInput} onChange={(e) => setCustomPfpInput(e.target.value)}
+                        placeholder="https://your-image.png" className="bg-zinc-900 border-zinc-700 text-white text-sm" />
+                      <Button onClick={saveCustomAvatarUrl} disabled={!customPfpInput.trim()}
+                        className="bg-amber-500 hover:bg-amber-600 text-black font-bold">Set</Button>
+                    </div>
+                    {potusAvatarUrlCustom && (
+                      <p className="text-[11px] text-zinc-500 mt-2 truncate">Current custom: {potusAvatarUrlCustom}</p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-zinc-500 mt-3">Patriotic presets. Upgrade to Ultimate for custom uploads.</p>
+                )}
+              </DialogContent>
+            </Dialog>
+          )}
+
+          {/* Banner picker overlay */}
+          {bannerPicker && isMe && (
+            <Dialog open onOpenChange={() => setBannerPicker(false)}>
+              <DialogContent className="max-w-lg bg-black text-white border-zinc-700">
+                <div className="text-lg font-bold mb-3">Choose your banner</div>
+                <div className="grid grid-cols-2 gap-3">
+                  {POTUS_BANNER_PRESETS.map((p) => (
+                    <button key={p.id} onClick={() => savePotusBanner(p.id)}
+                      className={`relative aspect-[3/1] rounded-lg overflow-hidden border-2 transition
+                        ${potusBanner === p.id && !potusBannerUrlCustom ? "border-sky-500 ring-2 ring-sky-500/40" : "border-zinc-700 hover:border-zinc-500"}`}>
+                      <img src={potusBannerUrl(p)} alt={p.label} className="w-full h-full object-cover" />
+                      <span className="absolute bottom-1 left-1 right-1 text-[10px] font-semibold text-white bg-black/55 rounded px-1.5 py-0.5 truncate">{p.label}</span>
+                      {potusBanner === p.id && !potusBannerUrlCustom && (
+                        <span className="absolute top-1 right-1 bg-sky-500 rounded-full p-0.5">
+                          <Check className="w-3 h-3 text-white" />
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+                {isUltimate ? (
+                  <div className="mt-4 border-t border-zinc-800 pt-3">
+                    <div className="text-xs uppercase tracking-wider text-amber-400 font-bold mb-2">Ultimate · Custom banner URL</div>
+                    <div className="flex gap-2">
+                      <Input value={customBannerInput} onChange={(e) => setCustomBannerInput(e.target.value)}
+                        placeholder="https://your-banner.jpg" className="bg-zinc-900 border-zinc-700 text-white text-sm" />
+                      <Button onClick={saveCustomBannerUrl} disabled={!customBannerInput.trim()}
+                        className="bg-amber-500 hover:bg-amber-600 text-black font-bold">Set</Button>
+                    </div>
+                    {potusBannerUrlCustom && (
+                      <p className="text-[11px] text-zinc-500 mt-2 truncate">Current custom: {potusBannerUrlCustom}</p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-zinc-500 mt-3">Patriotic presets. Upgrade to Ultimate for custom uploads.</p>
+                )}
               </DialogContent>
             </Dialog>
           )}
@@ -362,7 +481,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
               <span className="font-bold text-[20px]">Home</span>
             </div>
             <Avatar handle={potusHandle} kind="gray" name={authorName} size={32}
-              overrideSeed={potusAvatar} onClick={() => openProfile(potusHandle)} />
+              overrideSeed={potusAvatar} customUrl={potusAvatarUrlCustom} onClick={() => openProfile(potusHandle)} />
           </div>
           <div className="grid grid-cols-2 text-[15px] font-semibold border-b border-zinc-800">
             <button onClick={() => setFeedTab("foryou")} className={`py-3.5 text-center relative ${feedTab === "foryou" ? "" : "text-zinc-500"}`}>
@@ -378,7 +497,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
 
         <div className="border-b border-zinc-800 px-4 py-3">
           <div className="flex gap-3">
-            <Avatar handle={potusHandle} kind="gray" name={authorName} size={40} overrideSeed={potusAvatar} />
+            <Avatar handle={potusHandle} kind="gray" name={authorName} size={40} overrideSeed={potusAvatar} customUrl={potusAvatarUrlCustom} />
             <div className="flex-1">
               <Textarea placeholder="What is happening?!" value={content}
                 onChange={(e) => setContent(e.target.value.slice(0, 280))} rows={2}
@@ -413,7 +532,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
               <div key={t.id}>
                 <TweetCard t={t} loading={reactingTo === t.id} onProfile={openProfile}
                   replyCount={totalReplies}
-                  potusAvatarOverride={potusAvatar}
+                  potusAvatarOverride={potusAvatar} potusCustomUrl={potusAvatarUrlCustom}
                   onClick={isOwn ? () => setExpandedTweetId(expanded ? null : t.id) : undefined} />
                 {expanded && isOwn && replies.length > 0 && (
                   <div className="bg-zinc-950/40 border-t border-zinc-800">
@@ -421,7 +540,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
                       Showing {replies.length} of {totalReplies} {totalReplies === 1 ? "reply" : "replies"}
                     </div>
                     {replies.map((r) => (
-                      <TweetCard key={r.id} t={r} reply onProfile={openProfile} potusAvatarOverride={potusAvatar} />
+                      <TweetCard key={r.id} t={r} reply onProfile={openProfile} potusAvatarOverride={potusAvatar} potusCustomUrl={potusAvatarUrlCustom} />
                     ))}
                   </div>
                 )}
@@ -448,7 +567,7 @@ function EmptyState({ handle, kind }: { handle: string; kind: string }) {
   );
 }
 
-function TweetCard({ t, reply, loading, onProfile, replyCount, threadTop, onClick, potusAvatarOverride }: any) {
+function TweetCard({ t, reply, loading, onProfile, replyCount, threadTop, onClick, potusAvatarOverride, potusCustomUrl }: any) {
   const kind = deriveKind(t);
   const cleanHandle = (t.author_handle || "").replace(/^@/, "");
   const isPotus = t.author_type === "potus";
@@ -464,6 +583,7 @@ function TweetCard({ t, reply, loading, onProfile, replyCount, threadTop, onClic
         <Avatar handle={cleanHandle} kind={kind} name={t.author_name}
           size={reply ? 36 : 44}
           overrideSeed={isPotus ? potusAvatarOverride : null}
+          customUrl={isPotus ? potusCustomUrl : null}
           onClick={() => onProfile?.(t.author_handle)} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1 text-[15px] flex-wrap leading-tight">
