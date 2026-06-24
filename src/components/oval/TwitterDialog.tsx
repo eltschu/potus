@@ -215,7 +215,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
         author_handle: "@" + viewingHandle,
         author_name: secretary.name,
         author_type: "politician",
-        verified_kind: "blue",
+        verified_kind: "gray",
         content: mt.content,
         week: mt.week ?? 0,
         likes: 20_000 + Math.floor(Math.random() * 480_000),
