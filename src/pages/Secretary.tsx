@@ -30,6 +30,8 @@ export default function Secretary({ campaign: campaignProp }: { campaign?: any }
   const [openDialog, setOpenDialog] = useState<null | "twitter" | "cabinet" | "foreign" | "inbox" | "history" | "potus" | "stats" | "sitroom">(null);
   const [unreadInbox, setUnreadInbox] = useState(0);
   const [rateLimited, setRateLimited] = useState(false);
+  const [secXUser, setSecXUser] = useState<any | null>(null);
+  const [secMember, setSecMember] = useState<any | null>(null);
 
   const load = async () => {
     if (!id) return;
@@ -39,6 +41,24 @@ export default function Secretary({ campaign: campaignProp }: { campaign?: any }
     ]);
     setCampaign(c);
     setUnreadInbox(ic || 0);
+    if (c?.secretary_role) {
+      const { data: cm } = await supabase
+        .from("cabinet_members")
+        .select("*")
+        .eq("campaign_id", c.id)
+        .eq("role", c.secretary_role)
+        .maybeSingle();
+      setSecMember(cm);
+      if (cm) {
+        const { data: xu } = await supabase
+          .from("x_users")
+          .select("*")
+          .eq("campaign_id", c.id)
+          .eq("cabinet_member_id", cm.id)
+          .maybeSingle();
+        setSecXUser(xu || null);
+      }
+    }
   };
   useEffect(() => { load(); }, [id]);
 
@@ -195,7 +215,7 @@ export default function Secretary({ campaign: campaignProp }: { campaign?: any }
         </div>
       </div>
 
-      {openDialog === "twitter" && <TwitterDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} secretary={{ name: campaign.player_name, role: dept.short, abbr: dept.abbr }} />}
+      {openDialog === "twitter" && <TwitterDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} secretary={{ name: campaign.player_name, role: dept.short, abbr: dept.abbr, x_user: secXUser, member_tweets: secMember?.member_tweets || [] }} />}
       {openDialog === "cabinet" && <CabinetDialog campaign={campaign} onClose={() => setOpenDialog(null)} autoOpenSender={null} />}
       {openDialog === "foreign" && dept.features.foreignChats && <ForeignDialog campaign={campaign} onClose={() => setOpenDialog(null)} autoOpenSender={null} />}
       {openDialog === "inbox" && <InboxDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} onOpenSender={() => {}} />}

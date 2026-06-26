@@ -203,23 +203,26 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
   };
 
   const tweet = async () => {
-    if (isSec || !content.trim()) return;
+    if (!content.trim()) return;
     setBusy(true);
     try {
+      const xUserId = isSec ? (secUser?.id || secretary?.x_user?.id || null) : (potusUser?.id || null);
       const likes = 200_000 + Math.floor(Math.random() * 2_800_000);
       const retweets = Math.floor(likes / (4 + Math.random() * 6));
       const { data, error } = await supabase.from("tweets").insert({
         campaign_id: campaign.id, week: campaign.current_week,
-        author_handle: "@" + potusHandle, author_name: authorName,
-        author_type: "potus", verified_kind: "gray",
-        x_user_id: potusUser?.id || null,
+        author_handle: "@" + composeHandle, author_name: composeName,
+        author_type: isSec ? "politician" : "potus", verified_kind: composeKind,
+        x_user_id: xUserId,
         content, likes, retweets,
       }).select().single();
       if (error) throw error;
-      await supabase.from("decisions").insert({
-        campaign_id: campaign.id, week: campaign.current_week,
-        kind: "tweet", title: content.slice(0, 80), details: content,
-      });
+      if (!isSec) {
+        await supabase.from("decisions").insert({
+          campaign_id: campaign.id, week: campaign.current_week,
+          kind: "tweet", title: content.slice(0, 80), details: content,
+        });
+      }
       setContent("");
       setReactingTo(data.id);
       supabase.functions
@@ -241,6 +244,10 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
   };
 
   const top = tweets.filter((t) => !t.reply_to);
+  const secUser = isSec ? (xUsers.find((u) => cleanHandle(u.handle) === cleanHandle(cabinetHandle || "")) || secretary?.x_user) : null;
+  const composeHandle = isSec ? (secUser?.handle || cabinetHandle || secretary?.name || "Secretary") : potusHandle;
+  const composeName = isSec ? (secUser?.display_name || secretary?.name || "Secretary") : authorName;
+  const composeKind = isSec ? (secUser?.verified_kind || "gray") : "gray";
   const repliesByParent: Record<string, any[]> = {};
   for (const t of tweets) if (t.reply_to) (repliesByParent[t.reply_to] ||= []).push(t);
 
@@ -497,7 +504,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
 
         <div className="border-b border-zinc-800 px-4 py-3">
           <div className="flex gap-3">
-            <Avatar handle={potusHandle} kind="gray" name={authorName} size={40} overrideSeed={potusAvatar} customUrl={potusAvatarUrlCustom} />
+            <Avatar handle={composeHandle} kind={composeKind} name={composeName} size={40} overrideSeed={isSec ? undefined : potusAvatar} customUrl={isSec ? undefined : potusAvatarUrlCustom} />
             <div className="flex-1">
               <Textarea placeholder="What is happening?!" value={content}
                 onChange={(e) => setContent(e.target.value.slice(0, 280))} rows={2}
