@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ArrowLeft, Loader2, FastForward, Calendar, Crown, Mail, Twitter, Users, Building2, MessageSquareWarning, BarChart3, Briefcase, Globe } from "lucide-react";
+import { ArrowLeft, Loader as Loader2, FastForward, Calendar, Crown, Mail, Twitter, Users, Building2, MessageSquareWarning, ChartBar as BarChart3, Briefcase, Globe } from "lucide-react";
 import { toast } from "sonner";
 import { getDept } from "@/lib/departments";
 import { TwitterDialog } from "@/components/oval/TwitterDialog";
