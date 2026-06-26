@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PresidentialSeal } from "@/components/PresidentialSeal";
+import { PresetAvatar } from "@/components/PresetAvatar";
 import flagUS from "@/assets/flag-us.png";
 import flagUK from "@/assets/flag-uk.png";
 import sealCabinet from "@/assets/seal-cabinet.png";
@@ -855,10 +856,8 @@ export default function Campaigns() {
                     }}
                     className="group relative flex items-center gap-2 text-left p-2 rounded-md border border-border hover:border-accent hover:bg-accent/5 transition-all overflow-hidden"
                   >
-                    {/* Flag thumbnail */}
-                    <div className="w-9 h-7 rounded-sm overflow-hidden ring-1 ring-border shrink-0 bg-white shadow-sm group-hover:scale-110 transition-transform">
-                      <img src={flagUS} alt="US flag" loading="lazy" width={1024} height={1024} className="w-full h-full object-cover" />
-                    </div>
+                    {/* President portrait */}
+                    <PresetAvatar presetKey={p.key} className="w-9 h-9 rounded-sm overflow-hidden ring-1 ring-border shrink-0 bg-white shadow-sm group-hover:scale-110 transition-transform" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <span className="text-[11px] font-bold truncate">{p.shortName}</span>
