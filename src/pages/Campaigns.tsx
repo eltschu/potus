@@ -14,7 +14,7 @@ import sealCabinet from "@/assets/seal-cabinet.png";
 
 
 
-import { Plus, LogOut, ChevronRight, Shield, Trash2, Crown, Briefcase, Sparkles, Lock, Calendar, Wand2, Settings2, Star } from "lucide-react";
+import { Plus, LogOut, ChevronRight, Shield, Trash2, Crown, Briefcase, Sparkles, Lock, Calendar, Wand as Wand2, Settings2, Star } from "lucide-react";
 import { toast } from "sonner";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { useIsPremium } from "@/hooks/useIsPremium";
