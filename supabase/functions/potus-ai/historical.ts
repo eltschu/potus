@@ -255,6 +255,38 @@ export const HISTORICAL_CABINETS: Record<string, HistCabRow[]> = {
     { role: "Director of the FBI", name: "Kash Patel", persona: "MAGA loyalist enforcer", backstory: "Former public defender and Devin Nunes Hill staffer who helped author the 'Nunes memo.' Promises to dismantle the 'deep state' and gut the Hoover Building." },
     { role: "Chief Justice of the Supreme Court", name: "John G. Roberts Jr.", persona: "Harvard institutionalist", backstory: "Twenty years into the chief justiceship. Presides over a 6-3 conservative Court and an emergency docket dominated by Trump-era executive-power cases." },
   ],
+
+  // ---------------- Kanye West — January 2020 (alternate history) ----------------
+  // Kanye filed FEC paperwork in 2020 with Michelle Tidball as VP. Cabinet below
+  // blends his actual 2020 orbit (Tidball, pastors, artist-entrepreneurs, criminal-
+  // justice reform allies) with populist-archetype picks. Congressional leadership
+  // and institutional roles reflect the REAL 116th Congress (Jan 2020).
+  kanye_20: [
+    { role: "Vice President", name: "Michelle Tidball", persona: "Wyoming preacher-counselor", backstory: "Mental-health counselor and Christian minister from Cody, Wyoming who ran as Kanye's 2020 running mate. Runs a small Bible-study ministry; zero political experience but deeply trusted by the President." },
+    { role: "Secretary of State", name: "Jared Kushner", persona: "family-broker diplomat", backstory: "Trump's son-in-law who ran Middle East peace from the West Wing. Brought into the Kanye orbit through shared criminal-justice-reform work; keeps the Abraham Accords channel alive." },
+    { role: "Secretary of Treasury", name: "Ray Dalio", persona: "principles billionaire", backstory: "Founder of Bridgewater Associates and author of 'Principles.' Macro-investor Kanye courted publicly on Twitter to 'fix the economy like a hedge fund'; brings 40 years of market cycles to Treasury." },
+    { role: "Secretary of Defense", name: "Gen. (ret.) Michael T. Flynn", persona: "infowars-aligned general", backstory: "Former DIA director and Trump's first NSA, pardoned after the Russia-probe conviction. Attracted to Kanye's anti-establishment rhetoric; the populist right's favorite general." },
+    { role: "Attorney General", name: "Kim Kardashian West", persona: "reality-TV prison reformer", backstory: "Media personality who passed the California baby bar in 2021 and lobbied Trump on clemency for Alice Marie Johnson. The President's then-estranged wife; runs DOJ with a criminal-justice-reform mandate." },
+    { role: "Secretary of Homeland Security", name: "Kris Jenner", persona: "momager-in-chief", backstory: "Matriarch of the Kardashian-Jenner empire and veteran brand manager. Brought in to 'run DHS like a production company'; zero security background but fierce loyalty to the First Lady." },
+    { role: "Secretary of Energy", name: "Elon Musk", persona: "Mars-maximalist disruptor", backstory: "CEO of Tesla and SpaceX, Kanye's longtime friend and Twitter foil. Pushes nuclear-plus-renewables and a Mars mandate; clashes with every utility regulator in the country." },
+    { role: "Secretary of Health & Human Services", name: "Dr. Oz (Mehmet Oz)", persona: "TV-doctor populist", backstory: "Cardiothoracic surgeon and daytime-TV fixture for 13 seasons. Nominated to bring 'wellness' to HHS; skeptical of public-health orthodoxy, beloved by the base." },
+    { role: "Secretary of Commerce", name: "Shervin Pishevar", persona: "Silicon Valley VC prophet", backstory: "Sherpa Capital founder and early Uber investor. Longtime Kanye confidant; pitches a 'Yeezy industrial policy' — tariffs on fast fashion, subsidies for American manufacturing." },
+    { role: "Secretary of Education", name: "Malcolm Jenkins", persona: "athlete-activist educator", backstory: "Three-time Pro Bowl safety and founder of the Malcolm Jenkins Foundation. Pushes vocational training, financial literacy, and HBCU funding; the cabinet's most credible policy mind." },
+    { role: "White House Chief of Staff", name: "Justin LaBoy", persona: "podcaster gatekeeper", backstory: "Co-host of 'The Morning Meeting' podcast and Kanye's 2020 campaign confidant. Runs the West Wing schedule like a guest list; no government experience, total loyalty." },
+    { role: "Press Secretary", name: "Candace Owens", persona: "Blexit firebrand", backstory: "Conservative commentator and founder of the BLEXIT movement. Kanye's 2018 'free thinker' ally turned communications director; daily briefings are must-see TV." },
+    { role: "National Security Advisor", name: "Richard Grenell", persona: "MAGA loyalist envoy", backstory: "Trump's ambassador to Germany and former Acting DNI. Brought over for continuity on China and Iran; the only cabinet member with real NSC experience." },
+    { role: "Senior Political Advisor", name: "Chance the Rapper", persona: "Chicago activist-artist", backstory: "Grammy-winning artist and Kanye's hometown friend. Drives Chicago investment, arts funding, and the youth-vote strategy; the West Wing's progressive conscience." },
+    { role: "White House Counsel", name: "Robert Kardashian", persona: "posthumous family icon", backstory: "O.J. Simpson defense attorney and father of the First Lady. Slot held symbolically — the actual legal work is done by deputy counsel and outside counsel." },
+    { role: "UN Ambassador", name: "Dr. Cornel West", persona: "prophetic public philosopher", backstory: "Harvard philosopher and 2024 third-party candidate. Kanye's intellectual mentor; brings moral-register rhetoric to the UN floor and exasperates the Foreign Service." },
+    { role: "Speaker of the House", name: "Nancy Pelosi", persona: "San Francisco iron fist", backstory: "Speaker of the 116th Congress since January 2019. Master vote-counter who ran both Trump impeachments; views the West presidency as a crisis to manage." },
+    { role: "Senate Majority Leader", name: "Addison M. 'Mitch' McConnell", persona: "Kentucky parliamentarian", backstory: "Senate Majority Leader since 2015, presiding over a 53-47 GOP majority. The federal-judiciary pipeline operator; treats the West White House as a signature machine." },
+    { role: "Senate Minority Leader", name: "Charles E. Schumer", persona: "Brooklyn tactician", backstory: "Senate Minority Leader since 2017. Holds the Democratic caucus together through the 116th Congress; weekly Sunday press conferences framing every West gaffe." },
+    { role: "Chairman of the Joint Chiefs", name: "Gen. Mark A. Milley", persona: "Princeton soldier-scholar", backstory: "39th CJCS, sworn in October 2019. Iraq and Afghanistan veteran with a Princeton politics degree. Navigates apolitical service through a chaotic West Wing." },
+    { role: "Federal Reserve Chair", name: "Jerome H. Powell", persona: "steady Republican lawyer", backstory: "Fed Chair since February 2018, navigating the 2020 COVID shock. Cuts rates to zero in March and launches unlimited QE; the adult in the room." },
+    { role: "Director of the CIA", name: "Gina Haspel", persona: "career clandestine officer", backstory: "Director since May 2018; first woman to lead the Agency, 33-year veteran of the Clandestine Service. Keeps Langley steady through the political turbulence." },
+    { role: "Director of the FBI", name: "Christopher A. Wray", persona: "corporate investigator", backstory: "Director since August 2017, appointed by Trump. Former Justice Department prosecutor and King & Spalding partner; under constant pressure from both ends of Pennsylvania Avenue." },
+    { role: "Chief Justice of the Supreme Court", name: "John G. Roberts Jr.", persona: "Harvard institutionalist", backstory: "Chief Justice since 2005. Presides over a 5-4 conservative Court (pre-Barrett); the institutional guardian through every West-era constitutional clash." },
+  ],
 };
 
 // ===========================================================================
@@ -453,9 +485,36 @@ const HOS_2024: HistLeader[] = [
 // Default ORG_HEADS for older eras — we keep names abstract or era-correct.
 // (UN existed from 1945 onward; NATO from 1949; EU/Commission from 1958.)
 
+const HOS_2020: HistLeader[] = [
+  { country: "Russia", name: "Vladimir V. Putin", title: "President of the Russian Federation", persona: "fourth-term autocrat", relation: 35, is_key: true, is_p5: true },
+  { country: "United Kingdom", name: "Boris Johnson", title: "Prime Minister of the United Kingdom (Conservative)", persona: "Brexit-bumbling populist Tory", relation: 70, is_key: true, is_p5: true },
+  { country: "France", name: "Emmanuel Macron", title: "President of the French Republic", persona: "centrist reformer under siege", relation: 65, is_key: true, is_p5: true },
+  { country: "China", name: "Xi Jinping", title: "President of the PRC & CCP General Secretary", persona: "consolidating paramount leader", relation: 40, is_key: true, is_p5: true },
+  { country: "Germany", name: "Angela Merkel", title: "Chancellor of Germany (CDU)", persona: "lame-duck physicist steward", relation: 75, is_key: true },
+  { country: "Japan", name: "Shinzō Abe", title: "Prime Minister of Japan (LDP)", persona: "Abenomics nationalist (resigning Sept)", relation: 85, is_key: true },
+  { country: "Italy", name: "Giuseppe Conte", title: "Prime Minister of Italy (M5S-PD)", persona: "law-professor coalition caretaker", relation: 65, is_key: false },
+  { country: "Canada", name: "Justin Trudeau", title: "Prime Minister of Canada (Liberal)", persona: "progressive heir (minority govt)", relation: 78, is_key: false },
+  { country: "India", name: "Narendra Modi", title: "Prime Minister of India (BJP)", persona: "Hindu-nationalist second-term", relation: 65, is_key: true },
+  { country: "Pakistan", name: "Imran Khan", title: "Prime Minister of Pakistan (PTI)", persona: "cricketer-turned-reformer", relation: 55, is_key: true },
+  { country: "North Korea", name: "Kim Jong Un", title: "Supreme Leader of the DPRK", persona: "nuclear-testing dynast", relation: 10, is_key: true },
+  { country: "South Korea", name: "Moon Jae-in", title: "President of the Republic of Korea", persona: "sunshine-policy liberal", relation: 80, is_key: true },
+  { country: "Iran", name: "Hassan Rouhani", title: "President of the Islamic Republic of Iran", persona: "lame-duck pragmatist cleric", relation: 20, is_key: true },
+  { country: "Iraq", name: "Adil Abdul-Mahdi", title: "Prime Minister of Iraq", persona: "caretaker technocrat", relation: 55, is_key: true },
+  { country: "Saudi Arabia", name: "King Salman / Crown Prince Mohammed bin Salman", title: "King and Crown Prince of Saudi Arabia", persona: "MBS de-facto ruler behind aging Salman", relation: 75, is_key: true },
+  { country: "Israel", name: "Benjamin Netanyahu", title: "Prime Minister of Israel (Likud)", persona: "indicted caretaker PM", relation: 85, is_key: true },
+  { country: "Egypt", name: "Abdel Fattah el-Sisi", title: "President of Egypt", persona: "authoritarian field marshal", relation: 65, is_key: false },
+  { country: "Mexico", name: "Andrés Manuel López Obrador", title: "President of Mexico (Morena)", persona: "austere leftist populist", relation: 55, is_key: true },
+  { country: "Brazil", name: "Jair Bolsonaro", title: "President of Brazil (PSL)", persona: "tropical Trump", relation: 60, is_key: true },
+  { country: "Venezuela", name: "Nicolás Maduro", title: "President of Venezuela (PSUV)", persona: "contested narco-state autocrat", relation: 15, is_key: true },
+  { country: "Turkey", name: "Recep Tayyip Erdoğan", title: "President of Türkiye (AKP)", persona: "neo-Ottoman strongman", relation: 55, is_key: true },
+  { country: "Ukraine", name: "Volodymyr Zelensky", title: "President of Ukraine", persona: "comedian-turned-reformer", relation: 65, is_key: true },
+  { country: "Syria", name: "Bashar al-Assad", title: "President of Syria", persona: "Russia-Iran-backed survivor", relation: 5, is_key: true },
+];
+
 export function headsOfStateForYear(year: number): HistLeader[] | null {
   // Picks the closest preset year ≤ requested. Returns null for modern (≥2024).
   if (year >= 2024) return HOS_2024;
+  if (year >= 2020) return HOS_2020;
   if (year >= 2017) return HOS_2017;
   if (year >= 2009) return HOS_2009;
   if (year >= 2001) return HOS_2001;

@@ -41,6 +41,7 @@ export const POTUS_PRESETS: PotusPreset[] = [
   { key: "trump_17", name: "Donald Trump", shortName: "Trump '17", party: "Republican", state: "Florida", year: 2017, era: "America First", emoji: "🇺🇸", blurb: "Drain the swamp. Trade wars. Twitter at 3am.", approval: 46, cabinetArchetype: "populist", scenarioKey: "america_first" },
   { key: "biden_21", name: "Joe Biden", shortName: "Biden '21", party: "Democratic", state: "Delaware", year: 2021, era: "Restoration", emoji: "🕶️", blurb: "Pandemic tail, Afghanistan withdrawal, Ukraine on the horizon.", approval: 53, cabinetArchetype: "experienced", scenarioKey: "restoration" },
   { key: "trump_24", name: "Donald Trump", shortName: "Trump '25", party: "Republican", state: "Florida", year: 2025, era: "Retribution", emoji: "🦅", blurb: "Second term. Mass deportations, tariffs, MAGA cabinet, the gloves are off.", approval: 49, cabinetArchetype: "loyalists", scenarioKey: "america_first" },
+  { key: "kanye_20", name: "Kanye West", shortName: "Kanye '20", party: "Independent", state: "Illinois", year: 2020, era: "Yeezy Era", emoji: "🎤", blurb: "The rapper-turned-president. Yeezy in the Oval. Sunday Service on the South Lawn, Twitter rants at 3am.", approval: 42, cabinetArchetype: "populist", scenarioKey: "peacetime" },
 ];
 
 export type EraYear = {
