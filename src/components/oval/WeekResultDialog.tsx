@@ -136,22 +136,38 @@ export const WeekResultDialog = ({ result, week, election, rankings, onClose }: 
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {step === 0 && (() => {
             const raw: string[] = result.headlines || [];
-            // Always show at least 3 newspapers — pad with generic angle headlines if AI returned fewer.
+            // AI may return papers_brief: [{slant, headline, body}] for the 3 partisan papers.
+            const briefs: Array<{ slant?: string; headline?: string; body?: string }> = Array.isArray(result.papers_brief) ? result.papers_brief : [];
+            const findBrief = (slant: Paper["key"]) => briefs.find(b => (b.slant || "").toLowerCase().startsWith(slant.slice(0, 3)));
+
             const padFillers = [
               `Week ${week} in Washington: White House navigates a packed agenda`,
               `Analysis: Where the administration stands heading into week ${week + 1}`,
               `On the Hill: lawmakers react to the President's latest moves`,
             ];
-            const headlines = raw.length >= 3 ? raw : [...raw, ...padFillers].slice(0, Math.max(3, raw.length));
-            if (headlines.length === 0) {
-              return <p className="text-sm text-muted-foreground italic">The press had nothing to report this week.</p>;
-            }
+            // One article per paper (3 total). Prefer AI brief, fall back to a headline, then filler.
+            const ordered: Paper["key"][] = ["liberal", "center", "right"];
+            const articles = ordered.map((slant, i) => {
+              const b = findBrief(slant);
+              const headline = b?.headline || raw[i] || padFillers[i];
+              const body = b?.body || "";
+              const paper = PAPERS.find(p => p.key === slant)!;
+              return { paper, headline, body };
+            });
             return (
               <div className="space-y-3">
-                {headlines.map((h, i) => {
-                  const p = PAPERS[(i + week) % PAPERS.length];
-                  return <div key={i}>{p.render(h, week)}</div>;
-                })}
+                {articles.map((a, i) => (
+                  <div key={i}>{a.paper.render(a.headline, a.body, week)}</div>
+                ))}
+                {/* Any extra raw headlines beyond 3 still get shown as small ticker items */}
+                {raw.length > 3 && (
+                  <Card className="paper p-3">
+                    <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-2">Also in the press</div>
+                    <ul className="space-y-1 text-sm list-disc pl-5">
+                      {raw.slice(3).map((h, i) => <li key={i}>{h}</li>)}
+                    </ul>
+                  </Card>
+                )}
               </div>
             );
           })()}
