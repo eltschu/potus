@@ -3020,7 +3020,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     active_events: activeEvents,
     congress_detail: cong, military_stats: mil,
     global_rankings: result.global_rankings || c.global_rankings,
-    campaign_mode, game_status,
+    campaign_mode, game_status, mods: modsObj,
     updated_at: new Date().toISOString(),
   }).eq("id", campaignId);
 
