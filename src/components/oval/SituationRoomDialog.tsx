@@ -271,7 +271,7 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: an
         </div>
 
         <Tabs defaultValue="report" className="flex-1 overflow-hidden flex flex-col">
-          <TabsList className="mx-4 mt-3 grid grid-cols-5 bg-zinc-900 border border-zinc-800">
+          <TabsList className="mx-4 mt-3 grid grid-cols-6 bg-zinc-900 border border-zinc-800">
             <TabsTrigger value="report" className="data-[state=active]:bg-amber-600/20 data-[state=active]:text-amber-400 text-xs"><Activity className="w-3 h-3 mr-1" />Sitrep</TabsTrigger>
             <TabsTrigger value="map" className="data-[state=active]:bg-amber-600/20 data-[state=active]:text-amber-400 text-xs"><MapIcon className="w-3 h-3 mr-1" />Map</TabsTrigger>
             <TabsTrigger value="conflicts" className="data-[state=active]:bg-red-600/20 data-[state=active]:text-red-400 text-xs relative">
@@ -281,6 +281,7 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: an
               )}
             </TabsTrigger>
             <TabsTrigger value="stats" className="data-[state=active]:bg-amber-600/20 data-[state=active]:text-amber-400 text-xs"><Shield className="w-3 h-3 mr-1" />Forces</TabsTrigger>
+            <TabsTrigger value="nation" className="data-[state=active]:bg-amber-600/20 data-[state=active]:text-amber-400 text-xs"><Flag className="w-3 h-3 mr-1" />Nation</TabsTrigger>
             <TabsTrigger value="chat" className="data-[state=active]:bg-amber-600/20 data-[state=active]:text-amber-400 text-xs"><Radio className="w-3 h-3 mr-1" />Brass</TabsTrigger>
           </TabsList>
 
