@@ -1874,7 +1874,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
             description: { type: "string", description: "2-3 sentences of resolution text" },
           }, required: ["sponsor","body","title","description"] } },
         },
-        required: ["score","summary","narrative_recap","headlines","staff_actions","stat_deltas","events"],
+        required: ["score","summary","narrative_recap","headlines","papers_brief","staff_actions","stat_deltas","events"],
       },
     },
   };
