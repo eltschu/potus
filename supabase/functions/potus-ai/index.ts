@@ -566,6 +566,7 @@ Deno.serve(async (req) => {
       if (action === "press_conference_react") return json(await pressConferenceReact(supabase, payload));
       if (action === "seed_x_users") return json(await seedXUsers(supabase, payload.campaign_id));
       if (action === "weekly_ambient_tweets") return json(await weeklyAmbientTweets(supabase, payload.campaign_id));
+      if (action === "storm_congress") return json(await stormCongress(supabase, payload));
 
       return json({ error: "Unknown action" }, 400);
     });
@@ -5658,3 +5659,87 @@ async function weeklyAmbientTweets(supabase: any, campaign_id: string) {
   return { ok: true, posted: posts.length };
 }
 
+
+// === HIDDEN: Storm Congress / Dictator Path ==================================
+// Gated client-side AND server-side on: military_loyalty>=70.
+// On success: regime=dictatorship, congress dissolved, democracy crashes,
+// non-loyalist staff bolt, allies sever ties. On failure: impeachment_risk
+// spikes and ~40% chance a civil-war conflict spawns.
+async function stormCongress(supabase: any, payload: any) {
+  const { campaign_id } = payload || {};
+  if (!campaign_id) return { error: "campaign_id required" };
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).maybeSingle();
+  if (!c) return { error: "campaign not found" };
+
+  const mil = { ...(c.military_stats || {}) };
+  const loyalty = Number(mil.loyalty ?? 75);
+  const approval = Number(c.approval ?? 50);
+  const mods = { ...(c.mods || {}) };
+  const stats = { ...(c.stats || {}) };
+  const democracy = Number(stats.democracy_health ?? 90);
+
+  if (loyalty < 70) return { error: "Requirements not met." };
+
+  // success chance: 40% at 70 loyalty → ~85% at 100 loyalty, minus democracy_health resistance.
+  const successChance = Math.max(0.15, Math.min(0.9,
+    0.40 + (loyalty - 70) * 0.015 - (democracy / 400) - (approval > 55 ? 0.1 : 0)
+  ));
+  const roll = Math.random();
+  const succeeded = roll < successChance;
+
+  if (succeeded) {
+    mods.regime = "dictatorship";
+    mods.regime_started_week = c.current_week;
+    stats.democracy_health = 5;
+    stats.ideology_lean = Math.max(-100, Math.min(100, Number(stats.ideology_lean ?? 0) + 40));
+    const newApproval = Math.max(8, approval - 35);
+    // dissolve congress
+    const cong = { ...(c.congress_detail || {}),
+      house_dem: 0, house_rep: 0, senate_dem: 0, senate_rep: 0,
+      congress_approval: 5, potus_congress_approval: 0, dissolved: true };
+    // non-loyalist staff resign
+    const { data: staff } = await supabase.from("cabinet_members").select("id,role,persona,loyalty").eq("campaign_id", campaign_id);
+    const resignIds: string[] = [];
+    for (const s of (staff || [])) {
+      const personaLoyal = /loyal|hardline|partisan|enforcer/i.test(String(s.persona || ""));
+      const sLoyalty = Number((s as any).loyalty ?? (personaLoyal ? 80 : 40));
+      if (sLoyalty < 55) resignIds.push(s.id);
+    }
+    if (resignIds.length) await supabase.from("cabinet_members").delete().in("id", resignIds);
+    await supabase.from("campaigns").update({
+      approval: newApproval, military_stats: mil, mods, stats, congress_detail: cong,
+    }).eq("id", campaign_id);
+    return { ok: true, succeeded: true, roll, successChance,
+      message: `Troops surrounded the Capitol. Congress dissolved. ${resignIds.length} cabinet members resigned in protest. Democracy index: 5/100.` };
+  }
+
+  // FAILURE — impeachment / civil war risk
+  mil.loyalty = Math.max(0, loyalty - 20);
+  stats.democracy_health = Math.max(0, democracy - 10);
+  const newApproval = Math.max(5, approval - 25);
+  mods.impeachment_risk = Math.min(100, Number(mods.impeachment_risk ?? 0) + 60);
+  mods.last_storm_fail_week = c.current_week;
+
+  let civilWarStarted = false;
+  if (Math.random() < 0.4) {
+    civilWarStarted = true;
+    await supabase.from("conflicts").insert({
+      campaign_id, country: "United States", country_flag: "🇺🇸",
+      kind: "civil_war",
+      status: "active",
+      week_started: c.current_week,
+      us_role: "belligerent",
+      hostility: 100,
+      summary: "CIVIL WAR — Loyalist forces and constitutional defenders engage after the failed coup. State capitals declaring allegiance hour by hour.",
+    } as any);
+  }
+
+  await supabase.from("campaigns").update({
+    approval: newApproval, military_stats: mil, mods, stats,
+  }).eq("id", campaign_id);
+
+  return { ok: true, succeeded: false, roll, successChance, civilWarStarted,
+    message: civilWarStarted
+      ? "The coup collapsed. Generals split. Civil war has begun. The House is drafting articles of impeachment as you read this."
+      : "The coup collapsed. The Capitol held. Impeachment proceedings begin. Your approval is in freefall." };
+}

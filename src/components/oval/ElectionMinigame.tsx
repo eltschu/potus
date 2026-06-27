@@ -5,6 +5,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Vote, Trophy, Megaphone, Mic, Tv, Users, DollarSign, Loader2, Flag, AlertTriangle, X, UserPlus, Briefcase } from "lucide-react";
 import { toast } from "sonner";
+import { partyColor, opponentColor } from "@/lib/parties";
 
 const GEO_URL = "https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json";
 
@@ -94,6 +95,8 @@ function activeForYear(ab: string, year: number): boolean {
 
 export const ElectionMinigame = ({ campaign, onClose, onChange }: any) => {
   const electionYear: number = (campaign.start_year || 2026) + Math.floor(((campaign.current_week || 1) - 1) / 52);
+  const youColor = partyColor(campaign.party);
+  const oppColor = opponentColor(campaign.party);
   const [cp, setCp] = useState(0);
   const [day, setDay] = useState(1);
   const maxDays = 14;
@@ -237,9 +240,9 @@ export const ElectionMinigame = ({ campaign, onClose, onChange }: any) => {
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <Stat label="You (EV)" value={youEV} tone="blue" />
+                  <Stat label="You (EV)" value={youEV} tone="blue" color={youColor.primary} />
                   <Stat label="Tossup" value={tossupEV} tone="gray" />
-                  <Stat label="Opp (EV)" value={oppEV} tone="red" />
+                  <Stat label="Opp (EV)" value={oppEV} tone="red" color={oppColor.primary} />
                 </div>
               </div>
 
@@ -248,10 +251,10 @@ export const ElectionMinigame = ({ campaign, onClose, onChange }: any) => {
                 <div className="sm:col-span-2 paper-dark rounded-lg p-2 bg-white/5 border border-white/10">
                   <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-white/60 mb-1">
                     <span>National Popular Vote (projected)</span>
-                    <span><span className="text-blue-300 font-bold">{popPct.toFixed(1)}%</span> vs <span className="text-red-300 font-bold">{(100 - popPct).toFixed(1)}%</span></span>
+                    <span><span className="font-bold" style={{ color: youColor.light }}>{popPct.toFixed(1)}%</span> vs <span className="font-bold" style={{ color: oppColor.light }}>{(100 - popPct).toFixed(1)}%</span></span>
                   </div>
-                  <div className="h-2 rounded-full bg-red-900/40 overflow-hidden flex">
-                    <div className="h-full bg-gradient-to-r from-blue-600 to-blue-400 transition-all" style={{ width: `${popPct}%` }} />
+                  <div className="h-2 rounded-full overflow-hidden flex" style={{ background: `${oppColor.primary}55` }}>
+                    <div className="h-full transition-all" style={{ width: `${popPct}%`, background: `linear-gradient(90deg, ${youColor.dark}, ${youColor.primary})` }} />
                   </div>
                 </div>
                 <div className="paper-dark rounded-lg p-2 bg-white/5 border border-white/10 flex items-center justify-between gap-3">
@@ -460,7 +463,15 @@ export const ElectionMinigame = ({ campaign, onClose, onChange }: any) => {
   );
 };
 
-const Stat = ({ label, value, tone }: { label: string; value: number; tone: "blue" | "red" | "gray" }) => {
+const Stat = ({ label, value, tone, color }: { label: string; value: number; tone: "blue" | "red" | "gray"; color?: string }) => {
+  if (color) {
+    return (
+      <div className="text-center px-3 py-1.5 rounded-lg border" style={{ background: `${color}26`, borderColor: `${color}66`, color: "#fff" }}>
+        <div className="text-[9px] uppercase tracking-wider opacity-80">{label}</div>
+        <div className="text-xl font-black">{value}</div>
+      </div>
+    );
+  }
   const cls = tone === "blue" ? "bg-blue-900/40 border-blue-400/30 text-blue-100"
     : tone === "red" ? "bg-red-900/40 border-red-400/30 text-red-100"
     : "bg-zinc-800/60 border-zinc-500/30 text-zinc-200";
