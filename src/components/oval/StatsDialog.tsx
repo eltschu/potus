@@ -171,11 +171,17 @@ export const StatsDialog = ({ campaign, onClose }: any) => {
           <div className="p-5 space-y-5">
             <Section title="Economy" icon={LineIcon}>{econ.map(i => <Tile key={i.k} item={i} onClick={() => setSelected(i)} />)}</Section>
             <Section title="Politics" icon={BarChart3}>{pol.map(i => <Tile key={i.k} item={i} onClick={() => setSelected(i)} />)}</Section>
+            {socialItems.length > 0 && (
+              <Section title="Social" icon={BarChart3}>
+                {socialItems.map(i => <Tile key={i.k} item={i} onClick={() => setSelected(i)} />)}
+              </Section>
+            )}
             {congItems.length > 0 && (
               <Section title={`${L.legislature} (baseline)`} icon={Landmark}>
                 {congItems.map(i => <Tile key={i.k} item={i} onClick={() => setSelected(i)} />)}
               </Section>
             )}
+
             <p className="text-[11px] text-center text-muted-foreground italic">Tap any tile to see how it has evolved during your administration.</p>
           </div>
         )}
