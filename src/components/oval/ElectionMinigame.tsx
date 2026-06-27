@@ -94,6 +94,8 @@ function activeForYear(ab: string, year: number): boolean {
 
 export const ElectionMinigame = ({ campaign, onClose, onChange }: any) => {
   const electionYear: number = (campaign.start_year || 2026) + Math.floor(((campaign.current_week || 1) - 1) / 52);
+  const youColor = partyColor(campaign.party);
+  const oppColor = opponentColor(campaign.party);
   const [cp, setCp] = useState(0);
   const [day, setDay] = useState(1);
   const maxDays = 14;
