@@ -629,7 +629,22 @@ export default function Campaigns() {
                     </button>
                   );
                 })}
+                {isUltimate && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const name = window.prompt("Name your party (e.g. 'New Patriot Front'). Ideology is set by your stance answers on the next screen.", PARTIES.includes(party) ? "" : party);
+                      if (name && name.trim()) setParty(name.trim().slice(0, 40));
+                    }}
+                    className={`p-3 rounded-lg border-2 text-sm font-semibold transition-all hover:-translate-y-0.5 border-dashed ${!PARTIES.includes(party) ? "bg-gradient-to-br from-amber-500/30 to-amber-700/10 border-amber-500 shadow-md" : "border-amber-500/60 hover:border-amber-500"}`}
+                  >
+                    ✦ {PARTIES.includes(party) ? "Custom Party" : party}
+                  </button>
+                )}
               </div>
+              {!PARTIES.includes(party) && (
+                <p className="text-[11px] text-amber-500 mt-1">Custom party — your ideology will be locked in by your stance answers on the next screen.</p>
+              )}
             </div>
 
             <div>
