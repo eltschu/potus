@@ -9,6 +9,7 @@ import { Send, Loader2, Crosshair, Shield, Activity, AlertTriangle, Radio, Ancho
 import { toast } from "sonner";
 import { WorldCountryMap } from "./WorldCountryMap";
 import { USStateMap } from "./USStateMap";
+import { PartyWhipPanel } from "./CongressDialog";
 import { useIsPremium } from "@/hooks/useIsPremium";
 import { PremiumLockDialog } from "@/components/PremiumLockDialog";
 
@@ -597,6 +598,9 @@ function NationPanel({ campaign, mil, reports, onChange }: any) {
             </div>
           </div>
         ))}
+
+      <div className="text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 pb-1 mt-4">// congressional liaison</div>
+      <PartyWhipPanel campaign={campaign} onChange={async () => { await loadBills(); onChange?.(); }} />
 
       <div className="text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 pb-1 mt-4">// recent domestic intel</div>
       {intel.length === 0
