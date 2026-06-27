@@ -237,9 +237,9 @@ export const ElectionMinigame = ({ campaign, onClose, onChange }: any) => {
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <Stat label="You (EV)" value={youEV} tone="blue" />
+                  <Stat label="You (EV)" value={youEV} tone="blue" color={youColor.primary} />
                   <Stat label="Tossup" value={tossupEV} tone="gray" />
-                  <Stat label="Opp (EV)" value={oppEV} tone="red" />
+                  <Stat label="Opp (EV)" value={oppEV} tone="red" color={oppColor.primary} />
                 </div>
               </div>
 
@@ -248,10 +248,10 @@ export const ElectionMinigame = ({ campaign, onClose, onChange }: any) => {
                 <div className="sm:col-span-2 paper-dark rounded-lg p-2 bg-white/5 border border-white/10">
                   <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-white/60 mb-1">
                     <span>National Popular Vote (projected)</span>
-                    <span><span className="text-blue-300 font-bold">{popPct.toFixed(1)}%</span> vs <span className="text-red-300 font-bold">{(100 - popPct).toFixed(1)}%</span></span>
+                    <span><span className="font-bold" style={{ color: youColor.light }}>{popPct.toFixed(1)}%</span> vs <span className="font-bold" style={{ color: oppColor.light }}>{(100 - popPct).toFixed(1)}%</span></span>
                   </div>
-                  <div className="h-2 rounded-full bg-red-900/40 overflow-hidden flex">
-                    <div className="h-full bg-gradient-to-r from-blue-600 to-blue-400 transition-all" style={{ width: `${popPct}%` }} />
+                  <div className="h-2 rounded-full overflow-hidden flex" style={{ background: `${oppColor.primary}55` }}>
+                    <div className="h-full transition-all" style={{ width: `${popPct}%`, background: `linear-gradient(90deg, ${youColor.dark}, ${youColor.primary})` }} />
                   </div>
                 </div>
                 <div className="paper-dark rounded-lg p-2 bg-white/5 border border-white/10 flex items-center justify-between gap-3">
