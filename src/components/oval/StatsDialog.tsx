@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { TrendingUp, TrendingDown, Minus, BarChart3, Landmark, LineChart as LineIcon, ArrowLeft, Shield, Flag, AlertTriangle } from "lucide-react";
-import { LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid, Area, AreaChart } from "recharts";
+import { TrendingUp, TrendingDown, Minus, BarChart3, Landmark, LineChart as LineIcon, ArrowLeft, Shield } from "lucide-react";
+import { XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid, Area, AreaChart } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import { getLocale } from "@/lib/locale";
 

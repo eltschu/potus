@@ -3378,8 +3378,7 @@ async function congressRepealTermLimits(supabase: any, payload: any) {
   if (mods.term_limits_repealed) return { ok: true, status: "already_repealed" };
   const cong = campaignCongress(c);
   const party = c.party;
-  const partyHouse = party === "Democratic" ? cong.house_dem : party === "Republican" ? cong.house_rep : 0;
-  const partySenate = party === "Democratic" ? cong.senate_dem : party === "Republican" ? cong.senate_rep : 0;
+  const { house: partyHouse, senate: partySenate } = partySeatCounts(c, cong);
   const houseTotal = cong.house_dem + cong.house_rep;
   const senateTotal = cong.senate_dem + cong.senate_rep;
   const partyHousePct = partyHouse / Math.max(1, houseTotal);
@@ -3431,9 +3430,7 @@ async function partySuggestBill(supabase: any, payload: any) {
   const cong = campaignCongress(c);
   const party = c.party;
   // Seeding convention: Democratic POTUS occupies the *_dem slots; any other party (Republican, third-party, custom) occupies the *_rep slots.
-  const isDem = /dem/i.test(String(party || ""));
-  const partyHouse = isDem ? cong.house_dem : cong.house_rep;
-  const partySenate = isDem ? cong.senate_dem : cong.senate_rep;
+  const { house: partyHouse, senate: partySenate } = partySeatCounts(c, cong);
   if (partyHouse + partySenate <= 0) {
     return { ok: false, status: "no_party_presence", reason: "Your party has no seats in Congress — you have no caucus to whip." };
   }
@@ -5628,7 +5625,7 @@ async function seedXUsers(supabase: any, campaign_id: string) {
 
 
   const existingPublic = (existing || []).filter((x: any) => x.ref_kind === "public" || x.ref_kind === "org" || x.ref_kind === "pundit").length;
-  const need = Math.max(0, 150 - existingPublic);
+  const need = Math.max(0, 220 - existingPublic);
 
   // Orgs (gold) — 8
   for (let i = 0; i < Math.min(X_ORGS.length, need); i++) {
@@ -5651,7 +5648,7 @@ async function seedXUsers(supabase: any, campaign_id: string) {
   // Public 150-orgs-pundits ~ 136
   let n = 0; let attempts = 0;
   const used = new Set<string>(rows.map(r => r.handle.toLowerCase()));
-  const target = need - X_ORGS.length - X_PUNDIT_NAMES.length;
+  const target = Math.max(0, need - X_ORGS.length - X_PUNDIT_NAMES.length);
   while (n < target && attempts < target * 6) {
     attempts++;
     const first = pick(X_FIRST_NAMES, rng); const last = pick(X_LAST_NAMES, rng);
@@ -5789,7 +5786,7 @@ async function weeklyAmbientTweets(supabase: any, campaign_id: string) {
   if ((have?.length ?? 0) > 0) return { ok: true, skipped: true };
 
   // Pick 3-5 from a larger recurring cast so the same faces return without feeling tiny.
-  const cast = [...users].sort((a: any, b: any) => String(a.id).localeCompare(String(b.id))).slice(0, 36);
+  const cast = [...users].sort((a: any, b: any) => String(a.id).localeCompare(String(b.id))).slice(0, 60);
   const shuffled = [...cast].sort(() => Math.random() - 0.5).slice(0, 3 + Math.floor(Math.random() * 3));
   const events = (c.active_events || []).slice(0, 3).map((e: any) => `${e.title}: ${(e.summary || "").slice(0,100)}`).join(" | ") || "(no active crisis)";
   const sys = "You write short realistic X/Twitter posts (max 240 chars). Voice MUST match the user's bio/persona — pundits are sharp, news orgs are headline-style, randos can be off-topic, snarky, or about daily life. About half should reference current events, the rest off-topic (sports, weather, food, opinions, memes).";
@@ -5922,7 +5919,7 @@ async function federalStateAction(supabase: any, payload: any) {
   let stateDelta = 0; let approvalDelta = 0; let debtDelta = 0; let unrestNote = "";
   switch (kind) {
     case "Deploy National Guard":
-      stateDelta = -3; approvalDelta = -1; unrestNote = "Guard mobilized to restore order."; break;
+      stateDelta = +5; approvalDelta = -1; unrestNote = "Guard mobilized to restore order."; break;
     case "Federal Disaster Aid":
       stateDelta = +6; approvalDelta = +1; debtDelta = +0.04; unrestNote = "Emergency aid disbursed."; break;
     case "FBI Task Force":
