@@ -569,6 +569,7 @@ Deno.serve(async (req) => {
       if (action === "storm_congress") return json(await stormCongress(supabase, payload));
       if (action === "congress_repeal_term_limits") return json(await congressRepealTermLimits(supabase, payload));
       if (action === "party_suggest_bill") return json(await partySuggestBill(supabase, payload));
+      if (action === "federal_state_action") return json(await federalStateAction(supabase, payload));
 
       return json({ error: "Unknown action" }, 400);
     });
