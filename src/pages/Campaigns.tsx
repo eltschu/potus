@@ -963,6 +963,7 @@ export default function Campaigns() {
             {([
               { key: "election_minigame", label: "Election Minigame", desc: "Last 6 months before the election trigger a swing-state sprint.", emoji: "🗳️", premium: false, ultimate: false },
               { key: "lucky_streak", label: "Lucky Streak", desc: "Every decision works out exactly as you'd hope. Geeky / chill mode.", emoji: "🍀", premium: false, ultimate: false },
+              { key: "social_stats", label: "Social Stats", desc: "Tracks homelessness, poverty, crime, life expectancy, demographics & population growth — affected by your policies.", emoji: "📊", premium: false, ultimate: false },
               { key: "iron_will", label: "Iron Will", desc: "No approval losses from negative events. The country can't quit you.", emoji: "🛡️", premium: true, ultimate: false },
               { key: "hardcore", label: "Hardcore", desc: "All negative effects are multiplied ×10. One bad week can ruin you.", emoji: "💀", premium: true, ultimate: false },
               { key: "speedrun", label: "Speedrun", desc: "AI is faster and snappier. Less reading, more deciding.", emoji: "⚡", premium: true, ultimate: false },
