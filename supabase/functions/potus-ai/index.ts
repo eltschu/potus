@@ -676,6 +676,26 @@ const DEFCON_RANK: Record<string, number> = {
 function defaultCongress() {
   return { house_dem: 213, house_rep: 222, senate_dem: 47, senate_rep: 53, congress_approval: 22, potus_congress_approval: 30 };
 }
+// Derive seeded congress from the `congress_support` mod (0–100) and the player's party.
+// 0 = no presence (full opposition), 50 = realistic split, 100 = supermajority.
+function seedCongressFromMods(party?: string | null, mods?: any) {
+  const raw = mods?.congress_support;
+  if (raw === undefined || raw === null) return defaultCongress();
+  const s = Math.max(0, Math.min(100, Number(raw)));
+  const ownShare = s / 100;
+  const totalHouse = 435, totalSenate = 100;
+  const ownHouse = Math.round(totalHouse * ownShare);
+  const ownSenate = Math.round(totalSenate * ownShare);
+  const isDem = /dem/i.test(String(party || ""));
+  const base = {
+    house_dem: isDem ? ownHouse : totalHouse - ownHouse,
+    house_rep: isDem ? totalHouse - ownHouse : ownHouse,
+    senate_dem: isDem ? ownSenate : totalSenate - ownSenate,
+    senate_rep: isDem ? totalSenate - ownSenate : ownSenate,
+  };
+  // potus_congress_approval skews with support level
+  return { ...base, congress_approval: 22, potus_congress_approval: Math.round(15 + s * 0.55) };
+}
 
 // Region/non-country labels that must NEVER be used as a war enemy.
 // Wars are always stated against a specific country.
@@ -838,7 +858,7 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
     if (!c.military_stats || Object.keys(c.military_stats).length === 0) {
       await supabase.from("campaigns").update({
         military_stats: defaultMilStats(),
-        congress_detail: defaultCongress(),
+        congress_detail: seedCongressFromMods(c.party, c.mods),
       }).eq("id", campaignId);
     }
     return { ok: true, added: 0 };
@@ -922,7 +942,7 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
   if (!c.military_stats || Object.keys(c.military_stats).length === 0) {
     await supabase.from("campaigns").update({
       military_stats: defaultMilStats(),
-      congress_detail: defaultCongress(),
+      congress_detail: seedCongressFromMods(c.party, c.mods),
     }).eq("id", campaignId);
   }
 
@@ -1689,6 +1709,7 @@ APPROVAL ${c.approval} STAB ${c.party_stability}
 STATS: ${JSON.stringify(c.stats)}
 MIL: ${JSON.stringify(c.military_stats || defaultMilStats())}
 CONGRESS: ${JSON.stringify(c.congress_detail || defaultCongress())}
+${c?.mods?.social ? `SOCIAL STATS: ${JSON.stringify(c.mods.social)} — these drift weekly based on the player's policies. Mention them in narrative reasoning when relevant (e.g. crime crackdowns lower violent_crime, housing programs lower homelessness, austerity raises poverty).` : ""}
 ACTIVE EVENTS: ${JSON.stringify((c.active_events || []).slice(0, 6))}
 CAMPAIGN MODE: ${c.campaign_mode ? "ON" : "off"}
 ${extraContext ? `\n${extraContext}\n` : ""}

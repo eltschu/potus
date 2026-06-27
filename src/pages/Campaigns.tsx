@@ -28,7 +28,7 @@ import { POTUS_PRESETS, ERA_YEARS, type PotusPreset } from "@/lib/eras";
 
 const FREE_CAMPAIGN_CAP = 3;
 const PREMIUM_CAMPAIGN_CAP = 5;
-const PARTIES_US = ["Democratic", "Republican", "Independent"];
+const PARTIES_US = ["Democratic", "Republican", "Independent", "Libertarian", "Green", "Forward", "Constitution", "Socialist"];
 const PARTIES_UK = ["Labour", "Conservative", "Liberal Democrat", "Reform UK", "Green", "SNP"];
 const STATES = ["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","Florida","Georgia","Hawaii","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada","New Hampshire","New Jersey","New Mexico","New York","North Carolina","North Dakota","Ohio","Oklahoma","Oregon","Pennsylvania","Rhode Island","South Carolina","South Dakota","Tennessee","Texas","Utah","Vermont","Virginia","Washington","West Virginia","Wisconsin","Wyoming"];
 const UK_REGIONS = ["London","South East","South West","East of England","East Midlands","West Midlands","Yorkshire & Humber","North East","North West","Scotland","Wales","Northern Ireland"];
@@ -46,6 +46,8 @@ type ModFlags = {
   admin_mode?: boolean;
   air_force_one?: boolean;
   hardcore?: boolean;
+  social_stats?: boolean;
+  congress_support?: number; // 0 = no presence, 50 = neutral split, 100 = supermajority
 };
 
 const ISSUES: { key: string; label: string; agree: string; disagree: string }[] = [
@@ -307,7 +309,18 @@ export default function Campaigns() {
         approval: isPlayerHead ? (scenario.approval ?? 52) : 52,
         stats: { ...baseStats, ...(isPlayerHead && !isUK ? (scenario.statOverrides || {}) : {}) },
         foreign_relations: { ...baseRelations, ...(isPlayerHead && !isUK ? (scenario.relationOverrides || {}) : {}) },
-        congress: { house_dem: 213, house_rep: 222, senate_dem: 49, senate_rep: 51 },
+        congress: (() => {
+          // Translate congress_support (0–100) into seat counts. 50 = baseline.
+          const s = Math.max(0, Math.min(100, Number(mods.congress_support ?? 50)));
+          const ownShare = s / 100; // 0..1 share of seats for the player's party
+          const totalHouse = 435, totalSenate = 100;
+          const ownHouse = Math.round(totalHouse * ownShare);
+          const ownSenate = Math.round(totalSenate * ownShare);
+          const isDem = /dem/i.test(party);
+          return isDem
+            ? { house_dem: ownHouse, house_rep: totalHouse - ownHouse, senate_dem: ownSenate, senate_rep: totalSenate - ownSenate }
+            : { house_dem: totalHouse - ownHouse, house_rep: ownHouse, senate_dem: totalSenate - ownSenate, senate_rep: ownSenate };
+        })(),
         polling: {},
         state_approval: {},
         active_events: isPlayerHead && !isUK ? scenario.events : [],
@@ -315,7 +328,16 @@ export default function Campaigns() {
         values_positions: isPlayerHead ? values : {},
         cabinet_archetype: isPlayerHead ? archetype : "mixed",
         start_year: startYear,
-        mods: isPlayerHead ? mods : {},
+        mods: isPlayerHead ? {
+          ...mods,
+          ...(mods.social_stats ? { social: {
+            // Seed reasonable starting social stats; the AI may drift them weekly.
+            homelessness_per_10k: 18, poverty_rate_pct: 11.5, violent_crime_per_100k: 380,
+            literacy_rate_pct: 99, life_expectancy: 78.4, median_income_k: 74.6,
+            population_m: 333, pop_growth_pct: 0.4,
+            demographics: { white: 58, hispanic: 19, black: 13, asian: 6, other: 4 },
+          } } : {}),
+        } : {},
         preset_key: isPlayerHead ? presetKey : null,
       };
       if (stableMode === "potus") {
@@ -937,10 +959,42 @@ export default function Campaigns() {
             <h2 className="serif text-4xl sm:text-5xl font-black">Pick Your Mods</h2>
             <p className="text-sm text-muted-foreground mt-3 italic">Bend the rules — or play it straight.</p>
           </div>
+          <div className="mb-5 paper rounded-xl p-4 border border-border/60 relative">
+            <div className="flex items-baseline justify-between mb-1">
+              <span className="serif font-bold text-sm">Congressional Support for Your Party</span>
+              <span className="text-xs font-mono text-accent">
+                {(() => {
+                  const v = mods.congress_support ?? 50;
+                  if (v <= 5) return "No presence";
+                  if (v <= 25) return "Deep minority";
+                  if (v <= 45) return "Minority";
+                  if (v <= 55) return "Even split";
+                  if (v <= 75) return "Majority";
+                  if (v <= 95) return "Strong majority";
+                  return "Supermajority";
+                })()} · {mods.congress_support ?? 50}%
+              </span>
+            </div>
+            <p className="text-[11px] text-muted-foreground mb-2">Determines how many House &amp; Senate seats your party starts with. Affects passing bills, confirming nominees, impeachment risk, and war powers cooperation.</p>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={mods.congress_support ?? 50}
+              onChange={(e) => setMods(s => ({ ...s, congress_support: Number(e.target.value) }))}
+              className="w-full accent-accent"
+            />
+            <div className="flex justify-between text-[10px] uppercase tracking-widest text-muted-foreground mt-1">
+              <span>Opposition runs both chambers</span>
+              <span>Supermajority</span>
+            </div>
+          </div>
           <div className="grid sm:grid-cols-2 gap-3 relative">
             {([
               { key: "election_minigame", label: "Election Minigame", desc: "Last 6 months before the election trigger a swing-state sprint.", emoji: "🗳️", premium: false, ultimate: false },
               { key: "lucky_streak", label: "Lucky Streak", desc: "Every decision works out exactly as you'd hope. Geeky / chill mode.", emoji: "🍀", premium: false, ultimate: false },
+              { key: "social_stats", label: "Social Stats", desc: "Tracks homelessness, poverty, crime, life expectancy, demographics & population growth — affected by your policies.", emoji: "📊", premium: false, ultimate: false },
               { key: "iron_will", label: "Iron Will", desc: "No approval losses from negative events. The country can't quit you.", emoji: "🛡️", premium: true, ultimate: false },
               { key: "hardcore", label: "Hardcore", desc: "All negative effects are multiplied ×10. One bad week can ruin you.", emoji: "💀", premium: true, ultimate: false },
               { key: "speedrun", label: "Speedrun", desc: "AI is faster and snappier. Less reading, more deciding.", emoji: "⚡", premium: true, ultimate: false },
