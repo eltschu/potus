@@ -1709,6 +1709,7 @@ APPROVAL ${c.approval} STAB ${c.party_stability}
 STATS: ${JSON.stringify(c.stats)}
 MIL: ${JSON.stringify(c.military_stats || defaultMilStats())}
 CONGRESS: ${JSON.stringify(c.congress_detail || defaultCongress())}
+${c?.mods?.social ? `SOCIAL STATS: ${JSON.stringify(c.mods.social)} — these drift weekly based on the player's policies. Mention them in narrative reasoning when relevant (e.g. crime crackdowns lower violent_crime, housing programs lower homelessness, austerity raises poverty).` : ""}
 ACTIVE EVENTS: ${JSON.stringify((c.active_events || []).slice(0, 6))}
 CAMPAIGN MODE: ${c.campaign_mode ? "ON" : "off"}
 ${extraContext ? `\n${extraContext}\n` : ""}
