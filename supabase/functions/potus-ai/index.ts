@@ -680,6 +680,12 @@ const DEFCON_RANK: Record<string, number> = {
 function defaultCongress() {
   return { house_dem: 213, house_rep: 222, senate_dem: 47, senate_rep: 53, congress_approval: 22, potus_congress_approval: 30 };
 }
+function campaignCongress(c: any) {
+  const detail = c?.congress_detail || null;
+  const detailSeats = detail ? Number(detail.house_dem || 0) + Number(detail.house_rep || 0) + Number(detail.senate_dem || 0) + Number(detail.senate_rep || 0) : 0;
+  const legacy = c?.congress || null;
+  return { ...defaultCongress(), ...((detail?.dissolved || detailSeats > 0) ? detail : (legacy || {})) };
+}
 // Derive seeded congress from the `congress_support` mod (0–100) and the player's party.
 // 0 = no presence (full opposition), 50 = realistic split, 100 = supermajority.
 function seedCongressFromMods(party?: string | null, mods?: any) {
