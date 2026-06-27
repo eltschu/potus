@@ -270,9 +270,8 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: an
           </div>
         </div>
 
-        <Tabs defaultValue="report" className="flex-1 overflow-hidden flex flex-col">
-          <TabsList className="mx-4 mt-3 grid grid-cols-6 bg-zinc-900 border border-zinc-800">
-            <TabsTrigger value="report" className="data-[state=active]:bg-amber-600/20 data-[state=active]:text-amber-400 text-xs"><Activity className="w-3 h-3 mr-1" />Sitrep</TabsTrigger>
+        <Tabs defaultValue="map" className="flex-1 overflow-hidden flex flex-col">
+          <TabsList className="mx-4 mt-3 grid grid-cols-5 bg-zinc-900 border border-zinc-800">
             <TabsTrigger value="map" className="data-[state=active]:bg-amber-600/20 data-[state=active]:text-amber-400 text-xs"><MapIcon className="w-3 h-3 mr-1" />Map</TabsTrigger>
             <TabsTrigger value="conflicts" className="data-[state=active]:bg-red-600/20 data-[state=active]:text-red-400 text-xs relative">
               <Swords className="w-3 h-3 mr-1" />Wars
@@ -285,46 +284,8 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: an
             <TabsTrigger value="chat" className="data-[state=active]:bg-amber-600/20 data-[state=active]:text-amber-400 text-xs"><Radio className="w-3 h-3 mr-1" />Brass</TabsTrigger>
           </TabsList>
 
-          {/* SITREP */}
-          <TabsContent value="report" className="flex-1 overflow-y-auto p-4 space-y-3">
-            <div className="text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 pb-1">// weekly intelligence briefings</div>
-            {reports.length === 0
-              ? <p className="text-sm text-zinc-500 italic text-center py-8">No reports yet — advance a week.</p>
-              : reports.map(r => (
-                <div key={r.id} className="bg-zinc-900 border border-zinc-800 rounded p-4">
-                  <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
-                    <div className="font-bold tracking-wider text-amber-400">▸ WEEK {r.week} BRIEFING</div>
-                    <div className={`${THREAT[r.threat_level]?.bg || "bg-zinc-700"} text-white text-[10px] px-2 py-0.5 rounded font-bold`}>
-                      <AlertTriangle className="w-3 h-3 inline mr-1" />{THREAT[r.threat_level]?.label || r.threat_level}
-                    </div>
-                  </div>
-                  <p className="text-sm leading-relaxed mb-3 text-zinc-300">{r.summary}</p>
-                  {(r.intel_briefs || []).length > 0 && (
-                    <div className="space-y-2 mb-3">
-                      <div className="text-[10px] uppercase tracking-widest text-zinc-500">▸ intel briefs</div>
-                      {(r.intel_briefs || []).map((b: any, i: number) => (
-                        <div key={i} className="text-xs border-l-2 border-amber-600 pl-3 py-1">
-                          <div className="font-bold text-amber-300">{b.region} — {b.headline}</div>
-                          <p className="text-zinc-400 mt-0.5">{b.detail}</p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {(r.hotspots || []).length > 0 && (
-                    <div className="text-xs text-zinc-400 mb-2">
-                      <span className="text-zinc-500 uppercase tracking-wider text-[10px]">Hotspots:</span>{" "}
-                      {(r.hotspots || []).map((h: string) => <span key={h} className="inline-block bg-red-900/40 text-red-300 px-1.5 py-0.5 rounded mr-1 mb-1 text-[11px]">{h}</span>)}
-                    </div>
-                  )}
-                  {(r.recommended_actions || []).length > 0 && (
-                    <div className="text-xs">
-                      <div className="text-[10px] uppercase tracking-widest text-zinc-500 mb-1">▸ recommended courses of action</div>
-                      <ul className="list-none space-y-0.5">{(r.recommended_actions || []).map((a: string, i: number) => <li key={i} className="text-zinc-300">→ {a}</li>)}</ul>
-                    </div>
-                  )}
-                </div>
-              ))}
-          </TabsContent>
+          {/* Sitrep tab removed — weekly intel briefing deprecated to save AI tokens. */}
+
 
           {/* WORLD MAP — interactive */}
           <TabsContent value="map" className="flex-1 overflow-y-auto p-4 space-y-4">
