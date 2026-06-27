@@ -1566,7 +1566,7 @@ async function advanceWeek(supabase: any, campaignId: string, extraContext?: str
     { data: decisions }, { data: lastResults }, { data: members }, { data: world },
     { data: military }, { data: campActs }, { data: eventResponses }, { data: unbox },
     { data: allConflicts }, { data: pendingConflictEvents }, { data: recentResults },
-    { data: recentBillsResolved },
+    { data: recentBillsResolved }, { data: recentPlayerTweets }, { data: recentAddresses },
   ] = await Promise.all([
     supabase.from("decisions").select("*").eq("campaign_id", campaignId).eq("week", week),
     supabase.from("week_results").select("week, score, summary, events").eq("campaign_id", campaignId).order("week", { ascending: false }).limit(2),
@@ -1582,6 +1582,11 @@ async function advanceWeek(supabase: any, campaignId: string, extraContext?: str
     supabase.from("bills").select("title, summary, status, week_resolved, effects, potus_action")
       .eq("campaign_id", campaignId).neq("status", "pending_signature")
       .order("week_resolved", { ascending: false }).limit(8),
+    supabase.from("tweets").select("week, content").eq("campaign_id", campaignId).eq("author_type", "potus")
+      .order("week", { ascending: false }).limit(6),
+    supabase.from("decisions").select("week, title, details").eq("campaign_id", campaignId)
+      .in("kind", ["address", "statement", "press_conference", "sotu"])
+      .order("week", { ascending: false }).limit(5),
   ]);
 
   // Active wars drive conflict_updates; the full list powers the war-status checklist.
