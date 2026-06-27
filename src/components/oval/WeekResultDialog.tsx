@@ -167,15 +167,6 @@ export const WeekResultDialog = ({ result, week, election, rankings, onClose }: 
                 {articles.map((a, i) => (
                   <div key={i}>{a.paper.render(a.headline, a.body, week)}</div>
                 ))}
-                {/* Any extra raw headlines beyond 3 still get shown as small ticker items */}
-                {raw.length > 3 && (
-                  <Card className="paper p-3">
-                    <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-2">Also in the press</div>
-                    <ul className="space-y-1 text-sm list-disc pl-5">
-                      {raw.slice(3).map((h, i) => <li key={i}>{h}</li>)}
-                    </ul>
-                  </Card>
-                )}
               </div>
             );
           })()}
