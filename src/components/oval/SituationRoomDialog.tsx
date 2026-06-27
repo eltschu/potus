@@ -151,7 +151,7 @@ const REGION_OF = (country: string) => {
   return "Other";
 };
 
-export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: any) => {
+export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory, onChange }: any) => {
   const [actions, setActions] = useState<any[]>([]);
   const [reports, setReports] = useState<any[]>([]);
   const [messages, setMessages] = useState<any[]>([]);
@@ -160,6 +160,7 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: an
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const mil = campaign.military_stats || {};
+  const cong = campaign.congress_detail || campaign.congress || {};
   const latest = reports[0];
   const threat = THREAT[latest?.threat_level || "moderate"];
 
@@ -352,7 +353,7 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: an
 
           {/* NATION — domestic security, regime stability, social barometer */}
           <TabsContent value="nation" className="flex-1 overflow-y-auto p-4 space-y-4">
-            <NationPanel campaign={campaign} mil={mil} reports={reports} onChange={loadAll} />
+            <NationPanel campaign={{ ...campaign, congress_detail: cong }} mil={mil} reports={reports} onChange={async () => { await loadAll(); onChange?.(); }} />
           </TabsContent>
 
 
