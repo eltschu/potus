@@ -28,7 +28,7 @@ import { POTUS_PRESETS, ERA_YEARS, type PotusPreset } from "@/lib/eras";
 
 const FREE_CAMPAIGN_CAP = 3;
 const PREMIUM_CAMPAIGN_CAP = 5;
-const PARTIES_US = ["Democratic", "Republican", "Independent"];
+const PARTIES_US = ["Democratic", "Republican", "Independent", "Libertarian", "Green", "Forward", "Constitution", "Socialist"];
 const PARTIES_UK = ["Labour", "Conservative", "Liberal Democrat", "Reform UK", "Green", "SNP"];
 const STATES = ["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","Florida","Georgia","Hawaii","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada","New Hampshire","New Jersey","New Mexico","New York","North Carolina","North Dakota","Ohio","Oklahoma","Oregon","Pennsylvania","Rhode Island","South Carolina","South Dakota","Tennessee","Texas","Utah","Vermont","Virginia","Washington","West Virginia","Wisconsin","Wyoming"];
 const UK_REGIONS = ["London","South East","South West","East of England","East Midlands","West Midlands","Yorkshire & Humber","North East","North West","Scotland","Wales","Northern Ireland"];
