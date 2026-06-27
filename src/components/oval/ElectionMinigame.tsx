@@ -460,7 +460,15 @@ export const ElectionMinigame = ({ campaign, onClose, onChange }: any) => {
   );
 };
 
-const Stat = ({ label, value, tone }: { label: string; value: number; tone: "blue" | "red" | "gray" }) => {
+const Stat = ({ label, value, tone, color }: { label: string; value: number; tone: "blue" | "red" | "gray"; color?: string }) => {
+  if (color) {
+    return (
+      <div className="text-center px-3 py-1.5 rounded-lg border" style={{ background: `${color}26`, borderColor: `${color}66`, color: "#fff" }}>
+        <div className="text-[9px] uppercase tracking-wider opacity-80">{label}</div>
+        <div className="text-xl font-black">{value}</div>
+      </div>
+    );
+  }
   const cls = tone === "blue" ? "bg-blue-900/40 border-blue-400/30 text-blue-100"
     : tone === "red" ? "bg-red-900/40 border-red-400/30 text-red-100"
     : "bg-zinc-800/60 border-zinc-500/30 text-zinc-200";
