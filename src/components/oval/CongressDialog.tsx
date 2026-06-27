@@ -568,22 +568,7 @@ export function PartyWhipPanel({ campaign, onChange }: { campaign: any; onChange
   };
 
 
-  const submitRepeal = async () => {
-    if (!repealMot.trim()) return;
-    setRepealBusy(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: "congress_repeal_term_limits", campaign_id: campaign.id, motivation: repealMot },
-      });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-      if (data.status === "ratified") toast.success("22nd Amendment REPEALED — term limits no longer apply.");
-      else toast.error(data.reason || "The amendment failed ratification.");
-      setOpenRepeal(false); setRepealMot("");
-      await onChange();
-    } catch (e: any) { toast.error(e.message); }
-    finally { setRepealBusy(false); }
-  };
+
 
   return (
     <div className="bg-card border border-border rounded-md">
