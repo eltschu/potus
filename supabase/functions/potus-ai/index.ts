@@ -1741,7 +1741,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
               troops_deployed: { type: "number" }, tanks: { type: "number" },
               combat_aircraft: { type: "number" }, warships: { type: "number" },
               submarines: { type: "number" }, military_satellites: { type: "number" },
-              readiness: { type: "number" }, morale: { type: "number" },
+              readiness: { type: "number" }, morale: { type: "number" }, loyalty: { type: "number" },
             } },
             mistake: { type: "object", description: "Optional. Set when this staffer makes a real screw-up this week — a gaffe, leak, insult, overreach, or scandal driven by their inexperience/poor judgement. Be specific and in-character.", properties: {
               kind: { type: "string", enum: ["gaffe","leak","insult","overreach","scandal","lie"] },
