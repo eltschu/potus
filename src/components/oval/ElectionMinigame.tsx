@@ -5,6 +5,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Vote, Trophy, Megaphone, Mic, Tv, Users, DollarSign, Loader2, Flag, AlertTriangle, X, UserPlus, Briefcase } from "lucide-react";
 import { toast } from "sonner";
+import { partyColor, opponentColor } from "@/lib/parties";
 
 const GEO_URL = "https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json";
 
