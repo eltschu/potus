@@ -1,76 +1,48 @@
-## Goal
+# Roadmap: Phases 2-5
 
-Ship every requested system across multiple turns. This plan is the roadmap — each phase is one or more turns. I'll wait for your "go" after each phase before starting the next, so we can verify things work and you can course-correct.
+A lot remains from your earlier message. I'll ship it in 4 focused phases so each one lands working instead of half-done. Approve and I start Phase 2 immediately.
 
-## Phase 1 — Bugfixes & quick wins (1 turn)
+## Phase 2 — Foundation stats & senate confirmation
 
-- **Fix secretary tweets**: re-enable cabinet-member tweet generation in `potus-ai/index.ts` and persist to `tweets` table with their `@SecSurname` handle + gov check. Surface them in their X profile (same display as old "Statements" list, just rendered as tweets).
-- **Remove Organizations menu** from Oval; keep UN as-is.
-- **Replace newspapers** in `WeekResultDialog.tsx` with 3 custom mastheads:
-  - **The Liberty Tribune** (blue, liberal)
-  - **The National Register** (grey, center)
-  - **The Patriot Post** (red, right-wing)
-  - Each shows headline + 1–3 sentence article body summarizing the week's actions, with partisan tone keyed off POTUS party (friendly to same-party president, critical to opposite, neutral center). AI returns `{paper, headline, body}` triples.
-- **Reactive weekly approval**: weekly approval delta becomes a function of *this week's* actions + stat deltas only (not cumulative drift). Display the weekly delta prominently.
-- **Delayed event consequences**: add `trigger_week` to events; decisions made in week N can schedule a follow-up event for week N+2 to N+5. Edge function reads pending scheduled events and surfaces them. But certain actions can trigger immediate effect
-- **Rotating banners**: pool of career-themed X banners that rotate based on weeks-in-office.
+- New stats stored on `campaigns.stats`: `military_loyalty` (0-100, starts 70), `democracy_health` (0-100, starts 90), `ideology_lean` (-100 communist … +100 fascist, starts 0).
+- AI prompt updated so it's aware of these and adjusts them based on actions (loyalist purges, attacking democracy, populist crackdowns, etc.).
+- Military actions: if `military_loyalty < 35`, missions get a failure-chance multiplier; below 15 a coup risk triggers a game-over event.
+- Senate confirmation for new staff appointments: when you nominate a cabinet pick, compute approval odds from party balance in `congress_detail`, nominee ideology distance, and your approval. Show a confirmation dialog: Confirmed / Rejected / Sent back. Rejection burns the slot for 2 weeks.
 
-## Phase 2 — POTUS pfps & presets (1 turn)
+## Phase 3 — Social stats mod + more parties
 
-- Generate **8 exclusive custom POTUS profile pictures** (premium image gen, presidential portrait style) and wire them into the X picker.
-- Generate **Trump** and **Obama** lookalike pfps for those presets, auto-assigned.
-- Add **Kanye West** preset with realistic staff roster (Yeezy-era execs, music industry, controversial picks).
+- New optional mod toggle "Social Stats" at game creation; when on, `stats` carries `homelessness`, `poverty_rate`, `crime_index`, `population_m`, `pop_growth_pct`, `birth_rate`, plus demographic breakdown.
+- Stats panel + AI gain awareness; weekly drift driven by economic stats and policy choices.
+- Add Libertarian, Green, Constitution, Reform, Working Families, DSA as playable parties with official colors; election map, congress chart, and state approval map use the party color.
+- Game setup adds slider: "Your party's congressional support" from `none` to `supermajority`, affecting bill pass odds, impeachment, war powers cooperation.
 
-## Phase 3 — Social Stats mod (1 turn)
+## Phase 4 — Delayed consequential events + military loyalty UI
 
-- New mod toggle "Social Stats" in campaign mods.
-- Adds stats: homelessness rate, poverty rate, crime index, education index, **population (millions)**, **population growth %**, demographic breakdown (age/race/urban-rural). Stored in `campaign.mods.social_stats`.
-- AI reads/writes these on weekly resolve. New panel in Stats dialog.
-- Add more playable parties (Libertarian, Green, Constitution, Forward, PSL, etc.) with their official colors propagated to election & congress maps.
-- Add **congress party-support slider** in new-game flow (none → supermajority) affecting friendliness, impeachment risk, war-powers compliance.
-- Add **senate confirmation** for new staff appointments (probability based on party balance, nominee profile, scandals).
+- Event scheduler: AI can emit `followup_events[]` with `trigger_week_offset` (e.g. decision in week 4 spawns an event in week 7). Stored on a new `scheduled_events` table; `advance_week` drains due rows into `active_events`.
+- Surface `military_loyalty` and `democracy_health` in `StatsRibbon` with warning thresholds.
+- Realistic stockpile damage table per war action (already partially in place) — audit and finalize so airstrikes lose 0-2 aircraft, naval lose 0-1 ship, ground lose 0-3 armor depending on enemy strength.
 
-## Phase 4 — Dictator path foundation (2 turns)
+## Phase 5 — Dictator path (hidden track)
 
-Turn A — schema & ideology:
+This is the big one — gated behind ideology + loyalty progression so it's discoverable, not advertised.
 
-- New columns: `military_loyalty` (0–100), `ideology` (enum: democratic, communist, fascist, theocratic, monarchist…), `regime_type` (democracy/dictatorship), `national_control` (0–100).
-- Staff get `loyalty` + `ideology_alignment` fields.
-- New action category "Pursue Ideology" — push staff/congress to align; over weeks increases pool of aligned hires.
-- Coup logic: if `military_loyalty < 20`, weekly chance of coup ending the game.
+- Pursuing ideology raises hire pool of matching loyalists; raising `military_loyalty` unlocks the "civil deployment" menu (patrol streets / suppress dissidents).
+- Hidden action at `military_loyalty ≥ 70`: Storm Congress. Triggers `regime: "dictatorship"` flag, dissolves congress, non-loyalist staff resign, allies sever ties, severe approval cliff, civil-war risk roll.
+- New `National Security` tab in Situation Room (replaces nothing — sits beside it): US map of state control, news feed of protests/uprisings. Low control → civil war activates.
+- Civil war: map of US with factions (loyalist / rebel / regional), split stockpiles 30-70 random, click state to order assault. Lives in Wars menu.
+- Dictator-only Congress screen: rename party, pick chambers/seats, choose one-party or multiparty (and which parties allowed). Updates congress visuals.
+- New staff "Loyalty" trait shown in profiles; loyalists won't resign during regime transitions; non-loyalists do.
+- Reopen-congress action available to dictator at any time.
 
-Turn B — civilian conflict & storm congress:
+## Technical details
 
-- "Attack your own country" in war menu → unlocks domestic actions (patrol, suppress, mass arrests).
-- At ≥70% military loyalty, unlock hidden **Storm Congress** action → temporarily disbands congress, mass cabinet resignations, country severs ties, uprising risk spikes → triggers dictatorship transition.
+- New table `scheduled_events` (campaign_id, due_week, payload jsonb, source). RLS via campaign ownership; service_role for edge fn.
+- New table `regime_state` (campaign_id PK, regime, ideology, party_name, state_control jsonb, news jsonb).
+- Civil-war state stored on a new `civil_war` row inside `conflicts` with `kind = 'civil_war'` and a factions jsonb (reusing the table avoids a new wars surface).
+- All AI prompt edits land in `supabase/functions/potus-ai/index.ts` with the new schema fields and rules. Token budget watched — secret dictator instructions only injected when `regime != 'democracy'` or loyalty/ideology cross thresholds.
 
-## Phase 5 — Dictator regime mode (2 turns)
+Reply "go" and I start Phase 2 (foundation stats + senate confirmation) now. Or tell me to reorder/skip phases.
 
-Turn A — National Security menu:
+&nbsp;
 
-- ALWAYS VISIBLE IN SITUATION ROOM BUT LABELED NATIONAL SECURITY WHEN REGULAR AND DICTATOR HAS CONTROL. AND IN CIVIL WAR REMEMBER THAT STATES UNDER ENEMY CONTROL ARENT AVAIL.ON THE CONTROL MAP. Replaces normal Oval flow once you're dictator. US control map (state-by-state control % WITH COLOR ON MAPA), recent news (protests, uprisings).
-- Actions per state: crack down, propaganda, deploy guard, martial law.
-- Control too low → civil war event.
-
-Turn B — Restructure government:
-
-- Reopened Congress dialog lets dictator: rename party, choose 1 or 2 chambers, seats per chamber, one-party vs multi-party, ban specific parties. Updates congress visuals.
-- Loyalist hiring pool; staff betrayal logic; orders auto-followed unless control too low.
-
-## Phase 6 — Civil War system (1–2 turns)
-
-- New `civil_war` table: factions, stockpile splits (not always 50/50 — 30/70, 60/40 possible), territory control.
-- Wars menu shows US civil war map with colored factions.
-- Click state → order assault. Outcomes resolve weekly.
-- Win → restored regime. Lose → game over.
-
-## Technical notes
-
-- **AI prompt size**: we already hit 9608 TPM. Each phase that adds AI context must be additive carefully — I'll prune older context to keep us under 8k tokens.
-- **Migrations**: phases 3, 4, 5, 6 each need at least one migration. I'll bundle related columns into single migrations to minimize approvals.
-- **Secrecy**: dictator/civil-war systems will not appear in any visible help, settings copy, tutorial, or AI-narrated text unless the player has triggered them.
-- **Backward compat**: every new column gets a default so existing campaigns keep working.
-
-## What I need from you
-
-Just reply **"go phase 1"** (or "go phase 2", etc.) when you want me to start each phase. I'll ship → you test → we move on. If something in a later phase changes priority, tell me and I'll reshuffle.
+note the loyalty shall be a military stat like all other all the time 
