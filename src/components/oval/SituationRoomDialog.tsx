@@ -540,11 +540,11 @@ function NationPanel({ campaign, mil, reports, onChange }: any) {
   };
 
   const FEDERAL_ACTIONS = [
-    { k: "Deploy National Guard", d: "Restore order. Drops local approval; signals strength." },
-    { k: "Federal Disaster Aid", d: "Emergency aid package. Boosts approval, adds debt." },
+    { k: "Deploy National Guard", d: "Restores short-term stability. Local approval can suffer." },
+    { k: "Federal Disaster Aid", d: "Emergency aid package. Stabilizes communities, adds debt." },
     { k: "FBI Task Force", d: "Crackdown on organized crime / extremism." },
-    { k: "Federal Infrastructure Grant", d: "Long-term goodwill. Costs Treasury." },
-    { k: "Emergency Declaration", d: "Invoke federal control. Polarizing — civil-liberty backlash." },
+    { k: "Federal Infrastructure Grant", d: "Long-term stability and goodwill. Costs Treasury." },
+    { k: "Emergency Declaration", d: "Federal control in crisis. Stabilizing but polarizing." },
   ];
 
   return (
