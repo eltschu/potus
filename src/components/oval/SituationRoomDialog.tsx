@@ -9,6 +9,7 @@ import { Send, Loader2, Crosshair, Shield, Activity, AlertTriangle, Radio, Ancho
 import { toast } from "sonner";
 import { WorldCountryMap } from "./WorldCountryMap";
 import { USStateMap } from "./USStateMap";
+import { PartyWhipPanel } from "./CongressDialog";
 import { useIsPremium } from "@/hooks/useIsPremium";
 import { PremiumLockDialog } from "@/components/PremiumLockDialog";
 
@@ -151,7 +152,7 @@ const REGION_OF = (country: string) => {
   return "Other";
 };
 
-export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: any) => {
+export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory, onChange }: any) => {
   const [actions, setActions] = useState<any[]>([]);
   const [reports, setReports] = useState<any[]>([]);
   const [messages, setMessages] = useState<any[]>([]);
@@ -160,6 +161,7 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: an
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const mil = campaign.military_stats || {};
+  const cong = campaign.congress_detail || campaign.congress || {};
   const latest = reports[0];
   const threat = THREAT[latest?.threat_level || "moderate"];
 
@@ -352,7 +354,7 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: an
 
           {/* NATION — domestic security, regime stability, social barometer */}
           <TabsContent value="nation" className="flex-1 overflow-y-auto p-4 space-y-4">
-            <NationPanel campaign={campaign} mil={mil} reports={reports} onChange={loadAll} />
+            <NationPanel campaign={{ ...campaign, congress_detail: cong }} mil={mil} reports={reports} onChange={async () => { await loadAll(); onChange?.(); }} />
           </TabsContent>
 
 
@@ -428,6 +430,63 @@ function Stat({ icon: Icon, label, value, accent }: any) {
   );
 }
 
+function SecretStormCongressGate({ campaign, mil, onChange }: any) {
+  const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const loyalty = Math.round(Number(mil?.loyalty ?? campaign?.military_stats?.loyalty ?? 75));
+  const democracy = Math.round(Number(campaign?.stats?.democracy_health ?? 90));
+  const regime = String(campaign?.mods?.regime || campaign?.regime || "").toLowerCase();
+
+  if (loyalty < 85 || regime === "dictatorship") return null;
+
+  const execute = async () => {
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("potus-ai", {
+        body: { action: "storm_congress", campaign_id: campaign.id },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      toast.error(data?.message || (data?.succeeded ? "Congress has been dissolved." : "The order failed."));
+      setConfirming(false);
+      onChange?.();
+    } catch (e: any) {
+      toast.error(e.message || "Order failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="rounded border border-red-950/70 bg-gradient-to-br from-zinc-950 via-red-950/20 to-zinc-950 p-3 shadow-[0_0_30px_rgba(127,29,29,0.12)]">
+      <div className="flex items-center gap-3">
+        <div className="w-8 h-8 rounded bg-red-950/60 border border-red-900 flex items-center justify-center">
+          <AlertTriangle className="w-4 h-4 text-red-400" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="text-[10px] uppercase tracking-[0.25em] text-red-500/70">// continuity channel · eyes only</div>
+          <div className="text-sm font-bold text-red-100">Capitol Neutralization Protocol</div>
+          <div className="text-[11px] text-red-200/60">Military loyalty {loyalty}% · Democracy index {democracy}%. This path can fracture the Republic.</div>
+        </div>
+        {!confirming ? (
+          <Button size="sm" variant="destructive" onClick={() => setConfirming(true)} disabled={busy} className="text-[11px]">
+            Open sealed order
+          </Button>
+        ) : (
+          <div className="flex gap-1">
+            <Button size="sm" variant="destructive" onClick={execute} disabled={busy} className="text-[11px]">
+              {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : "Storm Congress"}
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setConfirming(false)} disabled={busy} className="text-[11px] bg-zinc-950 border-zinc-700 text-zinc-300">
+              Stand down
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function NationPanel({ campaign, mil, reports, onChange }: any) {
   const stats = campaign.stats || {};
   const democracy = Math.round(Number(stats.democracy_health ?? 90));
@@ -483,11 +542,11 @@ function NationPanel({ campaign, mil, reports, onChange }: any) {
   };
 
   const FEDERAL_ACTIONS = [
-    { k: "Deploy National Guard", d: "Restore order. Drops local approval; signals strength." },
-    { k: "Federal Disaster Aid", d: "Emergency aid package. Boosts approval, adds debt." },
+    { k: "Deploy National Guard", d: "Restores short-term stability. Local approval can suffer." },
+    { k: "Federal Disaster Aid", d: "Emergency aid package. Stabilizes communities, adds debt." },
     { k: "FBI Task Force", d: "Crackdown on organized crime / extremism." },
-    { k: "Federal Infrastructure Grant", d: "Long-term goodwill. Costs Treasury." },
-    { k: "Emergency Declaration", d: "Invoke federal control. Polarizing — civil-liberty backlash." },
+    { k: "Federal Infrastructure Grant", d: "Long-term stability and goodwill. Costs Treasury." },
+    { k: "Emergency Declaration", d: "Federal control in crisis. Stabilizing but polarizing." },
   ];
 
   return (
@@ -499,6 +558,8 @@ function NationPanel({ campaign, mil, reports, onChange }: any) {
         <Gauge label="Approval Rating" value={approval} icon={Activity} />
         <Gauge label="Civil Unrest Risk" value={unrestRisk} icon={AlertTriangle} />
       </div>
+
+      <SecretStormCongressGate campaign={campaign} mil={mil} onChange={onChange} />
 
       <div className="bg-zinc-900 border border-zinc-800 rounded p-3">
         <div className="flex items-center justify-between mb-2">
@@ -537,6 +598,9 @@ function NationPanel({ campaign, mil, reports, onChange }: any) {
             </div>
           </div>
         ))}
+
+      <div className="text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 pb-1 mt-4">// congressional liaison</div>
+      <PartyWhipPanel campaign={campaign} onChange={async () => { await loadBills(); onChange?.(); }} />
 
       <div className="text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 pb-1 mt-4">// recent domestic intel</div>
       {intel.length === 0

@@ -680,6 +680,23 @@ const DEFCON_RANK: Record<string, number> = {
 function defaultCongress() {
   return { house_dem: 213, house_rep: 222, senate_dem: 47, senate_rep: 53, congress_approval: 22, potus_congress_approval: 30 };
 }
+function campaignCongress(c: any) {
+  const detail = c?.congress_detail || null;
+  const detailSeats = detail ? Number(detail.house_dem || 0) + Number(detail.house_rep || 0) + Number(detail.senate_dem || 0) + Number(detail.senate_rep || 0) : 0;
+  const legacy = c?.congress || null;
+  return { ...defaultCongress(), ...((detail?.dissolved || detailSeats > 0) ? detail : (legacy || {})) };
+}
+function isDemCaucusParty(party: any) {
+  const p = String(party || "");
+  return /dem/i.test(p) && !/republic/i.test(p);
+}
+function partySeatCounts(c: any, cong: any) {
+  const isDem = isDemCaucusParty(c?.party);
+  return {
+    house: Number(cong.player_house ?? cong.party_house ?? cong.house_potus ?? (isDem ? cong.house_dem : cong.house_rep) ?? 0),
+    senate: Number(cong.player_senate ?? cong.party_senate ?? cong.senate_potus ?? (isDem ? cong.senate_dem : cong.senate_rep) ?? 0),
+  };
+}
 // Derive seeded congress from the `congress_support` mod (0–100) and the player's party.
 // 0 = no presence (full opposition), 50 = realistic split, 100 = supermajority.
 function seedCongressFromMods(party?: string | null, mods?: any) {
@@ -1965,6 +1982,31 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
         `Wire: lawmakers, voters, and markets weigh in on the latest from ${c.president_name}'s desk`,
       ];
   const ensuredStateApproval = mergedStateApproval;
+  // State stability can recover when the country approves of the administration
+  // and the week's policies land well; persistently collapsed states may erupt.
+  const weekApprovalDelta = Number(result.stat_deltas?.approval || 0);
+  const approvalBoost = Number(c.approval || 50) >= 58 ? 1 : Number(c.approval || 50) <= 35 ? -1 : 0;
+  for (const st of STATE_LIST) {
+    const cur = ensuredStateApproval[st] ?? Math.round(c.approval || 50);
+    const recovery = approvalBoost + (weekApprovalDelta >= 2 ? 1 : weekApprovalDelta <= -2 ? -1 : 0);
+    if (recovery !== 0) ensuredStateApproval[st] = clamp(cur + recovery, 0, 100);
+  }
+  try {
+    const danger = STATE_LIST.filter(st => (ensuredStateApproval[st] ?? 50) <= 12);
+    const { data: civil } = await supabase.from("conflicts").select("id").eq("campaign_id", campaignId).eq("enemy_kind", "civil_unrest").in("status", ["active","escalated"]).limit(1);
+    if (danger.length && !(civil || []).length && Math.random() < Math.min(0.45, danger.length * 0.08)) {
+      const st = danger[Math.floor(Math.random() * danger.length)];
+      await supabase.from("conflicts").insert({
+        campaign_id: campaignId, enemy: `Insurrection in ${st}`, theater: st,
+        started_week: week, status: "active", enemy_kind: "civil_unrest", escalation: 35,
+        objective: "Restore constitutional order and state stability",
+        us_deployed: {}, enemy_forces: { irregulars: 1200 + Math.floor(Math.random() * 3500) },
+        public_support: Math.max(10, Math.round(c.approval || 50) - 15),
+        summary: `State stability in ${st} collapsed below emergency thresholds. Armed unrest and secessionist organizing are spreading.`,
+      });
+      result.events = [...(result.events || []), { title: `Domestic unrest erupts in ${st}`, description: "Low state stability has escalated into an armed internal security crisis.", category: "national", severity: "major" }];
+    }
+  } catch (e) { console.error("state stability unrest check:", e); }
   result.headlines = ensuredHeadlines;
   result.state_approval = ensuredStateApproval;
 
@@ -2820,7 +2862,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
   const newStability = clamp((Number(c.party_stability) || 70) + (d.party_stability || 0), 0, 100);
 
   // Congress detail update
-  const cong = { ...defaultCongress(), ...(c.congress_detail || {}) };
+  const cong = campaignCongress(c);
   if (result.congress_delta) {
     cong.congress_approval = clamp(cong.congress_approval + (result.congress_delta.congress_approval || 0), 0, 100);
     cong.potus_congress_approval = clamp(cong.potus_congress_approval + (result.congress_delta.potus_congress_approval || 0), 0, 100);
@@ -3102,7 +3144,7 @@ Simulate and return result via tool.`;
   } else {
     insertRow.house_seats = result.house_seats || {};
     insertRow.senate_seats = result.senate_seats || {};
-    const cong = { ...(c.congress_detail || defaultCongress()) };
+    const cong = campaignCongress(c);
     cong.house_dem = result.house_seats?.dem ?? cong.house_dem;
     cong.house_rep = result.house_seats?.rep ?? cong.house_rep;
     cong.senate_dem = result.senate_seats?.dem ?? cong.senate_dem;
@@ -3153,7 +3195,7 @@ ${(members || []).map((m: any) => `- ${m.role}: ${m.name} (${m.persona})`).join(
 
   const result = await callAI([{ role: "system", content: sys }, { role: "user", content: userMsg }], { tool });
 
-  const cong = { ...defaultCongress(), ...(c.congress_detail || {}) };
+  const cong = campaignCongress(c);
   cong.congress_approval = clamp(cong.congress_approval + (result.congress_approval_delta || 0), 0, 100);
 
   await supabase.from("campaigns").update({
@@ -3183,7 +3225,7 @@ async function congressGenerateBills(supabase: any, payload: any) {
     .select("id").eq("campaign_id", campaign_id).eq("week_proposed", c.current_week);
   if ((existing?.length ?? 0) > 0) return { ok: true, generated: 0 };
 
-  const cong = { ...defaultCongress(), ...(c.congress_detail || {}) };
+  const cong = campaignCongress(c);
   const { data: leaders } = await supabase.from("cabinet_members")
     .select("name, role, persona, approval")
     .eq("campaign_id", campaign_id)
@@ -3258,7 +3300,7 @@ Leaders: ${(leaders || []).map((l: any) => l.role + ": " + l.persona).join("; ")
 async function applyBillEffects(supabase: any, campaign_id: string, effects: any) {
   const { data: c } = await supabase.from("campaigns").select("approval, party_stability, economy_score, congress_detail").eq("id", campaign_id).single();
   if (!c) return;
-  const cong = { ...defaultCongress(), ...(c.congress_detail || {}) };
+  const cong = campaignCongress(c);
   const update: any = {};
   if (typeof effects.approval === "number") update.approval = clamp(Number(c.approval || 50) + effects.approval, 0, 100);
   if (typeof effects.party_stability === "number") update.party_stability = clamp(Number(c.party_stability || 70) + effects.party_stability, 0, 100);
@@ -3303,7 +3345,7 @@ async function congressVetoBill(supabase: any, payload: any) {
   if (!bill) throw new Error("Bill not found");
   if (bill.status !== "pending_signature") throw new Error("Bill is not awaiting signature.");
   const { data: c } = await supabase.from("campaigns").select("current_week, congress_detail, party_stability").eq("id", campaign_id).single();
-  const cong = { ...defaultCongress(), ...(c?.congress_detail || {}) };
+  const cong = campaignCongress(c);
   const houseTotal = cong.house_dem + cong.house_rep;
   const senateTotal = cong.senate_dem + cong.senate_rep;
   const houseThresh = Math.ceil((houseTotal * 2) / 3);
@@ -3334,10 +3376,9 @@ async function congressRepealTermLimits(supabase: any, payload: any) {
   if (!c) throw new Error("Campaign not found");
   const mods: any = { ...(c.mods || {}) };
   if (mods.term_limits_repealed) return { ok: true, status: "already_repealed" };
-  const cong = { ...defaultCongress(), ...(c.congress_detail || {}) };
+  const cong = campaignCongress(c);
   const party = c.party;
-  const partyHouse = party === "Democratic" ? cong.house_dem : party === "Republican" ? cong.house_rep : 0;
-  const partySenate = party === "Democratic" ? cong.senate_dem : party === "Republican" ? cong.senate_rep : 0;
+  const { house: partyHouse, senate: partySenate } = partySeatCounts(c, cong);
   const houseTotal = cong.house_dem + cong.house_rep;
   const senateTotal = cong.senate_dem + cong.senate_rep;
   const partyHousePct = partyHouse / Math.max(1, houseTotal);
@@ -3386,12 +3427,10 @@ async function partySuggestBill(supabase: any, payload: any) {
   const { campaign_id, topic_label, motivation, create_department } = payload;
   const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
   if (!c) throw new Error("Campaign not found");
-  const cong = { ...defaultCongress(), ...(c.congress_detail || {}) };
+  const cong = campaignCongress(c);
   const party = c.party;
   // Seeding convention: Democratic POTUS occupies the *_dem slots; any other party (Republican, third-party, custom) occupies the *_rep slots.
-  const isDem = /dem/i.test(String(party || ""));
-  const partyHouse = isDem ? cong.house_dem : cong.house_rep;
-  const partySenate = isDem ? cong.senate_dem : cong.senate_rep;
+  const { house: partyHouse, senate: partySenate } = partySeatCounts(c, cong);
   if (partyHouse + partySenate <= 0) {
     return { ok: false, status: "no_party_presence", reason: "Your party has no seats in Congress — you have no caucus to whip." };
   }
@@ -5586,7 +5625,7 @@ async function seedXUsers(supabase: any, campaign_id: string) {
 
 
   const existingPublic = (existing || []).filter((x: any) => x.ref_kind === "public" || x.ref_kind === "org" || x.ref_kind === "pundit").length;
-  const need = Math.max(0, 150 - existingPublic);
+  const need = Math.max(0, 220 - existingPublic);
 
   // Orgs (gold) — 8
   for (let i = 0; i < Math.min(X_ORGS.length, need); i++) {
@@ -5609,7 +5648,7 @@ async function seedXUsers(supabase: any, campaign_id: string) {
   // Public 150-orgs-pundits ~ 136
   let n = 0; let attempts = 0;
   const used = new Set<string>(rows.map(r => r.handle.toLowerCase()));
-  const target = need - X_ORGS.length - X_PUNDIT_NAMES.length;
+  const target = Math.max(0, need - X_ORGS.length - X_PUNDIT_NAMES.length);
   while (n < target && attempts < target * 6) {
     attempts++;
     const first = pick(X_FIRST_NAMES, rng); const last = pick(X_LAST_NAMES, rng);
@@ -5683,7 +5722,7 @@ async function generateWeeklyBill(supabase: any, campaign_id: string) {
   const { data: dupe } = await supabase.from("bills").select("id")
     .eq("campaign_id", campaign_id).eq("week_proposed", c.current_week).limit(1);
   if ((dupe?.length ?? 0) > 0) return;
-  const cong = { ...defaultCongress(), ...(c.congress_detail || {}) };
+  const cong = campaignCongress(c);
   const tool = {
     type: "function", function: {
       name: "one_bill",
@@ -5746,9 +5785,8 @@ async function weeklyAmbientTweets(supabase: any, campaign_id: string) {
     .eq("campaign_id", campaign_id).eq("week", c.current_week).is("reply_to", null).not("x_user_id", "is", null).limit(1);
   if ((have?.length ?? 0) > 0) return { ok: true, skipped: true };
 
-  // Pick 4 random users; 2 may reference active events, 2 about random life/news.
-  // Recurring cast: stable top-15 by id for this campaign so the same faces keep showing up.
-  const cast = [...users].sort((a: any, b: any) => String(a.id).localeCompare(String(b.id))).slice(0, 15);
+  // Pick 3-5 from a larger recurring cast so the same faces return without feeling tiny.
+  const cast = [...users].sort((a: any, b: any) => String(a.id).localeCompare(String(b.id))).slice(0, 60);
   const shuffled = [...cast].sort(() => Math.random() - 0.5).slice(0, 3 + Math.floor(Math.random() * 3));
   const events = (c.active_events || []).slice(0, 3).map((e: any) => `${e.title}: ${(e.summary || "").slice(0,100)}`).join(" | ") || "(no active crisis)";
   const sys = "You write short realistic X/Twitter posts (max 240 chars). Voice MUST match the user's bio/persona — pundits are sharp, news orgs are headline-style, randos can be off-topic, snarky, or about daily life. About half should reference current events, the rest off-topic (sports, weather, food, opinions, memes).";
@@ -5788,7 +5826,7 @@ async function weeklyAmbientTweets(supabase: any, campaign_id: string) {
 
 
 // === HIDDEN: Storm Congress / Dictator Path ==================================
-// Gated client-side AND server-side on: military_loyalty>=70.
+// Gated client-side AND server-side on: military_loyalty>=85.
 // On success: regime=dictatorship, congress dissolved, democracy crashes,
 // non-loyalist staff bolt, allies sever ties. On failure: impeachment_risk
 // spikes and ~40% chance a civil-war conflict spawns.
@@ -5805,11 +5843,11 @@ async function stormCongress(supabase: any, payload: any) {
   const stats = { ...(c.stats || {}) };
   const democracy = Number(stats.democracy_health ?? 90);
 
-  if (loyalty < 70) return { error: "Requirements not met." };
+  if (loyalty < 85) return { error: "Requirements not met." };
 
-  // success chance: 40% at 70 loyalty → ~85% at 100 loyalty, minus democracy_health resistance.
+  // success chance: hard even at 85 loyalty, easier near total military capture.
   const successChance = Math.max(0.15, Math.min(0.9,
-    0.40 + (loyalty - 70) * 0.015 - (democracy / 400) - (approval > 55 ? 0.1 : 0)
+    0.28 + (loyalty - 85) * 0.018 - (democracy / 350) - (approval > 55 ? 0.12 : 0)
   ));
   const roll = Math.random();
   const succeeded = roll < successChance;
@@ -5851,14 +5889,12 @@ async function stormCongress(supabase: any, payload: any) {
   if (Math.random() < 0.4) {
     civilWarStarted = true;
     await supabase.from("conflicts").insert({
-      campaign_id, country: "United States", country_flag: "🇺🇸",
-      kind: "civil_war",
-      status: "active",
-      week_started: c.current_week,
-      us_role: "belligerent",
-      hostility: 100,
+      campaign_id, enemy: "Constitutional Loyalists", theater: "United States",
+      enemy_kind: "civil_war", status: "active", started_week: c.current_week,
+      escalation: 100, objective: "Seize control of the federal government",
+      us_deployed: {}, enemy_forces: { troops: 85000, tanks: 300, aircraft: 80 }, public_support: 15,
       summary: "CIVIL WAR — Loyalist forces and constitutional defenders engage after the failed coup. State capitals declaring allegiance hour by hour.",
-    } as any);
+    });
   }
 
   await supabase.from("campaigns").update({
@@ -5883,7 +5919,7 @@ async function federalStateAction(supabase: any, payload: any) {
   let stateDelta = 0; let approvalDelta = 0; let debtDelta = 0; let unrestNote = "";
   switch (kind) {
     case "Deploy National Guard":
-      stateDelta = -3; approvalDelta = -1; unrestNote = "Guard mobilized to restore order."; break;
+      stateDelta = +5; approvalDelta = -1; unrestNote = "Guard mobilized to restore order."; break;
     case "Federal Disaster Aid":
       stateDelta = +6; approvalDelta = +1; debtDelta = +0.04; unrestNote = "Emergency aid disbursed."; break;
     case "FBI Task Force":
