@@ -593,7 +593,7 @@ function defaultStat(k: string): number {
 
 function defaultMilStats() {
   return {
-    readiness: 75, morale: 70, troops_deployed: 165000,
+    readiness: 75, morale: 70, loyalty: 75, troops_deployed: 165000,
     active_theaters: 3, casualties_total: 0, operations_success_rate: 75,
     nuclear_alert: "DEFCON 5", carrier_groups_at_sea: 4, public_support: 60,
     // Hardware inventory (matches Situation Room UI defaults)
