@@ -2020,8 +2020,8 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
   });
 
 
-  // Persist situation report
-  if (result.situation_report) {
+  // Weekly situation_report deprecated — Sitrep panel removed to save AI tokens.
+  if (false && result.situation_report) {
     const sr = result.situation_report;
     await supabase.from("situation_reports").insert({
       campaign_id: campaignId, week,
