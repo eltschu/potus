@@ -557,6 +557,8 @@ function NationPanel({ campaign, mil, reports, onChange }: any) {
         <Gauge label="Civil Unrest Risk" value={unrestRisk} icon={AlertTriangle} />
       </div>
 
+      <SecretStormCongressGate campaign={campaign} mil={mil} onChange={onChange} />
+
       <div className="bg-zinc-900 border border-zinc-800 rounded p-3">
         <div className="flex items-center justify-between mb-2">
           <div className="text-[10px] uppercase tracking-widest text-zinc-500">// ideological drift</div>
