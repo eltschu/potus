@@ -607,13 +607,6 @@ export function PartyWhipPanel({ campaign, onChange }: { campaign: any; onChange
               <Button size="sm" onClick={() => setOpenSuggest(true)} className="bg-accent text-accent-foreground">
                 <FileText className="w-3.5 h-3.5 mr-1.5" /> Suggest Legislation
               </Button>
-              {!isDictator && !termsRepealed && (
-                <Button size="sm" onClick={() => setOpenRepeal(true)} disabled={!supermajority}
-                  className="bg-[#5a2a13] text-[#f6e7c3] hover:bg-[#7a3a1f] disabled:opacity-40">
-                  <AlertTriangle className="w-3.5 h-3.5 mr-1.5" /> Move to Repeal 22nd Amendment
-                  {!supermajority && <span className="ml-2 text-[10px] opacity-70">(needs 2/3 both chambers)</span>}
-                </Button>
-              )}
               {termsRepealed && <span className="text-[11px] text-success font-bold self-center">✓ 22nd Amendment repealed — unlimited terms.</span>}
             </div>
           </>
