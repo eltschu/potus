@@ -5746,7 +5746,9 @@ async function weeklyAmbientTweets(supabase: any, campaign_id: string) {
   if ((have?.length ?? 0) > 0) return { ok: true, skipped: true };
 
   // Pick 4 random users; 2 may reference active events, 2 about random life/news.
-  const shuffled = [...users].sort(() => Math.random() - 0.5).slice(0, 3 + Math.floor(Math.random() * 3));
+  // Recurring cast: stable top-15 by id for this campaign so the same faces keep showing up.
+  const cast = [...users].sort((a: any, b: any) => String(a.id).localeCompare(String(b.id))).slice(0, 15);
+  const shuffled = [...cast].sort(() => Math.random() - 0.5).slice(0, 3 + Math.floor(Math.random() * 3));
   const events = (c.active_events || []).slice(0, 3).map((e: any) => `${e.title}: ${(e.summary || "").slice(0,100)}`).join(" | ") || "(no active crisis)";
   const sys = "You write short realistic X/Twitter posts (max 240 chars). Voice MUST match the user's bio/persona — pundits are sharp, news orgs are headline-style, randos can be off-topic, snarky, or about daily life. About half should reference current events, the rest off-topic (sports, weather, food, opinions, memes).";
   const userMsg = `Active US events: ${events}\nWrite one tweet for EACH user below. Match their voice strictly.\n${shuffled.map((u, i) => `${i+1}. @${u.handle} — ${u.display_name} (${u.persona}) — bio: ${u.bio}`).join("\n")}`;
