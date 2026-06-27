@@ -388,6 +388,13 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: an
             <NuclearPosture campaign={campaign} mil={mil} onChange={loadAll} />
           </TabsContent>
 
+          {/* NATION — domestic security, regime stability, social barometer */}
+          <TabsContent value="nation" className="flex-1 overflow-y-auto p-4 space-y-4">
+            <NationPanel campaign={campaign} mil={mil} reports={reports} />
+          </TabsContent>
+
+
+
           <TabsContent value="chat" className="flex-1 overflow-hidden flex flex-col">
             <div className="text-[10px] uppercase tracking-widest text-zinc-500 px-4 py-2 border-b border-zinc-800">
               // SecDef · Joint Chiefs · NSA · CIA · FBI · State — secure group channel
