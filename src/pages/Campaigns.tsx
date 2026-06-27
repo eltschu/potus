@@ -959,6 +959,37 @@ export default function Campaigns() {
             <h2 className="serif text-4xl sm:text-5xl font-black">Pick Your Mods</h2>
             <p className="text-sm text-muted-foreground mt-3 italic">Bend the rules — or play it straight.</p>
           </div>
+          <div className="mb-5 paper rounded-xl p-4 border border-border/60 relative">
+            <div className="flex items-baseline justify-between mb-1">
+              <span className="serif font-bold text-sm">Congressional Support for Your Party</span>
+              <span className="text-xs font-mono text-accent">
+                {(() => {
+                  const v = mods.congress_support ?? 50;
+                  if (v <= 5) return "No presence";
+                  if (v <= 25) return "Deep minority";
+                  if (v <= 45) return "Minority";
+                  if (v <= 55) return "Even split";
+                  if (v <= 75) return "Majority";
+                  if (v <= 95) return "Strong majority";
+                  return "Supermajority";
+                })()} · {mods.congress_support ?? 50}%
+              </span>
+            </div>
+            <p className="text-[11px] text-muted-foreground mb-2">Determines how many House &amp; Senate seats your party starts with. Affects passing bills, confirming nominees, impeachment risk, and war powers cooperation.</p>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={mods.congress_support ?? 50}
+              onChange={(e) => setMods(s => ({ ...s, congress_support: Number(e.target.value) }))}
+              className="w-full accent-accent"
+            />
+            <div className="flex justify-between text-[10px] uppercase tracking-widest text-muted-foreground mt-1">
+              <span>Opposition runs both chambers</span>
+              <span>Supermajority</span>
+            </div>
+          </div>
           <div className="grid sm:grid-cols-2 gap-3 relative">
             {([
               { key: "election_minigame", label: "Election Minigame", desc: "Last 6 months before the election trigger a swing-state sprint.", emoji: "🗳️", premium: false, ultimate: false },
