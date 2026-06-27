@@ -309,7 +309,18 @@ export default function Campaigns() {
         approval: isPlayerHead ? (scenario.approval ?? 52) : 52,
         stats: { ...baseStats, ...(isPlayerHead && !isUK ? (scenario.statOverrides || {}) : {}) },
         foreign_relations: { ...baseRelations, ...(isPlayerHead && !isUK ? (scenario.relationOverrides || {}) : {}) },
-        congress: { house_dem: 213, house_rep: 222, senate_dem: 49, senate_rep: 51 },
+        congress: (() => {
+          // Translate congress_support (0–100) into seat counts. 50 = baseline.
+          const s = Math.max(0, Math.min(100, Number(mods.congress_support ?? 50)));
+          const ownShare = s / 100; // 0..1 share of seats for the player's party
+          const totalHouse = 435, totalSenate = 100;
+          const ownHouse = Math.round(totalHouse * ownShare);
+          const ownSenate = Math.round(totalSenate * ownShare);
+          const isDem = /dem/i.test(party);
+          return isDem
+            ? { house_dem: ownHouse, house_rep: totalHouse - ownHouse, senate_dem: ownSenate, senate_rep: totalSenate - ownSenate }
+            : { house_dem: totalHouse - ownHouse, house_rep: ownHouse, senate_dem: totalSenate - ownSenate, senate_rep: ownSenate };
+        })(),
         polling: {},
         state_approval: {},
         active_events: isPlayerHead && !isUK ? scenario.events : [],
@@ -317,7 +328,16 @@ export default function Campaigns() {
         values_positions: isPlayerHead ? values : {},
         cabinet_archetype: isPlayerHead ? archetype : "mixed",
         start_year: startYear,
-        mods: isPlayerHead ? mods : {},
+        mods: isPlayerHead ? {
+          ...mods,
+          ...(mods.social_stats ? { social: {
+            // Seed reasonable starting social stats; the AI may drift them weekly.
+            homelessness_per_10k: 18, poverty_rate_pct: 11.5, violent_crime_per_100k: 380,
+            literacy_rate_pct: 99, life_expectancy: 78.4, median_income_k: 74.6,
+            population_m: 333, pop_growth_pct: 0.4,
+            demographics: { white: 58, hispanic: 19, black: 13, asian: 6, other: 4 },
+          } } : {}),
+        } : {},
         preset_key: isPlayerHead ? presetKey : null,
       };
       if (stableMode === "potus") {
