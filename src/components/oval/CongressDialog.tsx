@@ -644,22 +644,7 @@ export function PartyWhipPanel({ campaign, onChange }: { campaign: any; onChange
         </Dialog>
       )}
 
-      {openRepeal && (
-        <Dialog open onOpenChange={() => setOpenRepeal(false)}>
-          <DialogContent className="max-w-lg">
-            <DialogHeader><DialogTitle className="serif">Repeal the 22nd Amendment</DialogTitle></DialogHeader>
-            <p className="text-xs text-muted-foreground">A constitutional amendment requires 2/3 in both chambers and ratification. Make the case — history is watching.</p>
-            <Textarea rows={5} placeholder="Your address to Congress on why presidential term limits should be removed…" value={repealMot} onChange={e=>setRepealMot(e.target.value)} maxLength={1200} />
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setOpenRepeal(false)}>Cancel</Button>
-              <Button onClick={submitRepeal} disabled={repealBusy || !repealMot.trim()} className="bg-[#5a2a13] text-[#f6e7c3]">
-                {repealBusy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <AlertTriangle className="w-4 h-4 mr-2" />}
-                Move for ratification
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
-      )}
+
     </div>
   );
 }
