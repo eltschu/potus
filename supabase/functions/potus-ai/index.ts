@@ -1718,6 +1718,11 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
           summary: { type: "string" },
           narrative_recap: { type: "string" },
           headlines: { type: "array", minItems: 4, maxItems: 7, description: "4-7 distinct press headlines covering the week's major beats — mix wire-service, prestige, tabloid, opinion. Never fewer than 4.", items: { type: "string" } },
+          papers_brief: { type: "array", minItems: 3, maxItems: 3, description: "EXACTLY 3 partisan newspaper write-ups summarizing the week: one liberal, one center, one right. Each is 1-3 sentences of news-style prose. The liberal paper is friendlier to a Democratic POTUS and tougher on a Republican one; the right-wing paper is the opposite; the center paper is neutral/analytical. Reference real events from this week.", items: { type: "object", properties: {
+            slant: { type: "string", enum: ["liberal","center","right"] },
+            headline: { type: "string" },
+            body: { type: "string", description: "1-3 sentence article body in news-article style." },
+          }, required: ["slant","headline","body"] } },
           state_approval: { type: "object", description: "Only states whose approval changed >=3pts this week. Omit unchanged states.", additionalProperties: { type: "integer" } },
           key_leader_reactions: { type: "array", description: "4-6 reactions. Always include any country named in events or active conflicts. Use relation_delta -15..+15.", items: { type: "object", properties: {
             actor: { type: "string" }, country_or_org: { type: "string" },
