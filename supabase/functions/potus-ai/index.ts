@@ -3027,8 +3027,11 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       try { await reshuffleCongressionalLeaders(supabase, campaignId); } catch (e) { console.error("reshuffleCongressionalLeaders error:", e); }
     } else if (nextTermWeek === PRESIDENTIAL_WEEK || nextWeek === c.term_number * TERM_WEEKS) {
       election = await runElection(supabase, campaignId, "presidential");
+      const isDictator = (c.regime || "").toLowerCase() === "dictatorship";
+      const termsRepealed = !!modsObj?.term_limits_repealed;
+      const infiniteTerms = isDictator || termsRepealed;
       if (election && !election.potus_won) postGameStatus = "defeated";
-      else if (election && c.term_number >= 2) postGameStatus = "term_limited";
+      else if (election && c.term_number >= 2 && !infiniteTerms) postGameStatus = "term_limited";
       else if (election) {
         await supabase.from("campaigns").update({
           term_number: c.term_number + 1, campaign_mode: false, campaign_funds: 0,
