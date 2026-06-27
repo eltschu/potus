@@ -1,0 +1,1 @@
+ALTER TABLE public.week_results ADD COLUMN IF NOT EXISTS papers_brief jsonb NOT NULL DEFAULT '[]'::jsonb;
