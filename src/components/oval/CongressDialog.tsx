@@ -324,6 +324,10 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
           </div>
         </div>
 
+        <div className="px-6 pb-4">
+          <PartyWhipPanel campaign={campaign} onChange={async () => { await loadBills(); onChange?.(); }} />
+        </div>
+
         {open && (
           <Dialog open onOpenChange={() => setOpen(false)}>
             <DialogContent>
