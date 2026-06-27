@@ -1971,6 +1971,31 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
         `Wire: lawmakers, voters, and markets weigh in on the latest from ${c.president_name}'s desk`,
       ];
   const ensuredStateApproval = mergedStateApproval;
+  // State stability can recover when the country approves of the administration
+  // and the week's policies land well; persistently collapsed states may erupt.
+  const weekApprovalDelta = Number(result.stat_deltas?.approval || 0);
+  const approvalBoost = Number(c.approval || 50) >= 58 ? 1 : Number(c.approval || 50) <= 35 ? -1 : 0;
+  for (const st of STATE_LIST) {
+    const cur = ensuredStateApproval[st] ?? Math.round(c.approval || 50);
+    const recovery = approvalBoost + (weekApprovalDelta >= 2 ? 1 : weekApprovalDelta <= -2 ? -1 : 0);
+    if (recovery !== 0) ensuredStateApproval[st] = clamp(cur + recovery, 0, 100);
+  }
+  try {
+    const danger = STATE_LIST.filter(st => (ensuredStateApproval[st] ?? 50) <= 12);
+    const { data: civil } = await supabase.from("conflicts").select("id").eq("campaign_id", campaignId).eq("enemy_kind", "civil_unrest").in("status", ["active","escalated"]).limit(1);
+    if (danger.length && !(civil || []).length && Math.random() < Math.min(0.45, danger.length * 0.08)) {
+      const st = danger[Math.floor(Math.random() * danger.length)];
+      await supabase.from("conflicts").insert({
+        campaign_id: campaignId, enemy: `Insurrection in ${st}`, theater: st,
+        started_week: week, status: "active", enemy_kind: "civil_unrest", escalation: 35,
+        objective: "Restore constitutional order and state stability",
+        us_deployed: {}, enemy_forces: { irregulars: 1200 + Math.floor(Math.random() * 3500) },
+        public_support: Math.max(10, Math.round(c.approval || 50) - 15),
+        summary: `State stability in ${st} collapsed below emergency thresholds. Armed unrest and secessionist organizing are spreading.`,
+      });
+      result.events = [...(result.events || []), { title: `Domestic unrest erupts in ${st}`, description: "Low state stability has escalated into an armed internal security crisis.", category: "national", severity: "major" }];
+    }
+  } catch (e) { console.error("state stability unrest check:", e); }
   result.headlines = ensuredHeadlines;
   result.state_approval = ensuredStateApproval;
 
@@ -5752,9 +5777,8 @@ async function weeklyAmbientTweets(supabase: any, campaign_id: string) {
     .eq("campaign_id", campaign_id).eq("week", c.current_week).is("reply_to", null).not("x_user_id", "is", null).limit(1);
   if ((have?.length ?? 0) > 0) return { ok: true, skipped: true };
 
-  // Pick 4 random users; 2 may reference active events, 2 about random life/news.
-  // Recurring cast: stable top-15 by id for this campaign so the same faces keep showing up.
-  const cast = [...users].sort((a: any, b: any) => String(a.id).localeCompare(String(b.id))).slice(0, 15);
+  // Pick 3-5 from a larger recurring cast so the same faces return without feeling tiny.
+  const cast = [...users].sort((a: any, b: any) => String(a.id).localeCompare(String(b.id))).slice(0, 36);
   const shuffled = [...cast].sort(() => Math.random() - 0.5).slice(0, 3 + Math.floor(Math.random() * 3));
   const events = (c.active_events || []).slice(0, 3).map((e: any) => `${e.title}: ${(e.summary || "").slice(0,100)}`).join(" | ") || "(no active crisis)";
   const sys = "You write short realistic X/Twitter posts (max 240 chars). Voice MUST match the user's bio/persona — pundits are sharp, news orgs are headline-style, randos can be off-topic, snarky, or about daily life. About half should reference current events, the rest off-topic (sports, weather, food, opinions, memes).";
@@ -5794,7 +5818,7 @@ async function weeklyAmbientTweets(supabase: any, campaign_id: string) {
 
 
 // === HIDDEN: Storm Congress / Dictator Path ==================================
-// Gated client-side AND server-side on: military_loyalty>=70.
+// Gated client-side AND server-side on: military_loyalty>=85.
 // On success: regime=dictatorship, congress dissolved, democracy crashes,
 // non-loyalist staff bolt, allies sever ties. On failure: impeachment_risk
 // spikes and ~40% chance a civil-war conflict spawns.
@@ -5811,11 +5835,11 @@ async function stormCongress(supabase: any, payload: any) {
   const stats = { ...(c.stats || {}) };
   const democracy = Number(stats.democracy_health ?? 90);
 
-  if (loyalty < 70) return { error: "Requirements not met." };
+  if (loyalty < 85) return { error: "Requirements not met." };
 
-  // success chance: 40% at 70 loyalty → ~85% at 100 loyalty, minus democracy_health resistance.
+  // success chance: hard even at 85 loyalty, easier near total military capture.
   const successChance = Math.max(0.15, Math.min(0.9,
-    0.40 + (loyalty - 70) * 0.015 - (democracy / 400) - (approval > 55 ? 0.1 : 0)
+    0.28 + (loyalty - 85) * 0.018 - (democracy / 350) - (approval > 55 ? 0.12 : 0)
   ));
   const roll = Math.random();
   const succeeded = roll < successChance;
@@ -5857,14 +5881,12 @@ async function stormCongress(supabase: any, payload: any) {
   if (Math.random() < 0.4) {
     civilWarStarted = true;
     await supabase.from("conflicts").insert({
-      campaign_id, country: "United States", country_flag: "🇺🇸",
-      kind: "civil_war",
-      status: "active",
-      week_started: c.current_week,
-      us_role: "belligerent",
-      hostility: 100,
+      campaign_id, enemy: "Constitutional Loyalists", theater: "United States",
+      enemy_kind: "civil_war", status: "active", started_week: c.current_week,
+      escalation: 100, objective: "Seize control of the federal government",
+      us_deployed: {}, enemy_forces: { troops: 85000, tanks: 300, aircraft: 80 }, public_support: 15,
       summary: "CIVIL WAR — Loyalist forces and constitutional defenders engage after the failed coup. State capitals declaring allegiance hour by hour.",
-    } as any);
+    });
   }
 
   await supabase.from("campaigns").update({
