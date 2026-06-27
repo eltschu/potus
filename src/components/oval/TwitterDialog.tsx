@@ -499,25 +499,27 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
           </div>
         </div>
 
-        <div className="border-b border-zinc-800 px-4 py-3">
-          <div className="flex gap-3">
-            <Avatar handle={composeHandle} kind={composeKind} name={composeName} size={40} overrideSeed={isSec ? undefined : potusAvatar} customUrl={isSec ? undefined : potusAvatarUrlCustom} />
-            <div className="flex-1">
-              <Textarea placeholder="What is happening?!" value={content}
-                onChange={(e) => setContent(e.target.value.slice(0, 280))} rows={2}
-                className="resize-none border-0 bg-transparent text-white placeholder:text-zinc-500 focus-visible:ring-0 px-0 py-1 text-[20px] min-h-[44px]" />
-              <div className="flex items-center justify-between mt-3 pt-3 border-t border-zinc-800">
-                <span className={`text-xs ${280 - content.length < 20 ? "text-orange-400" : "text-zinc-600"}`}>
-                  {280 - content.length}
-                </span>
-                <Button onClick={tweet} disabled={busy || !content.trim()}
-                  className="bg-sky-500 hover:bg-sky-600 text-white rounded-full font-bold px-5 py-1.5 text-[15px] h-9">
-                  {busy ? "Posting…" : "Post"}
-                </Button>
+        {!isSec && (
+          <div className="border-b border-zinc-800 px-4 py-3">
+            <div className="flex gap-3">
+              <Avatar handle={composeHandle} kind={composeKind} name={composeName} size={40} overrideSeed={potusAvatar} customUrl={potusAvatarUrlCustom} />
+              <div className="flex-1">
+                <Textarea placeholder="What is happening?!" value={content}
+                  onChange={(e) => setContent(e.target.value.slice(0, 280))} rows={2}
+                  className="resize-none border-0 bg-transparent text-white placeholder:text-zinc-500 focus-visible:ring-0 px-0 py-1 text-[20px] min-h-[44px]" />
+                <div className="flex items-center justify-between mt-3 pt-3 border-t border-zinc-800">
+                  <span className={`text-xs ${280 - content.length < 20 ? "text-orange-400" : "text-zinc-600"}`}>
+                    {280 - content.length}
+                  </span>
+                  <Button onClick={tweet} disabled={busy || !content.trim()}
+                    className="bg-sky-500 hover:bg-sky-600 text-white rounded-full font-bold px-5 py-1.5 text-[15px] h-9">
+                    {busy ? "Posting…" : "Post"}
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        )}
 
         <div className="divide-y divide-zinc-800">
           {feed.length === 0 && (
