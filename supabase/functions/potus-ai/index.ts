@@ -1961,6 +1961,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     stat_deltas: result.stat_deltas || {},
     events: result.events || [],
     military_outcomes: result.military_outcomes || [],
+    papers_brief: Array.isArray(result.papers_brief) ? result.papers_brief : [],
   });
 
 
