@@ -3410,9 +3410,11 @@ async function partySuggestBill(supabase: any, payload: any) {
   if (!c) throw new Error("Campaign not found");
   const cong = { ...defaultCongress(), ...(c.congress_detail || {}) };
   const party = c.party;
-  const partyHouse = party === "Democratic" ? cong.house_dem : party === "Republican" ? cong.house_rep : 0;
-  const partySenate = party === "Democratic" ? cong.senate_dem : party === "Republican" ? cong.senate_rep : 0;
-  if (partyHouse + partySenate === 0) {
+  // Seeding convention: Democratic POTUS occupies the *_dem slots; any other party (Republican, third-party, custom) occupies the *_rep slots.
+  const isDem = /dem/i.test(String(party || ""));
+  const partyHouse = isDem ? cong.house_dem : cong.house_rep;
+  const partySenate = isDem ? cong.senate_dem : cong.senate_rep;
+  if (partyHouse + partySenate <= 0) {
     return { ok: false, status: "no_party_presence", reason: "Your party has no seats in Congress — you have no caucus to whip." };
   }
   const houseTotal = cong.house_dem + cong.house_rep;
