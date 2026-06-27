@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { TrendingUp, TrendingDown, Minus, BarChart3, Landmark, LineChart as LineIcon, X, ArrowLeft } from "lucide-react";
+import { TrendingUp, TrendingDown, Minus, BarChart3, Landmark, LineChart as LineIcon, ArrowLeft, Shield, Flag, AlertTriangle } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid, Area, AreaChart } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import { getLocale } from "@/lib/locale";
@@ -44,7 +44,8 @@ const Section = ({ title, icon: Icon, children }: any) => (
 
 export const StatsDialog = ({ campaign, onClose }: any) => {
   const s = campaign.stats || {};
-  const c = campaign.congress || {};
+  const c = campaign.congress_detail || campaign.congress || {};
+  const mil = campaign.military_stats || {};
   const L = getLocale(campaign.country);
   const $ = L.currencySymbol;
   const isUK = L.code === "UK";
@@ -67,6 +68,9 @@ export const StatsDialog = ({ campaign, onClose }: any) => {
       const current = (() => {
         if (selected.dataKey === "approval") return Number(campaign.approval) || 0;
         if (selected.dataKey === "score") return rows[rows.length - 1]?.score ?? 50;
+        if (selected.dataKey === "party_stability") return Number(campaign.party_stability) || 0;
+        if (selected.dataKey === "military_loyalty") return Number(mil.loyalty ?? 75);
+        if (selected.dataKey === "civil_unrest_risk") return Math.max(0, Math.min(100, Math.round((100 - Number(campaign.approval ?? 50)) * 0.5 + (100 - Number(s.democracy_health ?? 90)) * 0.3 + (100 - Number(mil.loyalty ?? 75)) * 0.2)));
         return Number(s[selected.dataKey!] ?? 0);
       })();
 
@@ -103,6 +107,14 @@ export const StatsDialog = ({ campaign, onClose }: any) => {
     { k: "Party stability", dataKey: "party_stability", v: `${Math.round(campaign.party_stability ?? 70)}%`, pct: campaign.party_stability ?? 70, good: (campaign.party_stability ?? 70) >= 60 },
     { k: `${L.lowerShort} support`, dataKey: "house_support", v: `${Math.round(s.house_support ?? (isUK ? 330 : 215))} / ${L.lowerSeats}`, pct: ((s.house_support ?? (isUK ? 330 : 215)) / L.lowerSeats) * 100, good: (s.house_support ?? 0) > L.lowerSeats / 2 },
     { k: `${L.upperShort} support`, dataKey: "senate_support", v: `${Math.round(s.senate_support ?? (isUK ? 420 : 50))} / ${L.upperSeats}`, pct: ((s.senate_support ?? (isUK ? 420 : 50)) / L.upperSeats) * 100, good: (s.senate_support ?? 0) > L.upperSeats / 2 },
+  ];
+
+  const unrestRisk = Math.max(0, Math.min(100, Math.round((100 - Number(campaign.approval ?? 50)) * 0.5 + (100 - Number(s.democracy_health ?? 90)) * 0.3 + (100 - Number(mil.loyalty ?? 75)) * 0.2)));
+  const stabilityItems: Item[] = [
+    { k: "Democracy health", dataKey: "democracy_health", v: `${Math.round(s.democracy_health ?? 90)}%`, pct: s.democracy_health ?? 90, good: (s.democracy_health ?? 90) >= 65 },
+    { k: "Military loyalty", dataKey: "military_loyalty", v: `${Math.round(mil.loyalty ?? 75)}%`, pct: mil.loyalty ?? 75, good: (mil.loyalty ?? 75) >= 55 },
+    { k: "Civil unrest risk", dataKey: "civil_unrest_risk", v: `${unrestRisk}%`, pct: unrestRisk, good: unrestRisk < 35 },
+    { k: "Ideology lean", dataKey: "ideology_lean", v: `${(s.ideology_lean ?? 0) > 0 ? "+" : ""}${Math.round(s.ideology_lean ?? 0)}`, pct: (Number(s.ideology_lean ?? 0) + 100) / 2, good: Math.abs(Number(s.ideology_lean ?? 0)) < 45 },
   ];
 
   const congItems: Item[] = Object.entries(c).map(([k, v]) => ({ k: k.replace(/_/g, " "), v: String(v), good: null }));
@@ -171,6 +183,7 @@ export const StatsDialog = ({ campaign, onClose }: any) => {
           <div className="p-5 space-y-5">
             <Section title="Economy" icon={LineIcon}>{econ.map(i => <Tile key={i.k} item={i} onClick={() => setSelected(i)} />)}</Section>
             <Section title="Politics" icon={BarChart3}>{pol.map(i => <Tile key={i.k} item={i} onClick={() => setSelected(i)} />)}</Section>
+            <Section title="Democracy & National Stability" icon={Shield}>{stabilityItems.map(i => <Tile key={i.k} item={i} onClick={() => setSelected(i)} />)}</Section>
             {socialItems.length > 0 && (
               <Section title="Social" icon={BarChart3}>
                 {socialItems.map(i => <Tile key={i.k} item={i} onClick={() => setSelected(i)} />)}
