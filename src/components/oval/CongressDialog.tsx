@@ -324,6 +324,10 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
           </div>
         </div>
 
+        <div className="px-6 pb-4">
+          <PartyWhipPanel campaign={campaign} onChange={async () => { await loadBills(); onChange?.(); }} />
+        </div>
+
         {open && (
           <Dialog open onOpenChange={() => setOpen(false)}>
             <DialogContent>
@@ -521,12 +525,29 @@ export function PartyWhipPanel({ campaign, onChange }: { campaign: any; onChange
   const [deptMission, setDeptMission] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const [openRepeal, setOpenRepeal] = useState(false);
-  const [repealMot, setRepealMot] = useState("");
-  const [repealBusy, setRepealBusy] = useState(false);
 
   const submitSuggest = async () => {
     if (!mot.trim()) return;
+    // Hidden discoverable: drafting a "repeal the 22nd amendment" bill triggers the constitutional flow.
+    const norm = `${topic} ${mot}`.toLowerCase().replace(/[^a-z0-9 ]+/g, " ");
+    const secretRepeal = /\brepeal\b/.test(norm) && /(22nd|twenty[- ]?second|xxii)\b/.test(norm) && /amendment|term limit/.test(norm);
+    if (secretRepeal && !termsRepealed && !isDictator) {
+      if (!supermajority) { toast.error("You lack the 2/3 supermajority in both chambers. The motion would die on the floor."); return; }
+      setBusy(true);
+      try {
+        const { data, error } = await supabase.functions.invoke("potus-ai", {
+          body: { action: "congress_repeal_term_limits", campaign_id: campaign.id, motivation: mot },
+        });
+        if (error) throw error;
+        if (data?.error) throw new Error(data.error);
+        if (data.status === "ratified") toast.success("22nd Amendment REPEALED — term limits no longer apply.");
+        else toast.error(data.reason || "The amendment failed ratification.");
+        setOpenSuggest(false); setTopic(""); setMot("");
+        await onChange();
+      } catch (e: any) { toast.error(e.message); }
+      finally { setBusy(false); }
+      return;
+    }
     setBusy(true);
     try {
       const body: any = { action: "party_suggest_bill", campaign_id: campaign.id, topic_label: topic, motivation: mot };
@@ -546,22 +567,8 @@ export function PartyWhipPanel({ campaign, onChange }: { campaign: any; onChange
     finally { setBusy(false); }
   };
 
-  const submitRepeal = async () => {
-    if (!repealMot.trim()) return;
-    setRepealBusy(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: "congress_repeal_term_limits", campaign_id: campaign.id, motivation: repealMot },
-      });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-      if (data.status === "ratified") toast.success("22nd Amendment REPEALED — term limits no longer apply.");
-      else toast.error(data.reason || "The amendment failed ratification.");
-      setOpenRepeal(false); setRepealMot("");
-      await onChange();
-    } catch (e: any) { toast.error(e.message); }
-    finally { setRepealBusy(false); }
-  };
+
+
 
   return (
     <div className="bg-card border border-border rounded-md">
@@ -582,13 +589,6 @@ export function PartyWhipPanel({ campaign, onChange }: { campaign: any; onChange
               <Button size="sm" onClick={() => setOpenSuggest(true)} className="bg-accent text-accent-foreground">
                 <FileText className="w-3.5 h-3.5 mr-1.5" /> Suggest Legislation
               </Button>
-              {!isDictator && !termsRepealed && (
-                <Button size="sm" onClick={() => setOpenRepeal(true)} disabled={!supermajority}
-                  className="bg-[#5a2a13] text-[#f6e7c3] hover:bg-[#7a3a1f] disabled:opacity-40">
-                  <AlertTriangle className="w-3.5 h-3.5 mr-1.5" /> Move to Repeal 22nd Amendment
-                  {!supermajority && <span className="ml-2 text-[10px] opacity-70">(needs 2/3 both chambers)</span>}
-                </Button>
-              )}
               {termsRepealed && <span className="text-[11px] text-success font-bold self-center">✓ 22nd Amendment repealed — unlimited terms.</span>}
             </div>
           </>
@@ -626,22 +626,7 @@ export function PartyWhipPanel({ campaign, onChange }: { campaign: any; onChange
         </Dialog>
       )}
 
-      {openRepeal && (
-        <Dialog open onOpenChange={() => setOpenRepeal(false)}>
-          <DialogContent className="max-w-lg">
-            <DialogHeader><DialogTitle className="serif">Repeal the 22nd Amendment</DialogTitle></DialogHeader>
-            <p className="text-xs text-muted-foreground">A constitutional amendment requires 2/3 in both chambers and ratification. Make the case — history is watching.</p>
-            <Textarea rows={5} placeholder="Your address to Congress on why presidential term limits should be removed…" value={repealMot} onChange={e=>setRepealMot(e.target.value)} maxLength={1200} />
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setOpenRepeal(false)}>Cancel</Button>
-              <Button onClick={submitRepeal} disabled={repealBusy || !repealMot.trim()} className="bg-[#5a2a13] text-[#f6e7c3]">
-                {repealBusy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <AlertTriangle className="w-4 h-4 mr-2" />}
-                Move for ratification
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
-      )}
+
     </div>
   );
 }

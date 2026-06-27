@@ -282,7 +282,7 @@ export default function Oval() {
               {godOrAdmin && (
                 <ActionTile icon={Sparkles} label={mods.admin_mode ? "Admin Console" : "God Mode"} desc="Edit your stats. Bend the simulation." onClick={lock(() => setCheatOpen(true))} highlight />
               )}
-              {spaceProgramAvailable(displayYear) && (
+              {spaceProgramAvailable(displayYear) && !!mods.space_agency && (
                 <button
                   onClick={lock(() => { if (!isUltimate) { setPremiumLock({ feature: "Space Agency Command", tier: "ultimate" }); return; } setSpaceOpen(true); })}
                   className="relative text-left p-4 rounded-md transition-all hover:-translate-y-0.5 overflow-hidden bg-gradient-to-br from-[hsl(270_70%_25%)] via-[hsl(250_75%_30%)] to-[hsl(220_80%_30%)] text-white shadow-lg border-2 border-[hsl(280_90%_65%)]/50 hover:shadow-[0_0_30px_-6px_hsl(270_80%_55%/0.7)]"

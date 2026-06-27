@@ -47,6 +47,7 @@ type ModFlags = {
   air_force_one?: boolean;
   hardcore?: boolean;
   social_stats?: boolean;
+  space_agency?: boolean;
   congress_support?: number; // 0 = no presence, 50 = neutral split, 100 = supermajority
 };
 
@@ -999,6 +1000,7 @@ export default function Campaigns() {
               { key: "hardcore", label: "Hardcore", desc: "All negative effects are multiplied ×10. One bad week can ruin you.", emoji: "💀", premium: true, ultimate: false },
               { key: "speedrun", label: "Speedrun", desc: "AI is faster and snappier. Less reading, more deciding.", emoji: "⚡", premium: true, ultimate: false },
               { key: "god_mode", label: "God Mode", desc: "Cheat console in the Oval — edit your own stats live. Ultimate only.", emoji: "✨", premium: false, ultimate: true },
+              { key: "space_agency", label: "Space Agency", desc: "Unlock NASA-style command: launch satellites, build a Moon base, run deep-space ops (era-gated). Ultimate only.", emoji: "🚀", premium: false, ultimate: true },
               { key: "air_force_one", label: "Air Force One", desc: "Talk to foreign leaders only in person — fly there on AF1, or invite them over. One leader per week.", emoji: "✈️", premium: true, ultimate: false },
               ...(isAdmin ? [{ key: "admin_mode" as const, label: "Admin Mode", desc: "Full god mode plus skip-weeks. Admins only.", emoji: "🛠️", premium: false, ultimate: false }] : []),
             ] as { key: keyof ModFlags; label: string; desc: string; emoji: string; premium: boolean; ultimate: boolean }[]).map(m => {
