@@ -543,3 +543,151 @@ function StormCongressGate({ campaign, onChange }: any) {
     </div>
   );
 }
+
+function PartyWhipPanel({ campaign, onChange }: { campaign: any; onChange: () => void | Promise<void> }) {
+  const cong = campaign.congress_detail || {};
+  const party = campaign.party;
+  const partyHouse = party === "Democratic" ? (cong.house_dem ?? 0) : party === "Republican" ? (cong.house_rep ?? 0) : 0;
+  const partySenate = party === "Democratic" ? (cong.senate_dem ?? 0) : party === "Republican" ? (cong.senate_rep ?? 0) : 0;
+  const houseTotal = (cong.house_dem ?? 213) + (cong.house_rep ?? 222);
+  const senateTotal = (cong.senate_dem ?? 47) + (cong.senate_rep ?? 53);
+  const hPct = partyHouse / Math.max(1, houseTotal);
+  const sPct = partySenate / Math.max(1, senateTotal);
+  const hasPresence = partyHouse + partySenate > 0;
+  const supermajority = hPct >= 0.66 && sPct >= 0.66;
+  const termsRepealed = !!campaign?.mods?.term_limits_repealed;
+  const isDictator = (campaign?.regime || "").toLowerCase() === "dictatorship";
+
+  const [openSuggest, setOpenSuggest] = useState(false);
+  const [topic, setTopic] = useState("");
+  const [mot, setMot] = useState("");
+  const [makeDept, setMakeDept] = useState(false);
+  const [deptName, setDeptName] = useState("");
+  const [deptRole, setDeptRole] = useState("");
+  const [deptMission, setDeptMission] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const [openRepeal, setOpenRepeal] = useState(false);
+  const [repealMot, setRepealMot] = useState("");
+  const [repealBusy, setRepealBusy] = useState(false);
+
+  const submitSuggest = async () => {
+    if (!mot.trim()) return;
+    setBusy(true);
+    try {
+      const body: any = { action: "party_suggest_bill", campaign_id: campaign.id, topic_label: topic, motivation: mot };
+      if (makeDept && deptName.trim()) {
+        body.create_department = { name: deptName.trim(), role_title: deptRole.trim() || `Secretary of ${deptName.trim()}`, mission: deptMission.trim() };
+      }
+      const { data, error } = await supabase.functions.invoke("potus-ai", { body });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      if (!data.ok) toast.error(data.reason || "Caucus declined to draft.");
+      else if (data.status === "pending_signature") toast.success("Drafted and passed both chambers — awaiting your signature.");
+      else if (data.status === "failed_house") toast.warning("Drafted, but failed in the House.");
+      else if (data.status === "failed_senate") toast.warning("Cleared House, failed in the Senate.");
+      setOpenSuggest(false); setTopic(""); setMot(""); setMakeDept(false); setDeptName(""); setDeptRole(""); setDeptMission("");
+      await onChange();
+    } catch (e: any) { toast.error(e.message); }
+    finally { setBusy(false); }
+  };
+
+  const submitRepeal = async () => {
+    if (!repealMot.trim()) return;
+    setRepealBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("potus-ai", {
+        body: { action: "congress_repeal_term_limits", campaign_id: campaign.id, motivation: repealMot },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      if (data.status === "ratified") toast.success("22nd Amendment REPEALED — term limits no longer apply.");
+      else toast.error(data.reason || "The amendment failed ratification.");
+      setOpenRepeal(false); setRepealMot("");
+      await onChange();
+    } catch (e: any) { toast.error(e.message); }
+    finally { setRepealBusy(false); }
+  };
+
+  return (
+    <div className="bg-card border border-border rounded-md">
+      <div className="border-b border-border px-4 py-2 text-xs uppercase tracking-wider text-muted-foreground font-semibold flex items-center gap-2">
+        <Gavel className="w-3.5 h-3.5" /> Party Whip · Direct your caucus
+      </div>
+      <div className="p-3 space-y-2 text-xs">
+        {!hasPresence && (
+          <p className="italic text-muted-foreground">Your party holds no seats — you have no caucus to whip in this chamber.</p>
+        )}
+        {hasPresence && (
+          <>
+            <p className="text-muted-foreground">
+              Your party · <b className="text-foreground">{partyHouse}/{houseTotal}</b> House · <b className="text-foreground">{partySenate}/{senateTotal}</b> Senate
+              {supermajority && <span className="ml-2 text-success font-bold">SUPERMAJORITY</span>}
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Button size="sm" onClick={() => setOpenSuggest(true)} className="bg-accent text-accent-foreground">
+                <FileText className="w-3.5 h-3.5 mr-1.5" /> Suggest Legislation
+              </Button>
+              {!isDictator && !termsRepealed && (
+                <Button size="sm" onClick={() => setOpenRepeal(true)} disabled={!supermajority}
+                  className="bg-[#5a2a13] text-[#f6e7c3] hover:bg-[#7a3a1f] disabled:opacity-40">
+                  <AlertTriangle className="w-3.5 h-3.5 mr-1.5" /> Move to Repeal 22nd Amendment
+                  {!supermajority && <span className="ml-2 text-[10px] opacity-70">(needs 2/3 both chambers)</span>}
+                </Button>
+              )}
+              {termsRepealed && <span className="text-[11px] text-success font-bold self-center">✓ 22nd Amendment repealed — unlimited terms.</span>}
+            </div>
+          </>
+        )}
+      </div>
+
+      {openSuggest && (
+        <Dialog open onOpenChange={() => setOpenSuggest(false)}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader><DialogTitle className="serif">Suggest Legislation to Your Caucus</DialogTitle></DialogHeader>
+            <p className="text-xs text-muted-foreground">Draft-likelihood and passage depend on your approval, party loyalty, and seat count.</p>
+            <div className="space-y-2">
+              <input className="w-full bg-background border border-border rounded px-2 py-1.5 text-sm" placeholder="Short topic (e.g. tax cut, gun reform, AI safety)" value={topic} onChange={e=>setTopic(e.target.value)} maxLength={80} />
+              <Textarea rows={4} placeholder="Why your caucus should run with this — be persuasive." value={mot} onChange={e => setMot(e.target.value)} maxLength={800} />
+              <label className="flex items-center gap-2 text-xs cursor-pointer">
+                <input type="checkbox" checked={makeDept} onChange={e=>setMakeDept(e.target.checked)} />
+                <span>This bill <b>creates a new Cabinet Department</b></span>
+              </label>
+              {makeDept && (
+                <div className="space-y-1.5 border-l-2 border-accent pl-2">
+                  <input className="w-full bg-background border border-border rounded px-2 py-1 text-sm" placeholder="Department name (e.g. Artificial Intelligence)" value={deptName} onChange={e=>setDeptName(e.target.value)} maxLength={50} />
+                  <input className="w-full bg-background border border-border rounded px-2 py-1 text-sm" placeholder={`Secretary title (defaults to "Secretary of ${deptName||"…"}")`} value={deptRole} onChange={e=>setDeptRole(e.target.value)} maxLength={70} />
+                  <Textarea rows={2} placeholder="Mission / scope of the department" value={deptMission} onChange={e=>setDeptMission(e.target.value)} maxLength={220} />
+                </div>
+              )}
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setOpenSuggest(false)}>Cancel</Button>
+              <Button onClick={submitSuggest} disabled={busy || !mot.trim() || (makeDept && !deptName.trim())} className="bg-accent text-accent-foreground">
+                {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileText className="w-4 h-4 mr-2" />}
+                Whip the caucus
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {openRepeal && (
+        <Dialog open onOpenChange={() => setOpenRepeal(false)}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader><DialogTitle className="serif">Repeal the 22nd Amendment</DialogTitle></DialogHeader>
+            <p className="text-xs text-muted-foreground">A constitutional amendment requires 2/3 in both chambers and ratification. Make the case — history is watching.</p>
+            <Textarea rows={5} placeholder="Your address to Congress on why presidential term limits should be removed…" value={repealMot} onChange={e=>setRepealMot(e.target.value)} maxLength={1200} />
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setOpenRepeal(false)}>Cancel</Button>
+              <Button onClick={submitRepeal} disabled={repealBusy || !repealMot.trim()} className="bg-[#5a2a13] text-[#f6e7c3]">
+                {repealBusy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <AlertTriangle className="w-4 h-4 mr-2" />}
+                Move for ratification
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}
