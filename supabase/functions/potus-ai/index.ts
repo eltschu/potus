@@ -3450,7 +3450,23 @@ async function partySuggestBill(supabase: any, payload: any) {
     role: String(create_department.role_title || `Secretary of ${create_department.name || "the New Department"}`).slice(0, 80),
     mission: String(create_department.mission || "").slice(0, 240),
   } : null;
-  const sys = `Draft a single piece of US legislation a sitting President has personally asked his party in Congress to introduce. Stay realistic, single-page, formal title.`;
+  // ENFORCE: max ONE department-creation bill per presidential term.
+  if (dept) {
+    const termNum = Number(c.term_number || 1);
+    const mods: any = c.mods || {};
+    const created: any[] = Array.isArray(mods.custom_departments) ? mods.custom_departments : [];
+    const TERM_WEEKS = 208;
+    const termStart = (termNum - 1) * TERM_WEEKS + 1;
+    const termEnd = termNum * TERM_WEEKS;
+    const alreadyThisTerm = created.some((d: any) => {
+      const w = Number(d?.created_week || 0);
+      return w >= termStart && w <= termEnd;
+    });
+    if (alreadyThisTerm) {
+      return { ok: false, status: "dept_cap_reached", reason: "You've already chartered a new Cabinet department this term. Try again next term." };
+    }
+  }
+  const sys = `Draft a single piece of US legislation a sitting President has personally asked his party in Congress to introduce. Stay realistic, single-page, formal title. Effects MAY be negative on some metrics (e.g. a controversial reform may hurt approval even while improving the economy) — be honest about real-world trade-offs.`;
   const userMsg = `Year: ${c.start_year ? c.start_year + Math.floor((c.current_week - 1) / 52) : 2026}. POTUS: ${c.president_name} (${party}).
 Topic / aim: ${topic_label || "general"}
 Motivation from POTUS: ${motivation || "(none recorded)"}
@@ -3468,11 +3484,16 @@ ${dept ? `THIS BILL CREATES A NEW CABINET DEPARTMENT: "${dept.name}" (head: ${de
     }, required: ["title","summary","sponsor","topic","effects"],
   } } };
   const drafted = await callAI([{ role: "system", content: sys }, { role: "user", content: userMsg }], { tool });
-  // Vote sim — partisan majority drives passage odds.
+  // Vote sim — passage requires majority OR a bipartisan coalition.
+  // Bipartisan support depends on potus_congress_approval (cross-aisle goodwill) + party_stability.
   const partyHousePct = partyHouse / Math.max(1, houseTotal);
   const partySenatePct = partySenate / Math.max(1, senateTotal);
-  const passOddsHouse = clamp(0.15 + partyHousePct * 0.9 + (potusCongress - 30) / 250, 0.05, 0.96);
-  const passOddsSenate = clamp(0.15 + partySenatePct * 0.9 + (potusCongress - 30) / 250, 0.05, 0.96);
+  const hasMajorityHouse = partyHousePct >= 0.5;
+  const hasMajoritySenate = partySenatePct >= 0.5;
+  const bipartisanScore = clamp((potusCongress - 35) / 65 + (stability - 60) / 80, -0.4, 0.6); // -0.4..+0.6
+  // If you have majority you're likely to pass; otherwise you need real bipartisan reach.
+  const passOddsHouse = clamp((hasMajorityHouse ? 0.6 : 0.18) + partyHousePct * 0.5 + bipartisanScore * 0.45, 0.04, 0.96);
+  const passOddsSenate = clamp((hasMajoritySenate ? 0.6 : 0.18) + partySenatePct * 0.5 + bipartisanScore * 0.45, 0.04, 0.96);
   const hPass = Math.random() < passOddsHouse;
   const sPass = Math.random() < passOddsSenate;
   const hYea = hPass ? Math.round(houseTotal * (0.52 + Math.random() * 0.18)) : Math.round(houseTotal * (0.3 + Math.random() * 0.18));
