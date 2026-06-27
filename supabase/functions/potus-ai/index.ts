@@ -1777,6 +1777,19 @@ RECENT BILLS (signed = now law; vetoed/overridden too — POTUS, staff, press an
     : (recentBillsResolved as any[]).map((b: any) => `W${b.week_resolved} ${String(b.status || "").toUpperCase()}${b.potus_action ? ` (${b.potus_action})` : ""}: "${b.title}" — ${(b.summary || "").slice(0, 140)}`).join(" || ")
 }
 
+RECENT POTUS PUBLIC STATEMENTS (X posts, addresses, press confs — the country HEARD these and the AI/leaders/staff MUST acknowledge them where relevant: cite them in inbox messages, leader reactions, headlines, voter quotes. If POTUS promised something, hold them to it. If POTUS attacked someone, that target reacts.):
+POTUS TWEETS (most recent first): ${
+  ((recentPlayerTweets || []) as any[]).length === 0
+    ? "(none)"
+    : (recentPlayerTweets as any[]).map((t: any) => `W${t.week}: "${String(t.content || "").slice(0, 200)}"`).join(" || ")
+}
+POTUS ADDRESSES/STATEMENTS (most recent first): ${
+  ((recentAddresses || []) as any[]).length === 0
+    ? "(none)"
+    : (recentAddresses as any[]).map((d: any) => `W${d.week} ${d.title}: "${String(d.details || "").slice(0, 200)}"`).join(" || ")
+}
+
+
 DO NOT REPEAT — recent event titles (banned): ${bannedTitles.join(" | ") || "(none)"}
 DO NOT REPEAT — recent headlines (banned): ${bannedHeadlines.join(" | ") || "(none)"}
 ENEMY COUNTRIES ALREADY AT WAR (do NOT start a new war against any of these): ${Array.from(conflictCountries).join(", ") || "(none)"}
