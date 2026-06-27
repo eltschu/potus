@@ -5870,3 +5870,35 @@ async function stormCongress(supabase: any, payload: any) {
       ? "The coup collapsed. Generals split. Civil war has begun. The House is drafting articles of impeachment as you read this."
       : "The coup collapsed. The Capitol held. Impeachment proceedings begin. Your approval is in freefall." };
 }
+
+// === Federal action on a specific state (from Sit Room Nation map) ============
+async function federalStateAction(supabase: any, payload: any) {
+  const { campaign_id, state, kind } = payload || {};
+  if (!campaign_id || !state || !kind) return { error: "campaign_id, state, kind required" };
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).maybeSingle();
+  if (!c) return { error: "campaign not found" };
+  const sa = { ...(c.state_approval || {}) };
+  const cur = Number(sa[state] ?? 50);
+  const stats = { ...(c.stats || {}) };
+  let stateDelta = 0; let approvalDelta = 0; let debtDelta = 0; let unrestNote = "";
+  switch (kind) {
+    case "Deploy National Guard":
+      stateDelta = -3; approvalDelta = -1; unrestNote = "Guard mobilized to restore order."; break;
+    case "Federal Disaster Aid":
+      stateDelta = +6; approvalDelta = +1; debtDelta = +0.04; unrestNote = "Emergency aid disbursed."; break;
+    case "FBI Task Force":
+      stateDelta = +2; approvalDelta = 0; unrestNote = "Federal task force deployed."; break;
+    case "Federal Infrastructure Grant":
+      stateDelta = +4; approvalDelta = +1; debtDelta = +0.08; unrestNote = "Infrastructure grant signed."; break;
+    case "Emergency Declaration":
+      stateDelta = +1; approvalDelta = -2; unrestNote = "Emergency powers invoked — civil-liberty backlash."; break;
+    default: return { error: "unknown action" };
+  }
+  sa[state] = Math.max(0, Math.min(100, Math.round(cur + stateDelta)));
+  if (debtDelta) stats.national_debt_trillion = Number(((stats.national_debt_trillion ?? 34.5) + debtDelta).toFixed(2));
+  const newApproval = Math.max(0, Math.min(100, Math.round((Number(c.approval) || 50) + approvalDelta)));
+  await supabase.from("campaigns").update({
+    state_approval: sa, stats, approval: newApproval,
+  }).eq("id", campaign_id);
+  return { ok: true, state, kind, note: unrestNote, new_state_value: sa[state] };
+}
