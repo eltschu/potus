@@ -593,7 +593,7 @@ function defaultStat(k: string): number {
 
 function defaultMilStats() {
   return {
-    readiness: 75, morale: 70, troops_deployed: 165000,
+    readiness: 75, morale: 70, loyalty: 75, troops_deployed: 165000,
     active_theaters: 3, casualties_total: 0, operations_success_rate: 75,
     nuclear_alert: "DEFCON 5", carrier_groups_at_sea: 4, public_support: 60,
     // Hardware inventory (matches Situation Room UI defaults)
@@ -1184,7 +1184,40 @@ async function appointFromPool(supabase: any, payload: any) {
   if (!cand) throw new Error("Candidate not found");
   const fixed = fixPersonaBackstory(cand);
   const meta = STAFF_DEFS.find(r => r.role === cand.role);
-  const { data: camp } = await supabase.from("campaigns").select("party").eq("id", campaign_id).single();
+  const { data: camp } = await supabase.from("campaigns").select("party, congress_detail, approval, country").eq("id", campaign_id).single();
+
+  // ===== Senate confirmation roll (US only — UK/etc. PM appointments don't need senate confirmation) =====
+  // Cabinet-level + key independent agency roles need Senate confirmation; pure WH staff do not.
+  const NEEDS_CONFIRM = /Secretary|Attorney General|Director|Chairman|Justice|Ambassador|Vice President/i;
+  const needsConfirm = (camp?.country ?? "United States") === "United States" && NEEDS_CONFIRM.test(cand.role);
+  if (needsConfirm) {
+    const cong = camp?.congress_detail || {};
+    const dem = Number(cong.senate_dem ?? 47), rep = Number(cong.senate_rep ?? 53);
+    const total = Math.max(1, dem + rep);
+    const isDem = (camp?.party || "").toLowerCase().includes("dem");
+    const ownSide = isDem ? dem : rep;
+    const oppSide = isDem ? rep : dem;
+    // Own party: 88% yes baseline. Opposition: 18% baseline. Modified by approval and nominee quality.
+    const apprMod = (Number(camp?.approval ?? 50) - 50) / 200; // ±0.25
+    const qualMod = ((Number(cand.expected_approval) || 50) - 50) / 250; // ±0.20
+    const ownProb = Math.max(0.05, Math.min(0.98, 0.88 + apprMod + qualMod));
+    const oppProb = Math.max(0.02, Math.min(0.85, 0.18 + apprMod + qualMod));
+    const yea = Math.round(ownSide * ownProb + oppSide * oppProb);
+    const nay = total - yea;
+    const majority = Math.floor(total / 2) + 1;
+    if (yea < majority) {
+      // Rejected — burn the candidate so player must pick another.
+      await supabase.from("replacement_pool").update({ used: true }).eq("id", candidate_id);
+      return {
+        ok: false,
+        confirmed: false,
+        senate_vote: { yea, nay, majority_needed: majority },
+        message: `${cand.name} REJECTED by the Senate ${yea}–${nay}. Pick another candidate.`,
+      };
+    }
+    // Confirmed — fall through and seat the appointee, with the vote returned.
+    var senateVote = { yea, nay, majority_needed: majority };
+  }
 
   // If a row exists for this role (vacant or filled), UPDATE it so the seat stays in its tab.
   const { data: existing } = await supabase.from("cabinet_members")
@@ -1215,7 +1248,7 @@ async function appointFromPool(supabase: any, payload: any) {
 
   await enrichBackstory(supabase, campaign_id, cand.role, cand.name, fixed.persona, camp?.party, fixed.backstory);
   if (cand.role === "UN Ambassador") await syncUnAmbassadorJson(supabase, campaign_id);
-  return { ok: true };
+  return { ok: true, confirmed: true, senate_vote: typeof senateVote !== "undefined" ? senateVote : null };
 }
 
 
@@ -1733,7 +1766,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
           staff_actions: { type: "array", description: "AT LEAST 60% of staff. Each item one action + one tweet. ~30-50% should include stat_impact reflecting an autonomous initiative the secretary executed this week (SecDef shifts military stockpiles/readiness/morale, Treasury moves gdp/inflation/debt/market_index, AG/DHS approval/consumer_confidence, Energy/Commerce gdp_growth/inflation, etc.). A secretary may only touch their own portfolio. STAFF ARE NOT PERFECT — when a staff member's approval is below ~55, or they're inexperienced/amateurish per their persona, they SHOULD occasionally make a mistake this week (set the optional `mistake` object). Higher approval/competence = mostly competent. Aim for 1-3 mistakes per week across all staff, more if many are low-approval. CRITICAL: The staffer's `tweet` field must NEVER mention, joke about, apologize for, or hint at their own `mistake`. Tweets stay on-message about the staffer's normal portfolio work; mistakes surface organically through stat shifts and world reactions, not through self-snitching tweets.", items: { type: "object", properties: {
             member_id: { type: "string" }, action: { type: "string" },
             approval_delta: { type: "number" }, tweet: { type: "string" },
-            stat_impact: { type: "object", description: "Optional. Direct effect on national stats. Keys: approval, gdp_growth, gdp_total_trillion, unemployment, inflation, national_debt_trillion, consumer_confidence, market_index, troops_deployed, tanks, combat_aircraft, warships, submarines, military_satellites, readiness, morale.", properties: {
+            stat_impact: { type: "object", description: "Optional. Direct effect on national stats. Keys: approval, gdp_growth, gdp_total_trillion, unemployment, inflation, national_debt_trillion, consumer_confidence, market_index, troops_deployed, tanks, combat_aircraft, warships, submarines, military_satellites, readiness, morale, loyalty.", properties: {
               approval: { type: "number" }, gdp_growth: { type: "number" },
               gdp_total_trillion: { type: "number" }, unemployment: { type: "number" },
               inflation: { type: "number" }, national_debt_trillion: { type: "number" },
@@ -1741,7 +1774,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
               troops_deployed: { type: "number" }, tanks: { type: "number" },
               combat_aircraft: { type: "number" }, warships: { type: "number" },
               submarines: { type: "number" }, military_satellites: { type: "number" },
-              readiness: { type: "number" }, morale: { type: "number" },
+              readiness: { type: "number" }, morale: { type: "number" }, loyalty: { type: "number" },
             } },
             mistake: { type: "object", description: "Optional. Set when this staffer makes a real screw-up this week — a gaffe, leak, insult, overreach, or scandal driven by their inexperience/poor judgement. Be specific and in-character.", properties: {
               kind: { type: "string", enum: ["gaffe","leak","insult","overreach","scandal","lie"] },
@@ -1767,7 +1800,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
             congress_approval: { type: "number" }, potus_congress_approval: { type: "number" },
           } },
           military_delta: { type: "object", description: "Aggregate weekly changes to MILITARY STATS. MUST be filled whenever ANY military action is ordered, war activity occurs, or major decisions affect the armed forces (budget cuts, recruitment drives, weapons sales/purchases, training exercises). Equipment deltas are negative when destroyed/sold/decommissioned, positive when produced/purchased.", properties: {
-            readiness: { type: "number" }, morale: { type: "number" }, troops_deployed: { type: "number" },
+            readiness: { type: "number" }, morale: { type: "number" }, loyalty: { type: "number", description: "Military loyalty to the President (0-100). Decreases on purges of generals, attacks on democratic institutions, mass civilian crackdowns; increases on pay raises, defending the brass, joint patriotic events." }, troops_deployed: { type: "number" },
             casualties: { type: "number" }, operations_success_rate: { type: "number" },
             tanks: { type: "number" }, combat_aircraft: { type: "number" },
             warships: { type: "number" }, submarines: { type: "number" },
@@ -1986,11 +2019,11 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
   const staffStatAgg: Record<string, number> = {};
   const staffMilAgg: Record<string, number> = {};
   const STAFF_STAT_KEYS = new Set(["approval","gdp_growth","gdp_total_trillion","unemployment","inflation","national_debt_trillion","consumer_confidence","market_index"]);
-  const STAFF_MIL_KEYS = new Set(["troops_deployed","tanks","combat_aircraft","warships","submarines","military_satellites","readiness","morale"]);
+  const STAFF_MIL_KEYS = new Set(["troops_deployed","tanks","combat_aircraft","warships","submarines","military_satellites","readiness","morale","loyalty"]);
   // Per-portfolio guardrails: only let secretaries touch keys in their lane.
   const portfolioFor = (role: string): Set<string> => {
     const r = (role || "").toLowerCase();
-    if (/(defense|defence|secdef|joint chief|military)/.test(r)) return new Set(["troops_deployed","tanks","combat_aircraft","warships","submarines","military_satellites","readiness","morale","approval"]);
+    if (/(defense|defence|secdef|joint chief|military)/.test(r)) return new Set(["troops_deployed","tanks","combat_aircraft","warships","submarines","military_satellites","readiness","morale","loyalty","approval"]);
     if (/(treasury|finance)/.test(r)) return new Set(["gdp_growth","gdp_total_trillion","inflation","national_debt_trillion","market_index","consumer_confidence","approval"]);
     if (/(commerce|labor|labour)/.test(r)) return new Set(["unemployment","gdp_growth","consumer_confidence","market_index","approval"]);
     if (/(energy|interior|epa|environment)/.test(r)) return new Set(["gdp_growth","inflation","market_index","approval"]);
@@ -4036,6 +4069,26 @@ async function militaryAction(supabase: any, payload: any) {
   }
 
   // ---- HOSTILE / OFFENSIVE ACTION ----
+  // Military loyalty gate: low loyalty = chance of orders being refused or sabotaged.
+  const loyalty = Number((c.military_stats || {}).loyalty ?? 75);
+  if (loyalty < 35) {
+    const failChance = (35 - loyalty) / 35 * 0.7; // up to 70% at loyalty 0
+    if (Math.random() < failChance) {
+      await supabase.from("military_actions").insert({
+        campaign_id, week, action_type, target, objective, status: "refused",
+        outcome: `ORDER REFUSED — Joint Chiefs declined to execute. Military loyalty critically low (${Math.round(loyalty)}/100). Generals cite "constitutional concerns." This leaked to the press.`,
+      });
+      // Loyalty erodes further when an order is openly defied
+      const mil = { ...(c.military_stats || {}) };
+      mil.loyalty = Math.max(0, loyalty - 3);
+      await supabase.from("campaigns").update({
+        military_stats: mil,
+        approval: clamp(Number(c.approval || 50) - 2, 0, 100),
+      }).eq("id", campaign_id);
+      return { ok: true, war_started: false, refused: true, loyalty: mil.loyalty };
+    }
+  }
+
   await supabase.from("military_actions").insert({
     campaign_id, week, action_type, target, objective, status: "ordered",
   });
@@ -5002,7 +5055,7 @@ Stats: ${JSON.stringify(c.stats)}. Agenda: ${JSON.stringify(c.weekly_agenda)}.`;
 
   // Apply portfolio-bounded stat changes immediately so the UI feels reactive
   const allowedNat = new Set(["approval","consumer_confidence","gdp_growth","inflation","market_index","national_debt_trillion","unemployment"]);
-  const allowedMil = new Set(["readiness","morale","troops_deployed","tanks","combat_aircraft","warships","submarines"]);
+  const allowedMil = new Set(["readiness","morale","loyalty","troops_deployed","tanks","combat_aircraft","warships","submarines"]);
   const stats = { ...(c.stats || {}) };
   const mil = { ...(c.military_stats || {}) };
   let approvalDelta = 0;

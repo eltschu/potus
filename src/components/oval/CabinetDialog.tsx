@@ -145,12 +145,20 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
 
   const pick = async (candId: string) => {
     setBusy(true);
-    const { error } = await supabase.functions.invoke("potus-ai", {
+    const { data, error } = await supabase.functions.invoke("potus-ai", {
       body: { action: "appoint_from_pool", campaign_id: campaign.id, candidate_id: candId },
     });
     setBusy(false);
     if (error) return toast.error(error.message);
-    toast.success("Appointed.");
+    if (data && data.confirmed === false) {
+      const v = data.senate_vote;
+      toast.error(v ? `Senate REJECTED ${v.yea}–${v.nay} (needed ${v.majority_needed}). Pick another.` : (data.message || "Rejected by the Senate."));
+      // Refresh candidate list — rejected pick is burned.
+      openPicker(picker?.role || "");
+      return;
+    }
+    const v = data?.senate_vote;
+    toast.success(v ? `Confirmed by Senate ${v.yea}–${v.nay}.` : "Appointed.");
     setPicker(null); setActive(null); loadMembers();
   };
 
