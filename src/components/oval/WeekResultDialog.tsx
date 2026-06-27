@@ -145,12 +145,20 @@ export const WeekResultDialog = ({ result, week, election, rankings, onClose }: 
               `Analysis: Where the administration stands heading into week ${week + 1}`,
               `On the Hill: lawmakers react to the President's latest moves`,
             ];
-            // One article per paper (3 total). Prefer AI brief, fall back to a headline, then filler.
+            // Fallback body: derive a short summary from narrative_recap / summary so every paper shows article text.
+            const recapSource: string = String(result.narrative_recap || result.summary || "").trim();
+            const recapSentences = recapSource.split(/(?<=[.!?])\s+/).filter(Boolean);
+            const fallbackBody = (i: number) => {
+              if (!recapSentences.length) return `The White House moved through week ${week} with a mix of policy decisions and political maneuvering.`;
+              // Give each paper a different slice so they don't read identically.
+              const start = (i * 2) % Math.max(1, recapSentences.length);
+              return recapSentences.slice(start, start + 2).join(" ") || recapSentences.slice(0, 2).join(" ");
+            };
             const ordered: Paper["key"][] = ["liberal", "center", "right"];
             const articles = ordered.map((slant, i) => {
               const b = findBrief(slant);
               const headline = b?.headline || raw[i] || padFillers[i];
-              const body = b?.body || "";
+              const body = (b?.body && b.body.trim()) ? b.body : fallbackBody(i);
               const paper = PAPERS.find(p => p.key === slant)!;
               return { paper, headline, body };
             });
