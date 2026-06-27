@@ -107,6 +107,20 @@ export const StatsDialog = ({ campaign, onClose }: any) => {
 
   const congItems: Item[] = Object.entries(c).map(([k, v]) => ({ k: k.replace(/_/g, " "), v: String(v), good: null }));
 
+  const social = campaign.mods?.social || null;
+  const socialItems: Item[] = social ? [
+    { k: "Population (M)", dataKey: "population_m", v: Number(social.population_m ?? 333).toFixed(1), good: null },
+    { k: "Pop growth", dataKey: "pop_growth_pct", v: `${Number(social.pop_growth_pct ?? 0.5).toFixed(2)}%`, good: (social.pop_growth_pct ?? 0.5) > 0 },
+    { k: "Birth rate", dataKey: "birth_rate", v: Number(social.birth_rate ?? 11).toFixed(1), good: null },
+    { k: "Homelessness /10k", dataKey: "homelessness_per_10k", v: Number(social.homelessness_per_10k ?? 18).toFixed(1), pct: Math.min(100, (social.homelessness_per_10k ?? 18) * 2), good: (social.homelessness_per_10k ?? 18) < 18 },
+    { k: "Poverty rate", dataKey: "poverty_rate_pct", v: `${Number(social.poverty_rate_pct ?? 11.5).toFixed(1)}%`, pct: Math.min(100, (social.poverty_rate_pct ?? 11.5) * 3), good: (social.poverty_rate_pct ?? 11.5) < 12 },
+    { k: "Violent crime /100k", dataKey: "violent_crime_per_100k", v: Number(social.violent_crime_per_100k ?? 380).toFixed(0), pct: Math.min(100, (social.violent_crime_per_100k ?? 380) / 10), good: (social.violent_crime_per_100k ?? 380) < 380 },
+    ...(social.life_expectancy != null ? [{ k: "Life expectancy", dataKey: "life_expectancy", v: `${Number(social.life_expectancy).toFixed(1)} yr`, good: (social.life_expectancy ?? 78) > 78 } as Item] : []),
+    ...(social.median_income != null ? [{ k: "Median income", dataKey: "median_income", v: `$${Number(social.median_income).toLocaleString()}`, good: null } as Item] : []),
+    ...(social.literacy_pct != null ? [{ k: "Literacy", dataKey: "literacy_pct", v: `${Number(social.literacy_pct).toFixed(1)}%`, pct: social.literacy_pct, good: (social.literacy_pct ?? 90) >= 95 } as Item] : []),
+  ] : [];
+
+
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto p-0 rounded-2xl">
@@ -157,11 +171,17 @@ export const StatsDialog = ({ campaign, onClose }: any) => {
           <div className="p-5 space-y-5">
             <Section title="Economy" icon={LineIcon}>{econ.map(i => <Tile key={i.k} item={i} onClick={() => setSelected(i)} />)}</Section>
             <Section title="Politics" icon={BarChart3}>{pol.map(i => <Tile key={i.k} item={i} onClick={() => setSelected(i)} />)}</Section>
+            {socialItems.length > 0 && (
+              <Section title="Social" icon={BarChart3}>
+                {socialItems.map(i => <Tile key={i.k} item={i} onClick={() => setSelected(i)} />)}
+              </Section>
+            )}
             {congItems.length > 0 && (
               <Section title={`${L.legislature} (baseline)`} icon={Landmark}>
                 {congItems.map(i => <Tile key={i.k} item={i} onClick={() => setSelected(i)} />)}
               </Section>
             )}
+
             <p className="text-[11px] text-center text-muted-foreground italic">Tap any tile to see how it has evolved during your administration.</p>
           </div>
         )}

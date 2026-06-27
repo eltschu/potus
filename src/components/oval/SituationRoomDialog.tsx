@@ -271,7 +271,7 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: an
         </div>
 
         <Tabs defaultValue="report" className="flex-1 overflow-hidden flex flex-col">
-          <TabsList className="mx-4 mt-3 grid grid-cols-5 bg-zinc-900 border border-zinc-800">
+          <TabsList className="mx-4 mt-3 grid grid-cols-6 bg-zinc-900 border border-zinc-800">
             <TabsTrigger value="report" className="data-[state=active]:bg-amber-600/20 data-[state=active]:text-amber-400 text-xs"><Activity className="w-3 h-3 mr-1" />Sitrep</TabsTrigger>
             <TabsTrigger value="map" className="data-[state=active]:bg-amber-600/20 data-[state=active]:text-amber-400 text-xs"><MapIcon className="w-3 h-3 mr-1" />Map</TabsTrigger>
             <TabsTrigger value="conflicts" className="data-[state=active]:bg-red-600/20 data-[state=active]:text-red-400 text-xs relative">
@@ -281,6 +281,7 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: an
               )}
             </TabsTrigger>
             <TabsTrigger value="stats" className="data-[state=active]:bg-amber-600/20 data-[state=active]:text-amber-400 text-xs"><Shield className="w-3 h-3 mr-1" />Forces</TabsTrigger>
+            <TabsTrigger value="nation" className="data-[state=active]:bg-amber-600/20 data-[state=active]:text-amber-400 text-xs"><Flag className="w-3 h-3 mr-1" />Nation</TabsTrigger>
             <TabsTrigger value="chat" className="data-[state=active]:bg-amber-600/20 data-[state=active]:text-amber-400 text-xs"><Radio className="w-3 h-3 mr-1" />Brass</TabsTrigger>
           </TabsList>
 
@@ -387,6 +388,13 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: an
             <NuclearPosture campaign={campaign} mil={mil} onChange={loadAll} />
           </TabsContent>
 
+          {/* NATION — domestic security, regime stability, social barometer */}
+          <TabsContent value="nation" className="flex-1 overflow-y-auto p-4 space-y-4">
+            <NationPanel campaign={campaign} mil={mil} reports={reports} />
+          </TabsContent>
+
+
+
           <TabsContent value="chat" className="flex-1 overflow-hidden flex flex-col">
             <div className="text-[10px] uppercase tracking-widest text-zinc-500 px-4 py-2 border-b border-zinc-800">
               // SecDef · Joint Chiefs · NSA · CIA · FBI · State — secure group channel
@@ -457,6 +465,86 @@ function Stat({ icon: Icon, label, value, accent }: any) {
     </div>
   );
 }
+
+function NationPanel({ campaign, mil, reports }: any) {
+  const stats = campaign.stats || {};
+  const social = campaign.mods?.social || null;
+  const democracy = Math.round(Number(stats.democracy_health ?? 90));
+  const loyalty = Math.round(Number(mil.loyalty ?? 75));
+  const lean = Math.max(-100, Math.min(100, Number(stats.ideology_lean ?? 0)));
+  const leanLabel = lean <= -60 ? "Hard Left" : lean <= -20 ? "Progressive" : lean < 20 ? "Centrist" : lean < 60 ? "Conservative" : "Hard Right";
+  const leanPct = (lean + 100) / 2; // 0..100 from left to right
+  const approval = Math.round(Number(campaign.approval ?? 50));
+  const unrestRisk = Math.max(0, Math.min(100, Math.round((100 - approval) * 0.5 + (100 - democracy) * 0.3 + (100 - loyalty) * 0.2)));
+
+  const intel = (reports || []).slice(0, 3);
+
+  return (
+    <>
+      <div className="text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 pb-1">// domestic security · regime barometer</div>
+      <div className="grid sm:grid-cols-2 gap-3">
+        <Gauge label="Democratic Health" value={democracy} icon={Flag} />
+        <Gauge label="Military Loyalty" value={loyalty} icon={Shield} />
+        <Gauge label="Approval Rating" value={approval} icon={Activity} />
+        <Gauge label="Civil Unrest Risk" value={unrestRisk} icon={AlertTriangle} />
+      </div>
+
+      <div className="bg-zinc-900 border border-zinc-800 rounded p-3">
+        <div className="flex items-center justify-between mb-2">
+          <div className="text-[10px] uppercase tracking-widest text-zinc-500">// ideological drift</div>
+          <div className="text-xs font-bold text-amber-300">{leanLabel} <span className="text-zinc-500 font-normal">({lean > 0 ? "+" : ""}{lean})</span></div>
+        </div>
+        <div className="relative h-2 bg-gradient-to-r from-blue-700 via-zinc-600 to-red-700 rounded overflow-hidden">
+          <div className="absolute top-1/2 -translate-y-1/2 w-1 h-4 bg-white shadow" style={{ left: `${leanPct}%`, transform: `translate(-50%, -50%)` }} />
+        </div>
+        <div className="flex justify-between text-[9px] uppercase tracking-widest text-zinc-500 mt-1">
+          <span>Communist</span><span>Center</span><span>Fascist</span>
+        </div>
+      </div>
+
+      {social && (
+        <>
+          <div className="text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 pb-1 mt-4">// social barometer</div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <Stat icon={Users} label="Population (M)" value={Number(social.population_m ?? 333).toFixed(1)} />
+            <Stat icon={Activity} label="Pop Growth %" value={`${Number(social.pop_growth_pct ?? 0.5).toFixed(2)}%`} />
+            <Stat icon={Activity} label="Birth Rate" value={Number(social.birth_rate ?? 11).toFixed(1)} />
+            <Stat icon={AlertTriangle} label="Homeless /10k" value={Number(social.homelessness_per_10k ?? 18).toFixed(1)} accent="text-orange-400" />
+            <Stat icon={AlertTriangle} label="Poverty %" value={`${Number(social.poverty_rate_pct ?? 11.5).toFixed(1)}%`} accent="text-orange-400" />
+            <Stat icon={Skull} label="Violent Crime /100k" value={Number(social.violent_crime_per_100k ?? 380).toFixed(0)} accent="text-red-400" />
+            {social.life_expectancy != null && <Stat icon={Activity} label="Life Expectancy" value={`${Number(social.life_expectancy).toFixed(1)} yr`} />}
+            {social.median_income != null && <Stat icon={DollarSign} label="Median Income" value={`$${Number(social.median_income).toLocaleString()}`} />}
+            {social.literacy_pct != null && <Stat icon={ClipboardList} label="Literacy %" value={`${Number(social.literacy_pct).toFixed(1)}%`} />}
+          </div>
+          {social.demographics && (
+            <div className="bg-zinc-900 border border-zinc-800 rounded p-3">
+              <div className="text-[10px] uppercase tracking-widest text-zinc-500 mb-2">// demographics</div>
+              <div className="flex flex-wrap gap-2 text-xs">
+                {Object.entries(social.demographics).map(([k, v]: any) => (
+                  <span key={k} className="bg-zinc-800 text-zinc-200 px-2 py-1 rounded border border-zinc-700">
+                    <span className="text-zinc-500 mr-1 capitalize">{k.replace(/_/g, " ")}</span>
+                    <span className="font-bold">{typeof v === "number" ? `${v}%` : String(v)}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      <div className="text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 pb-1 mt-4">// recent domestic intel</div>
+      {intel.length === 0
+        ? <p className="text-xs text-zinc-500 italic">No briefings yet — advance a week.</p>
+        : intel.map((r: any) => (
+            <div key={r.id} className="bg-zinc-900 border border-zinc-800 rounded p-3">
+              <div className="text-[10px] uppercase tracking-widest text-amber-400 mb-1">Week {r.week}</div>
+              <p className="text-xs text-zinc-300 leading-relaxed line-clamp-3">{r.summary}</p>
+            </div>
+          ))}
+    </>
+  );
+}
+
 
 const DEFCON_LEVELS = [
   { level: 5, label: "DEFCON 5", desc: "Normal peacetime readiness", color: "text-emerald-400", bg: "bg-emerald-700" },
