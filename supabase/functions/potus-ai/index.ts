@@ -686,6 +686,17 @@ function campaignCongress(c: any) {
   const legacy = c?.congress || null;
   return { ...defaultCongress(), ...((detail?.dissolved || detailSeats > 0) ? detail : (legacy || {})) };
 }
+function isDemCaucusParty(party: any) {
+  const p = String(party || "");
+  return /dem/i.test(p) && !/republic/i.test(p);
+}
+function partySeatCounts(c: any, cong: any) {
+  const isDem = isDemCaucusParty(c?.party);
+  return {
+    house: Number(cong.player_house ?? cong.party_house ?? cong.house_potus ?? (isDem ? cong.house_dem : cong.house_rep) ?? 0),
+    senate: Number(cong.player_senate ?? cong.party_senate ?? cong.senate_potus ?? (isDem ? cong.senate_dem : cong.senate_rep) ?? 0),
+  };
+}
 // Derive seeded congress from the `congress_support` mod (0–100) and the player's party.
 // 0 = no presence (full opposition), 50 = realistic split, 100 = supermajority.
 function seedCongressFromMods(party?: string | null, mods?: any) {
