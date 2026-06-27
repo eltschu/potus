@@ -137,6 +137,7 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
 
 
         <div className="p-5 space-y-4">
+          <StormCongressGate campaign={campaign} onChange={onChange} />
           {/* Chambers — hemicycle SVG */}
           <div className="grid sm:grid-cols-2 gap-3">
             <ChamberCard name={L.lowerHouse} majority={Math.floor(L.lowerSeats / 2) + 1} dem={houseDem} rep={houseRep} totalSeats={L.lowerSeats} potusParty={campaign.party} />
