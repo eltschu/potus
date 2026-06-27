@@ -46,6 +46,8 @@ type ModFlags = {
   admin_mode?: boolean;
   air_force_one?: boolean;
   hardcore?: boolean;
+  social_stats?: boolean;
+  congress_support?: number; // 0 = no presence, 50 = neutral split, 100 = supermajority
 };
 
 const ISSUES: { key: string; label: string; agree: string; disagree: string }[] = [
