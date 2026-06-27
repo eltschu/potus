@@ -1986,11 +1986,11 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
   const staffStatAgg: Record<string, number> = {};
   const staffMilAgg: Record<string, number> = {};
   const STAFF_STAT_KEYS = new Set(["approval","gdp_growth","gdp_total_trillion","unemployment","inflation","national_debt_trillion","consumer_confidence","market_index"]);
-  const STAFF_MIL_KEYS = new Set(["troops_deployed","tanks","combat_aircraft","warships","submarines","military_satellites","readiness","morale"]);
+  const STAFF_MIL_KEYS = new Set(["troops_deployed","tanks","combat_aircraft","warships","submarines","military_satellites","readiness","morale","loyalty"]);
   // Per-portfolio guardrails: only let secretaries touch keys in their lane.
   const portfolioFor = (role: string): Set<string> => {
     const r = (role || "").toLowerCase();
-    if (/(defense|defence|secdef|joint chief|military)/.test(r)) return new Set(["troops_deployed","tanks","combat_aircraft","warships","submarines","military_satellites","readiness","morale","approval"]);
+    if (/(defense|defence|secdef|joint chief|military)/.test(r)) return new Set(["troops_deployed","tanks","combat_aircraft","warships","submarines","military_satellites","readiness","morale","loyalty","approval"]);
     if (/(treasury|finance)/.test(r)) return new Set(["gdp_growth","gdp_total_trillion","inflation","national_debt_trillion","market_index","consumer_confidence","approval"]);
     if (/(commerce|labor|labour)/.test(r)) return new Set(["unemployment","gdp_growth","consumer_confidence","market_index","approval"]);
     if (/(energy|interior|epa|environment)/.test(r)) return new Set(["gdp_growth","inflation","market_index","approval"]);
