@@ -491,60 +491,6 @@ function ApprovalCard({ label, value }: { label: string; value: number }) {
   );
 }
 
-// HIDDEN — only renders when military loyalty crosses the threshold.
-// No menu reference, no documentation. The player only ever sees this if
-// they've actively been cultivating military loyalty.
-function StormCongressGate({ campaign, onChange }: any) {
-  const [busy, setBusy] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const loyalty = Number((campaign.military_stats || {}).loyalty ?? 75);
-  const approval = Number(campaign.approval ?? 50);
-  const dh = Number((campaign.stats || {}).democracy_health ?? 90);
-  const regime = (campaign.mods || {}).regime;
-  // Three conditions: loyalty >=70, AND (approval <=45 OR democracy_health <=55), AND not already a dictatorship.
-  const meets = loyalty >= 70 && (approval <= 45 || dh <= 55) && regime !== "dictatorship";
-  if (!meets) return null;
-
-  const exec = async () => {
-    setBusy(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: "storm_congress", campaign_id: campaign.id },
-      });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-      if (data.succeeded) toast.success(data.message);
-      else toast.error(data.message);
-      onChange?.();
-      setConfirming(false);
-    } catch (e: any) { toast.error(e.message); }
-    finally { setBusy(false); }
-  };
-
-  return (
-    <div className="relative rounded-lg border-2 border-dashed border-red-900/60 bg-gradient-to-br from-red-950/40 via-zinc-950/60 to-red-950/40 p-3">
-      <div className="absolute top-2 right-2 text-[9px] uppercase tracking-[0.3em] text-red-300/60">— Off the books —</div>
-      <div className="flex items-center gap-3">
-        <AlertTriangle className="w-5 h-5 text-red-400" />
-        <div className="flex-1 min-w-0">
-          <div className="text-sm font-bold text-red-100">The Generals Await Your Word</div>
-          <div className="text-[11px] text-red-200/70">Loyalty {Math.round(loyalty)} · Approval {Math.round(approval)} · Democracy {Math.round(dh)}. They will move on the Capitol if you order it. There is no undoing this.</div>
-        </div>
-        {!confirming ? (
-          <Button size="sm" variant="destructive" onClick={() => setConfirming(true)} disabled={busy}>Give the Order</Button>
-        ) : (
-          <div className="flex gap-1">
-            <Button size="sm" variant="destructive" onClick={exec} disabled={busy}>
-              {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : "Confirm"}
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setConfirming(false)} disabled={busy}>Stand down</Button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export function PartyWhipPanel({ campaign, onChange }: { campaign: any; onChange: () => void | Promise<void> }) {
   const detail = campaign.congress_detail || null;
   const detailSeats = detail ? Number(detail.house_dem || 0) + Number(detail.house_rep || 0) + Number(detail.senate_dem || 0) + Number(detail.senate_rep || 0) : 0;
