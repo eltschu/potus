@@ -2947,7 +2947,45 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       return base;
     })
     .filter((e: any) => e && (e.expires_week ?? 0) > nextWeekNum);
-  const activeEvents = [...carried, ...stamped].slice(-8);
+  // ----- Delayed/consequential events queue (Phase 4) -----
+  const modsObj: any = { ...(c.mods || {}) };
+  const queue: any[] = Array.isArray(modsObj.delayed_events) ? [...modsObj.delayed_events] : [];
+  // 1) Enqueue any AI-scheduled events for the future
+  for (const se of (result.scheduled_events || []) as any[]) {
+    if (!se?.title || !se?.weeks_until) continue;
+    const dueWeek = nextWeekNum + Math.max(2, Math.min(12, Number(se.weeks_until) || 3));
+    queue.push({
+      due_week: dueWeek,
+      title: String(se.title).slice(0, 120),
+      description: String(se.description || "").slice(0, 600),
+      severity: se.severity || "moderate",
+      category: se.category || "national",
+      source: String(se.source || "prior decision").slice(0, 160),
+      scheduled_at_week: week,
+    });
+  }
+  // 2) Pop any events whose due_week has arrived → promote to active events
+  const matured: any[] = [];
+  const remaining: any[] = [];
+  for (const q of queue) {
+    if ((q.due_week || 0) <= nextWeekNum) {
+      matured.push({
+        title: `[Consequence] ${q.title}`,
+        description: `${q.description}\n\nDownstream consequence of: ${q.source} (week ${q.scheduled_at_week}).`,
+        category: q.category || "national",
+        severity: q.severity || "moderate",
+        started_week: nextWeekNum,
+        expires_week: nextWeekNum + (sevTtl[q.severity] ?? 3),
+        delayed_from_week: q.scheduled_at_week,
+        delayed_source: q.source,
+      });
+    } else {
+      remaining.push(q);
+    }
+  }
+  modsObj.delayed_events = remaining.slice(-30);
+  const activeEvents = [...carried, ...stamped, ...matured].slice(-10);
+
 
   // Campaign mode trigger
   let campaign_mode = c.campaign_mode;
