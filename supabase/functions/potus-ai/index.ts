@@ -1840,16 +1840,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
             detail: { type: "string", description: "1-2 sentences in-world" },
             approval_delta: { type: "number" },
           }, required: ["outcome","detail","approval_delta"] } },
-          situation_report: { type: "object", properties: {
-            threat_level: { type: "string", enum: ["calm","moderate","elevated","high","critical"] },
-            summary: { type: "string" },
-            intel_briefs: { type: "array", items: { type: "object", properties: {
-              region: { type: "string" }, headline: { type: "string" }, detail: { type: "string" },
-              severity: { type: "string", enum: ["low","medium","high","critical"] },
-            }, required: ["region","headline","detail","severity"] } },
-            hotspots: { type: "array", items: { type: "string" } },
-            recommended_actions: { type: "array", items: { type: "string" } },
-          }, required: ["threat_level","summary","intel_briefs","hotspots","recommended_actions"] },
+          // situation_report removed — token saver. Sitrep panel deprecated.
           global_rankings: { type: "object", properties: {
             gdp: { type: "array", items: { type: "string" } },
             military_power: { type: "array", items: { type: "string" } },
