@@ -531,6 +531,26 @@ export function PartyWhipPanel({ campaign, onChange }: { campaign: any; onChange
 
   const submitSuggest = async () => {
     if (!mot.trim()) return;
+    // Hidden discoverable: drafting a "repeal the 22nd amendment" bill triggers the constitutional flow.
+    const norm = `${topic} ${mot}`.toLowerCase().replace(/[^a-z0-9 ]+/g, " ");
+    const secretRepeal = /\brepeal\b/.test(norm) && /(22nd|twenty[- ]?second|xxii)\b/.test(norm) && /amendment|term limit/.test(norm);
+    if (secretRepeal && !termsRepealed && !isDictator) {
+      if (!supermajority) { toast.error("You lack the 2/3 supermajority in both chambers. The motion would die on the floor."); return; }
+      setBusy(true);
+      try {
+        const { data, error } = await supabase.functions.invoke("potus-ai", {
+          body: { action: "congress_repeal_term_limits", campaign_id: campaign.id, motivation: mot },
+        });
+        if (error) throw error;
+        if (data?.error) throw new Error(data.error);
+        if (data.status === "ratified") toast.success("22nd Amendment REPEALED — term limits no longer apply.");
+        else toast.error(data.reason || "The amendment failed ratification.");
+        setOpenSuggest(false); setTopic(""); setMot("");
+        await onChange();
+      } catch (e: any) { toast.error(e.message); }
+      finally { setBusy(false); }
+      return;
+    }
     setBusy(true);
     try {
       const body: any = { action: "party_suggest_bill", campaign_id: campaign.id, topic_label: topic, motivation: mot };
@@ -549,6 +569,7 @@ export function PartyWhipPanel({ campaign, onChange }: { campaign: any; onChange
     } catch (e: any) { toast.error(e.message); }
     finally { setBusy(false); }
   };
+
 
   const submitRepeal = async () => {
     if (!repealMot.trim()) return;
