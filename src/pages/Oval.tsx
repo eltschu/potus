@@ -391,7 +391,7 @@ export default function Oval() {
       {openDialog === "stats" && <StatsDialog campaign={campaign} onClose={() => setOpenDialog(null)} />}
       {openDialog === "foreign" && <ForeignDialog campaign={campaign} onClose={() => { setOpenDialog(null); setAutoOpenSender(null); }} autoOpenSender={autoOpenSender} />}
       {openDialog === "history" && <HistoryDialog campaign={campaign} onClose={() => setOpenDialog(null)} />}
-      {openDialog === "situation" && <SituationRoomDialog campaign={campaign} onClose={() => setOpenDialog(null)} />}
+      {openDialog === "situation" && <SituationRoomDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} />}
       {openDialog === "congress" && <CongressDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} />}
       {openDialog === "campaign" && <CampaignDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} />}
       {openDialog === "un" && <UNDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} />}
