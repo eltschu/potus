@@ -3332,7 +3332,137 @@ async function congressVetoBill(supabase: any, payload: any) {
   return { ok: true, status: overridden ? "overridden" : "vetoed", houseOverride, senateOverride, houseThresh, senateThresh };
 }
 
-// ============ CAMPAIGN MODE ============
+// ============ CONSTITUTIONAL AMENDMENT: REPEAL TERM LIMITS ============
+async function congressRepealTermLimits(supabase: any, payload: any) {
+  const { campaign_id, motivation } = payload;
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  if (!c) throw new Error("Campaign not found");
+  const mods: any = { ...(c.mods || {}) };
+  if (mods.term_limits_repealed) return { ok: true, status: "already_repealed" };
+  const cong = { ...defaultCongress(), ...(c.congress_detail || {}) };
+  const party = c.party;
+  const partyHouse = party === "Democratic" ? cong.house_dem : party === "Republican" ? cong.house_rep : 0;
+  const partySenate = party === "Democratic" ? cong.senate_dem : party === "Republican" ? cong.senate_rep : 0;
+  const houseTotal = cong.house_dem + cong.house_rep;
+  const senateTotal = cong.senate_dem + cong.senate_rep;
+  const partyHousePct = partyHouse / Math.max(1, houseTotal);
+  const partySenatePct = partySenate / Math.max(1, senateTotal);
+  // Need ~2/3 supermajority in BOTH chambers for a constitutional amendment.
+  const supermajority = partyHousePct >= 0.66 && partySenatePct >= 0.66;
+  if (!supermajority) {
+    return { ok: false, status: "insufficient_support", reason: `Need 2/3 in both chambers — your party holds ${(partyHousePct*100).toFixed(0)}% House / ${(partySenatePct*100).toFixed(0)}% Senate.` };
+  }
+  const approval = Number(c.approval || 50);
+  const stability = Number(c.party_stability || 70);
+  const motivationQ = Math.min(1, (String(motivation || "").trim().length) / 240);
+  // Base success: weighted by approval + party love + motivation quality.
+  const base = 0.18 + (approval - 40) / 200 + (stability - 50) / 200 + motivationQ * 0.18;
+  const odds = clamp(base, 0.05, 0.85);
+  const passed = Math.random() < odds;
+  if (passed) {
+    mods.term_limits_repealed = true;
+    await supabase.from("campaigns").update({
+      mods,
+      party_stability: clamp(stability - 6, 0, 100),
+      approval: clamp(approval - 3, 0, 100),
+    }).eq("id", campaign_id);
+    // Log as a signed "bill" so it shows in legislative history
+    await supabase.from("bills").insert({
+      campaign_id, week_proposed: c.current_week, week_resolved: c.current_week,
+      title: "Constitutional Amendment — Repeal of Presidential Term Limits",
+      summary: `Joint resolution proposing an amendment repealing the 22nd Amendment, allowing the sitting President to seek additional terms. Ratified by both chambers with the requisite 2/3 supermajority.\n\nPOTUS motivation entered into the record: ${String(motivation || "").slice(0, 600)}`,
+      sponsor: `${c.president_name} (admin proposal)`, sponsor_party: party, topic: "judicial",
+      status: "signed", potus_action: "signed",
+      house_yea: Math.round(houseTotal * 0.7), house_nay: houseTotal - Math.round(houseTotal * 0.7),
+      senate_yea: Math.round(senateTotal * 0.7), senate_nay: senateTotal - Math.round(senateTotal * 0.7),
+      effects: {},
+    });
+    return { ok: true, status: "ratified", odds };
+  }
+  await supabase.from("campaigns").update({
+    party_stability: clamp(stability - 10, 0, 100),
+    approval: clamp(approval - 5, 0, 100),
+  }).eq("id", campaign_id);
+  return { ok: false, status: "rejected", odds };
+}
+
+// ============ PARTY-DRAFTED LEGISLATION (PLAYER SUGGESTS) ============
+async function partySuggestBill(supabase: any, payload: any) {
+  const { campaign_id, topic_label, motivation, create_department } = payload;
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  if (!c) throw new Error("Campaign not found");
+  const cong = { ...defaultCongress(), ...(c.congress_detail || {}) };
+  const party = c.party;
+  const partyHouse = party === "Democratic" ? cong.house_dem : party === "Republican" ? cong.house_rep : 0;
+  const partySenate = party === "Democratic" ? cong.senate_dem : party === "Republican" ? cong.senate_rep : 0;
+  if (partyHouse + partySenate === 0) {
+    return { ok: false, status: "no_party_presence", reason: "Your party has no seats in Congress — you have no caucus to whip." };
+  }
+  const houseTotal = cong.house_dem + cong.house_rep;
+  const senateTotal = cong.senate_dem + cong.senate_rep;
+  const approval = Number(c.approval || 50);
+  const stability = Number(c.party_stability || 70);
+  const potusCongress = Number(cong.potus_congress_approval || 30);
+  // Draft probability — does your caucus actually pick up the pen?
+  const draftOdds = clamp(0.25 + (approval - 40) / 180 + (stability - 50) / 180 + (potusCongress - 30) / 160, 0.05, 0.92);
+  if (Math.random() > draftOdds) {
+    return { ok: false, status: "not_drafted", odds: draftOdds, reason: "Your caucus declined to put your suggestion on the floor this week." };
+  }
+  // Drafted — AI writes the bill text.
+  const dept = create_department && typeof create_department === "object" ? {
+    name: String(create_department.name || "").slice(0, 60),
+    role: String(create_department.role_title || `Secretary of ${create_department.name || "the New Department"}`).slice(0, 80),
+    mission: String(create_department.mission || "").slice(0, 240),
+  } : null;
+  const sys = `Draft a single piece of US legislation a sitting President has personally asked his party in Congress to introduce. Stay realistic, single-page, formal title.`;
+  const userMsg = `Year: ${c.start_year ? c.start_year + Math.floor((c.current_week - 1) / 52) : 2026}. POTUS: ${c.president_name} (${party}).
+Topic / aim: ${topic_label || "general"}
+Motivation from POTUS: ${motivation || "(none recorded)"}
+${dept ? `THIS BILL CREATES A NEW CABINET DEPARTMENT: "${dept.name}" (head: ${dept.role}). Mission: ${dept.mission}` : ""}`;
+  const tool = { type: "function", function: { name: "draft_bill", parameters: {
+    type: "object", properties: {
+      title: { type: "string" },
+      summary: { type: "string", description: "2-3 sentence formal summary." },
+      sponsor: { type: "string", description: "Full name + chamber of party leader sponsor." },
+      topic: { type: "string", enum: ["economy","healthcare","defense","immigration","energy","tech","education","social","foreign_policy","infrastructure","judicial","civil_rights"] },
+      effects: { type: "object", properties: {
+        approval: { type: "number" }, economy: { type: "number" }, party_stability: { type: "number" },
+        congress_approval: { type: "number" }, potus_congress_approval: { type: "number" },
+      } },
+    }, required: ["title","summary","sponsor","topic","effects"],
+  } } };
+  const drafted = await callAI([{ role: "system", content: sys }, { role: "user", content: userMsg }], { tool });
+  // Vote sim — partisan majority drives passage odds.
+  const partyHousePct = partyHouse / Math.max(1, houseTotal);
+  const partySenatePct = partySenate / Math.max(1, senateTotal);
+  const passOddsHouse = clamp(0.15 + partyHousePct * 0.9 + (potusCongress - 30) / 250, 0.05, 0.96);
+  const passOddsSenate = clamp(0.15 + partySenatePct * 0.9 + (potusCongress - 30) / 250, 0.05, 0.96);
+  const hPass = Math.random() < passOddsHouse;
+  const sPass = Math.random() < passOddsSenate;
+  const hYea = hPass ? Math.round(houseTotal * (0.52 + Math.random() * 0.18)) : Math.round(houseTotal * (0.3 + Math.random() * 0.18));
+  const sYea = sPass ? Math.round(senateTotal * (0.52 + Math.random() * 0.18)) : Math.round(senateTotal * (0.3 + Math.random() * 0.18));
+  const passedBoth = hPass && sPass;
+  const status = passedBoth ? "pending_signature" : (hPass ? "failed_senate" : "failed_house");
+  const fx: any = {};
+  for (const k of ["approval","economy","party_stability","congress_approval","potus_congress_approval"]) {
+    const v = Number(drafted?.effects?.[k] || 0);
+    if (v !== 0) fx[k] = Math.max(-8, Math.min(8, v));
+  }
+  // Stash department metadata in effects so sign handler can spawn the cabinet seat.
+  if (dept) fx.__create_department = dept;
+  const { data: inserted } = await supabase.from("bills").insert({
+    campaign_id, week_proposed: c.current_week,
+    week_resolved: passedBoth ? null : c.current_week,
+    title: String(drafted?.title || (dept ? `Establishment of the Department of ${dept.name}` : "POTUS-Backed Reform Act")).slice(0, 200),
+    summary: String(drafted?.summary || motivation || "").slice(0, 800),
+    sponsor: String(drafted?.sponsor || `${party} Leadership`).slice(0, 120),
+    sponsor_party: party, topic: drafted?.topic || "social", status,
+    house_yea: hYea, house_nay: houseTotal - hYea,
+    senate_yea: sYea, senate_nay: senateTotal - sYea,
+    effects: fx,
+  }).select().single();
+  return { ok: true, status, bill: inserted, draftOdds, passOddsHouse, passOddsSenate };
+}
 async function seedCampaignStaff(supabase: any, campaignId: string) {
   const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaignId).single();
   if (!c) throw new Error("Campaign not found");
