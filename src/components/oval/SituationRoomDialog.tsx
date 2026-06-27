@@ -9,7 +9,7 @@ import { Send, Loader2, Crosshair, Shield, Activity, AlertTriangle, Radio, Ancho
 import { toast } from "sonner";
 import { WorldCountryMap } from "./WorldCountryMap";
 import { USStateMap } from "./USStateMap";
-import { PartyWhipPanel } from "./CongressDialog";
+
 import { useIsPremium } from "@/hooks/useIsPremium";
 import { PremiumLockDialog } from "@/components/PremiumLockDialog";
 
