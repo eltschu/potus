@@ -510,15 +510,10 @@ export default function Campaigns() {
               <div className="h-px w-12 bg-gradient-to-l from-transparent to-accent/60" />
             </div>
           </div>
-          <div className="grid sm:grid-cols-3 gap-4">
+          <div className="grid sm:grid-cols-2 gap-4 max-w-3xl mx-auto">
             {[
               { key: "potus", icon: Crown, title: "President", subtitle: "of the United States", desc: "Command the executive branch. Run the world. Win re-election or get crushed.", flag: flagUS, ring: "ring-blue-600/40", badge: null,
                 onClick: () => { setMode("potus"); setParty("Democratic"); setState("California"); setStep("preset"); } },
-              { key: "sec", icon: Briefcase, title: "Cabinet Secretary", subtitle: "serve the president", desc: "Run a department. Survive your boss's agenda — or get sacked on national TV.", flag: sealCabinet, ring: "ring-amber-500/50", badge: !isPremium ? "🔒 PREMIUM" : "SOON",
-                onClick: () => {
-                  if (!isPremium && !isUltimate) { setPremiumLock({ feature: "Cabinet Secretary mode" }); return; }
-                  toast.info("Cabinet Secretary mode coming soon", { description: "This career path is not playable yet — stay tuned." });
-                } },
               { key: "uk", icon: Crown, title: "Prime Minister", subtitle: "of the United Kingdom", desc: "Lead His Majesty's Government from No. 10. Cabinet, Commons, Crown.", flag: flagUK, ring: "ring-rose-700/40", badge: !isUltimate ? "🔒 ULTIMATE" : "SOON",
                 onClick: () => {
                   if (!isUltimate) { setPremiumLock({ feature: "Prime Minister mode", tier: "ultimate" }); return; }
@@ -634,7 +629,22 @@ export default function Campaigns() {
                     </button>
                   );
                 })}
+                {isUltimate && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const name = window.prompt("Name your party (e.g. 'New Patriot Front'). Ideology is set by your stance answers on the next screen.", PARTIES.includes(party) ? "" : party);
+                      if (name && name.trim()) setParty(name.trim().slice(0, 40));
+                    }}
+                    className={`p-3 rounded-lg border-2 text-sm font-semibold transition-all hover:-translate-y-0.5 border-dashed ${!PARTIES.includes(party) ? "bg-gradient-to-br from-amber-500/30 to-amber-700/10 border-amber-500 shadow-md" : "border-amber-500/60 hover:border-amber-500"}`}
+                  >
+                    ✦ {PARTIES.includes(party) ? "Custom Party" : party}
+                  </button>
+                )}
               </div>
+              {!PARTIES.includes(party) && (
+                <p className="text-[11px] text-amber-500 mt-1">Custom party — your ideology will be locked in by your stance answers on the next screen.</p>
+              )}
             </div>
 
             <div>

@@ -952,13 +952,37 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
 
   if (rows.length) await supabase.from("cabinet_members").upsert(rows, { onConflict: "campaign_id,role", ignoreDuplicates: true });
 
-  // Seed initial state_approval bias from chosen values (only if empty).
+  // Seed initial state_approval bias from chosen values + era stability multiplier.
   if (!c.state_approval || Object.keys(c.state_approval).length === 0) {
     const stateApproval = computeValueStateApproval(vp);
+    // Era stability: turbulent years start the country much more unstable nationwide.
+    const startYear = Number((c as any).start_year || 0);
+    let eraDelta = 0;
+    if (startYear >= 1861 && startYear <= 1865) eraDelta = -28;        // Civil War
+    else if (startYear >= 1929 && startYear <= 1939) eraDelta = -18;   // Great Depression
+    else if (startYear >= 1941 && startYear <= 1945) eraDelta = -10;   // WWII home front
+    else if (startYear >= 1968 && startYear <= 1974) eraDelta = -12;   // Vietnam / Watergate
+    else if (startYear >= 2008 && startYear <= 2011) eraDelta = -10;   // Great Recession
+    else if (startYear >= 2020 && startYear <= 2021) eraDelta = -12;   // COVID era
+    if (eraDelta !== 0) {
+      // If no per-state map was generated from values, still nudge a uniform field.
+      const STATES_LIST = ["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","Florida","Georgia","Hawaii","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada","New Hampshire","New Jersey","New Mexico","New York","North Carolina","North Dakota","Ohio","Oklahoma","Oregon","Pennsylvania","Rhode Island","South Carolina","South Dakota","Tennessee","Texas","Utah","Vermont","Virginia","Washington","West Virginia","Wisconsin","Wyoming"];
+      for (const s of STATES_LIST) {
+        const cur = Number(stateApproval[s] ?? 50);
+        stateApproval[s] = Math.max(5, Math.min(95, cur + eraDelta));
+      }
+      // Civil War: Confederate states get an extra dump.
+      if (startYear >= 1861 && startYear <= 1865) {
+        for (const s of ["South Carolina","Mississippi","Florida","Alabama","Georgia","Louisiana","Texas","Virginia","Arkansas","North Carolina","Tennessee"]) {
+          stateApproval[s] = Math.max(3, (stateApproval[s] ?? 30) - 20);
+        }
+      }
+    }
     if (Object.keys(stateApproval).length) {
       await supabase.from("campaigns").update({ state_approval: stateApproval }).eq("id", campaignId);
     }
   }
+
 
   if (!c.military_stats || Object.keys(c.military_stats).length === 0) {
     await supabase.from("campaigns").update({
@@ -1069,6 +1093,55 @@ async function seedWorld(supabase: any, campaignId: string, _historicalContext?:
   }
 
   await supabase.from("campaigns").update(updatePayload).eq("id", campaignId);
+
+  // ============ PRESET-DRIVEN STARTING CONFLICTS / EVENTS ============
+  // Hard-code era-appropriate active wars so historical scenarios feel correct from week 1.
+  try {
+    const pk = (_presetKey || "").toLowerCase();
+    const presetConflicts: any[] = [];
+    const presetEvents: any[] = [];
+    if (pk === "lincoln_61" || (typeof startYear === "number" && startYear === 1861)) {
+      presetConflicts.push({
+        campaign_id: campaignId, enemy: "Confederate States", theater: "American South",
+        status: "escalated", escalation: 85, public_support: 55,
+        us_casualties: 0, enemy_casualties: 0,
+        us_deployed: { troops: 75000, tanks: 0, aircraft: 0, ships: 42, artillery: 220 },
+        enemy_forces: { troops: 60000, tanks: 0, aircraft: 0, ships: 12, artillery: 180 },
+        allies: [], enemy_allies: [],
+        objective: "Preserve the Union; suppress the secessionist rebellion and restore federal authority across the South.",
+      });
+      presetEvents.push({ id: `civilwar_${Date.now()}`, title: "Confederate Forces Fire on Fort Sumter", description: "Open rebellion across the South. Federal arsenals seized, Union loyalists in border states under threat.", severity: "critical" });
+    } else if (pk === "fdr_41" || (typeof startYear === "number" && startYear === 1941)) {
+      presetConflicts.push({
+        campaign_id: campaignId, enemy: "Empire of Japan", theater: "Pacific",
+        status: "escalated", escalation: 90, public_support: 78,
+        us_casualties: 2403, enemy_casualties: 64,
+        us_deployed: { troops: 250000, tanks: 400, aircraft: 1100, ships: 230, artillery: 1800 },
+        enemy_forces: { troops: 1900000, tanks: 1200, aircraft: 2600, ships: 240, artillery: 5400 },
+        allies: ["United Kingdom","Australia","China"], enemy_allies: ["Germany","Italy"],
+        objective: "Defeat the Axis Powers; secure the Pacific and liberate occupied Europe.",
+      });
+    } else if (pk === "lbj_64" || pk === "nixon_69" || (typeof startYear === "number" && startYear >= 1965 && startYear <= 1972)) {
+      presetConflicts.push({
+        campaign_id: campaignId, enemy: "North Vietnam", theater: "Southeast Asia",
+        status: "active", escalation: 70, public_support: 42,
+        us_casualties: 1863, enemy_casualties: 9400,
+        us_deployed: { troops: 184000, tanks: 320, aircraft: 1800, ships: 80, artillery: 900 },
+        enemy_forces: { troops: 290000, tanks: 110, aircraft: 90, ships: 22, artillery: 1200 },
+        allies: ["South Vietnam","South Korea","Australia"], enemy_allies: ["China","Soviet Union"],
+        objective: "Contain communist expansion in Southeast Asia; defend South Vietnam.",
+      });
+    } else if (pk === "bush_01" || (typeof startYear === "number" && startYear >= 2001 && startYear <= 2003)) {
+      presetEvents.push({ id: `wot_${Date.now()}`, title: "September 11 Aftermath", description: "Nation reeling from Al-Qaeda attacks. Pressure to retaliate is overwhelming.", severity: "critical" });
+    }
+    if (presetConflicts.length) await supabase.from("conflicts").insert(presetConflicts);
+    if (presetEvents.length) {
+      const merged = ([...(updatePayload.active_events || []), ...presetEvents]).slice(0, 6);
+      await supabase.from("campaigns").update({ active_events: merged }).eq("id", campaignId);
+    }
+  } catch (e) {
+    console.error("preset_conflicts_seed_failed", e);
+  }
 
   return { ok: true, count: rows.length, custom_applied: !!customScenarioPrompt };
 }
@@ -1566,7 +1639,7 @@ async function advanceWeek(supabase: any, campaignId: string, extraContext?: str
     { data: decisions }, { data: lastResults }, { data: members }, { data: world },
     { data: military }, { data: campActs }, { data: eventResponses }, { data: unbox },
     { data: allConflicts }, { data: pendingConflictEvents }, { data: recentResults },
-    { data: recentBillsResolved },
+    { data: recentBillsResolved }, { data: recentPlayerTweets }, { data: recentAddresses },
   ] = await Promise.all([
     supabase.from("decisions").select("*").eq("campaign_id", campaignId).eq("week", week),
     supabase.from("week_results").select("week, score, summary, events").eq("campaign_id", campaignId).order("week", { ascending: false }).limit(2),
@@ -1582,6 +1655,11 @@ async function advanceWeek(supabase: any, campaignId: string, extraContext?: str
     supabase.from("bills").select("title, summary, status, week_resolved, effects, potus_action")
       .eq("campaign_id", campaignId).neq("status", "pending_signature")
       .order("week_resolved", { ascending: false }).limit(8),
+    supabase.from("tweets").select("week, content").eq("campaign_id", campaignId).eq("author_type", "potus")
+      .order("week", { ascending: false }).limit(6),
+    supabase.from("decisions").select("week, title, details").eq("campaign_id", campaignId)
+      .in("kind", ["address", "statement", "press_conference", "sotu"])
+      .order("week", { ascending: false }).limit(5),
   ]);
 
   // Active wars drive conflict_updates; the full list powers the war-status checklist.
@@ -1718,7 +1796,9 @@ MILITARY_DELTA: ALWAYS populate to reflect ALL US military activity. Negative = 
 CHATS ARE INFLUENTIAL: The RECENT FOREIGN CHAT MEMORY below shows actual conversations the President had with foreign leaders this week. If a leader promised something, threatened something, or was pressured — REFLECT that in their reactions, in joining_actors, in ai_resolutions, and in inbox_messages. The same goes for cabinet chats (digest below).
 SPACE PROGRAM AWARENESS: If a SPACE AGENCY block appears in the user message, treat the space program as a LIVE political force. Generate at least one space-flavored event/headline/inbox roughly every 3-4 weeks when there is an administrator, an active program, or a non-zero annual budget. Possible beats: launch success/failure, milestone, astronaut profile, congressional budget fight, rival nation overtaking, contractor scandal, orbital debris incident, breakthrough, deep-space first. Reference administrator by name. Tie outcomes to the chosen annual budget vs era-realistic levels. Never invent space achievements that are anachronistic for the year. If no space data is provided, do NOT fabricate space milestones.
 ERA AWARENESS: Use the YEAR / TERM start year to keep references era-accurate — leaders, technology, slang, organizations, ongoing geopolitical realities of that decade. No anachronisms (no smartphones in 1962, no USSR after 1991, no Cold War rhetoric in 2010, etc.).
-GAME CONTEXT IS COMPREHENSIVE: You receive STATS, MIL stockpiles, CONGRESS posture, ACTIVE EVENTS, CONFLICTS w/ deployments, WORLD ACTORS, decisions/event responses/military/campaign actions queued by the player, foreign + cabinet chat memory, UN resolutions, treaties, and optional SPACE AGENCY status. Use ALL of it. Reference recent events, ongoing wars, deployed force levels, and player-issued orders by name in headlines, inbox, leader reactions, and the narrative recap. Stat shifts must be traceable to specific things in this context — not generic noise.`;
+GAME CONTEXT IS COMPREHENSIVE: You receive STATS, MIL stockpiles, CONGRESS posture, ACTIVE EVENTS, CONFLICTS w/ deployments, WORLD ACTORS, decisions/event responses/military/campaign actions queued by the player, foreign + cabinet chat memory, UN resolutions, treaties, and optional SPACE AGENCY status. Use ALL of it. Reference recent events, ongoing wars, deployed force levels, and player-issued orders by name in headlines, inbox, leader reactions, and the narrative recap. Stat shifts must be traceable to specific things in this context — not generic noise.
+PRESS PARTISAN SLANT IS MANDATORY (papers_brief): NEVER write neutral-sounding Liberty Tribune or Patriot Post briefs. Liberty Tribune is openly partisan-Democratic (MSNBC/NYT editorial energy): for a Democrat POTUS every brief celebrates and defends, for a Republican POTUS every brief slams. Patriot Post is the mirror (Fox/Breitbart energy): glorifies Republican POTUS, mocks Democrats; treats a Democrat POTUS's every move as scandal/failure. Use POTUS-by-name and party-by-name praise/attacks. National Register stays neutral and factual. NEVER soft-pedal — these are op-ed-style partisan headlines.
+PLAYER STATEMENTS ACKNOWLEDGED: When POTUS posts on X, gives an address, holds a press conference, or makes a statement (listed under RECENT POTUS PUBLIC STATEMENTS), the country HEARD it. Reflect this in: (a) at least 1 inbox message OR leader reaction OR voter quote that quotes/paraphrases the statement, (b) hold POTUS accountable to promises made, (c) targets of attacks react, (d) stat shifts trace back to public reception of the statement.`;
 
   const startYear = (c as any).start_year || 2026;
   const inGameYear = startYear + Math.floor(Math.max(0, ((c.current_week || 1) - 1)) / 52);
@@ -1771,6 +1851,19 @@ RECENT BILLS (signed = now law; vetoed/overridden too — POTUS, staff, press an
     ? "(none yet)"
     : (recentBillsResolved as any[]).map((b: any) => `W${b.week_resolved} ${String(b.status || "").toUpperCase()}${b.potus_action ? ` (${b.potus_action})` : ""}: "${b.title}" — ${(b.summary || "").slice(0, 140)}`).join(" || ")
 }
+
+RECENT POTUS PUBLIC STATEMENTS (X posts, addresses, press confs — the country HEARD these and the AI/leaders/staff MUST acknowledge them where relevant: cite them in inbox messages, leader reactions, headlines, voter quotes. If POTUS promised something, hold them to it. If POTUS attacked someone, that target reacts.):
+POTUS TWEETS (most recent first): ${
+  ((recentPlayerTweets || []) as any[]).length === 0
+    ? "(none)"
+    : (recentPlayerTweets as any[]).map((t: any) => `W${t.week}: "${String(t.content || "").slice(0, 200)}"`).join(" || ")
+}
+POTUS ADDRESSES/STATEMENTS (most recent first): ${
+  ((recentAddresses || []) as any[]).length === 0
+    ? "(none)"
+    : (recentAddresses as any[]).map((d: any) => `W${d.week} ${d.title}: "${String(d.details || "").slice(0, 200)}"`).join(" || ")
+}
+
 
 DO NOT REPEAT — recent event titles (banned): ${bannedTitles.join(" | ") || "(none)"}
 DO NOT REPEAT — recent headlines (banned): ${bannedHeadlines.join(" | ") || "(none)"}
@@ -3450,7 +3543,23 @@ async function partySuggestBill(supabase: any, payload: any) {
     role: String(create_department.role_title || `Secretary of ${create_department.name || "the New Department"}`).slice(0, 80),
     mission: String(create_department.mission || "").slice(0, 240),
   } : null;
-  const sys = `Draft a single piece of US legislation a sitting President has personally asked his party in Congress to introduce. Stay realistic, single-page, formal title.`;
+  // ENFORCE: max ONE department-creation bill per presidential term.
+  if (dept) {
+    const termNum = Number(c.term_number || 1);
+    const mods: any = c.mods || {};
+    const created: any[] = Array.isArray(mods.custom_departments) ? mods.custom_departments : [];
+    const TERM_WEEKS = 208;
+    const termStart = (termNum - 1) * TERM_WEEKS + 1;
+    const termEnd = termNum * TERM_WEEKS;
+    const alreadyThisTerm = created.some((d: any) => {
+      const w = Number(d?.created_week || 0);
+      return w >= termStart && w <= termEnd;
+    });
+    if (alreadyThisTerm) {
+      return { ok: false, status: "dept_cap_reached", reason: "You've already chartered a new Cabinet department this term. Try again next term." };
+    }
+  }
+  const sys = `Draft a single piece of US legislation a sitting President has personally asked his party in Congress to introduce. Stay realistic, single-page, formal title. Effects MAY be negative on some metrics (e.g. a controversial reform may hurt approval even while improving the economy) — be honest about real-world trade-offs.`;
   const userMsg = `Year: ${c.start_year ? c.start_year + Math.floor((c.current_week - 1) / 52) : 2026}. POTUS: ${c.president_name} (${party}).
 Topic / aim: ${topic_label || "general"}
 Motivation from POTUS: ${motivation || "(none recorded)"}
@@ -3468,11 +3577,16 @@ ${dept ? `THIS BILL CREATES A NEW CABINET DEPARTMENT: "${dept.name}" (head: ${de
     }, required: ["title","summary","sponsor","topic","effects"],
   } } };
   const drafted = await callAI([{ role: "system", content: sys }, { role: "user", content: userMsg }], { tool });
-  // Vote sim — partisan majority drives passage odds.
+  // Vote sim — passage requires majority OR a bipartisan coalition.
+  // Bipartisan support depends on potus_congress_approval (cross-aisle goodwill) + party_stability.
   const partyHousePct = partyHouse / Math.max(1, houseTotal);
   const partySenatePct = partySenate / Math.max(1, senateTotal);
-  const passOddsHouse = clamp(0.15 + partyHousePct * 0.9 + (potusCongress - 30) / 250, 0.05, 0.96);
-  const passOddsSenate = clamp(0.15 + partySenatePct * 0.9 + (potusCongress - 30) / 250, 0.05, 0.96);
+  const hasMajorityHouse = partyHousePct >= 0.5;
+  const hasMajoritySenate = partySenatePct >= 0.5;
+  const bipartisanScore = clamp((potusCongress - 35) / 65 + (stability - 60) / 80, -0.4, 0.6); // -0.4..+0.6
+  // If you have majority you're likely to pass; otherwise you need real bipartisan reach.
+  const passOddsHouse = clamp((hasMajorityHouse ? 0.6 : 0.18) + partyHousePct * 0.5 + bipartisanScore * 0.45, 0.04, 0.96);
+  const passOddsSenate = clamp((hasMajoritySenate ? 0.6 : 0.18) + partySenatePct * 0.5 + bipartisanScore * 0.45, 0.04, 0.96);
   const hPass = Math.random() < passOddsHouse;
   const sPass = Math.random() < passOddsSenate;
   const hYea = hPass ? Math.round(houseTotal * (0.52 + Math.random() * 0.18)) : Math.round(houseTotal * (0.3 + Math.random() * 0.18));
