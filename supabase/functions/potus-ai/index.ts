@@ -1094,6 +1094,55 @@ async function seedWorld(supabase: any, campaignId: string, _historicalContext?:
 
   await supabase.from("campaigns").update(updatePayload).eq("id", campaignId);
 
+  // ============ PRESET-DRIVEN STARTING CONFLICTS / EVENTS ============
+  // Hard-code era-appropriate active wars so historical scenarios feel correct from week 1.
+  try {
+    const pk = (_presetKey || "").toLowerCase();
+    const presetConflicts: any[] = [];
+    const presetEvents: any[] = [];
+    if (pk === "lincoln_61" || (typeof startYear === "number" && startYear === 1861)) {
+      presetConflicts.push({
+        campaign_id: campaignId, enemy: "Confederate States", theater: "American South",
+        status: "escalated", escalation: 85, public_support: 55,
+        us_casualties: 0, enemy_casualties: 0,
+        us_deployed: { troops: 75000, tanks: 0, aircraft: 0, ships: 42, artillery: 220 },
+        enemy_forces: { troops: 60000, tanks: 0, aircraft: 0, ships: 12, artillery: 180 },
+        allies: [], enemy_allies: [],
+        objective: "Preserve the Union; suppress the secessionist rebellion and restore federal authority across the South.",
+      });
+      presetEvents.push({ id: `civilwar_${Date.now()}`, title: "Confederate Forces Fire on Fort Sumter", description: "Open rebellion across the South. Federal arsenals seized, Union loyalists in border states under threat.", severity: "critical" });
+    } else if (pk === "fdr_41" || (typeof startYear === "number" && startYear === 1941)) {
+      presetConflicts.push({
+        campaign_id: campaignId, enemy: "Empire of Japan", theater: "Pacific",
+        status: "escalated", escalation: 90, public_support: 78,
+        us_casualties: 2403, enemy_casualties: 64,
+        us_deployed: { troops: 250000, tanks: 400, aircraft: 1100, ships: 230, artillery: 1800 },
+        enemy_forces: { troops: 1900000, tanks: 1200, aircraft: 2600, ships: 240, artillery: 5400 },
+        allies: ["United Kingdom","Australia","China"], enemy_allies: ["Germany","Italy"],
+        objective: "Defeat the Axis Powers; secure the Pacific and liberate occupied Europe.",
+      });
+    } else if (pk === "lbj_64" || pk === "nixon_69" || (typeof startYear === "number" && startYear >= 1965 && startYear <= 1972)) {
+      presetConflicts.push({
+        campaign_id: campaignId, enemy: "North Vietnam", theater: "Southeast Asia",
+        status: "active", escalation: 70, public_support: 42,
+        us_casualties: 1863, enemy_casualties: 9400,
+        us_deployed: { troops: 184000, tanks: 320, aircraft: 1800, ships: 80, artillery: 900 },
+        enemy_forces: { troops: 290000, tanks: 110, aircraft: 90, ships: 22, artillery: 1200 },
+        allies: ["South Vietnam","South Korea","Australia"], enemy_allies: ["China","Soviet Union"],
+        objective: "Contain communist expansion in Southeast Asia; defend South Vietnam.",
+      });
+    } else if (pk === "bush_01" || (typeof startYear === "number" && startYear >= 2001 && startYear <= 2003)) {
+      presetEvents.push({ id: `wot_${Date.now()}`, title: "September 11 Aftermath", description: "Nation reeling from Al-Qaeda attacks. Pressure to retaliate is overwhelming.", severity: "critical" });
+    }
+    if (presetConflicts.length) await supabase.from("conflicts").insert(presetConflicts);
+    if (presetEvents.length) {
+      const merged = ([...(updatePayload.active_events || []), ...presetEvents]).slice(0, 6);
+      await supabase.from("campaigns").update({ active_events: merged }).eq("id", campaignId);
+    }
+  } catch (e) {
+    console.error("preset_conflicts_seed_failed", e);
+  }
+
   return { ok: true, count: rows.length, custom_applied: !!customScenarioPrompt };
 }
 
