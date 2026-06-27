@@ -44,7 +44,7 @@ function fillFor(v: number | undefined): string {
   return "hsl(var(--destructive) / 1)";
 }
 
-export const USStateMap = ({ stateApproval, fallbackApproval }: { stateApproval: Record<string, number>; fallbackApproval?: number }) => {
+export const USStateMap = ({ stateApproval, fallbackApproval, onSelect }: { stateApproval: Record<string, number>; fallbackApproval?: number; onSelect?: (abbr: string, name: string, value: number) => void }) => {
   // Guarantee every state has a value so the map is never blank.
   // If the AI didn't return per-state data, synthesize from overall approval
   // with small deterministic per-state jitter so each state shows a believable shade.
