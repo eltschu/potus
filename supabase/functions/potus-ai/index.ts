@@ -952,13 +952,37 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
 
   if (rows.length) await supabase.from("cabinet_members").upsert(rows, { onConflict: "campaign_id,role", ignoreDuplicates: true });
 
-  // Seed initial state_approval bias from chosen values (only if empty).
+  // Seed initial state_approval bias from chosen values + era stability multiplier.
   if (!c.state_approval || Object.keys(c.state_approval).length === 0) {
     const stateApproval = computeValueStateApproval(vp);
+    // Era stability: turbulent years start the country much more unstable nationwide.
+    const startYear = Number((c as any).start_year || 0);
+    let eraDelta = 0;
+    if (startYear >= 1861 && startYear <= 1865) eraDelta = -28;        // Civil War
+    else if (startYear >= 1929 && startYear <= 1939) eraDelta = -18;   // Great Depression
+    else if (startYear >= 1941 && startYear <= 1945) eraDelta = -10;   // WWII home front
+    else if (startYear >= 1968 && startYear <= 1974) eraDelta = -12;   // Vietnam / Watergate
+    else if (startYear >= 2008 && startYear <= 2011) eraDelta = -10;   // Great Recession
+    else if (startYear >= 2020 && startYear <= 2021) eraDelta = -12;   // COVID era
+    if (eraDelta !== 0) {
+      // If no per-state map was generated from values, still nudge a uniform field.
+      const STATES_LIST = ["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","Florida","Georgia","Hawaii","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada","New Hampshire","New Jersey","New Mexico","New York","North Carolina","North Dakota","Ohio","Oklahoma","Oregon","Pennsylvania","Rhode Island","South Carolina","South Dakota","Tennessee","Texas","Utah","Vermont","Virginia","Washington","West Virginia","Wisconsin","Wyoming"];
+      for (const s of STATES_LIST) {
+        const cur = Number(stateApproval[s] ?? 50);
+        stateApproval[s] = Math.max(5, Math.min(95, cur + eraDelta));
+      }
+      // Civil War: Confederate states get an extra dump.
+      if (startYear >= 1861 && startYear <= 1865) {
+        for (const s of ["South Carolina","Mississippi","Florida","Alabama","Georgia","Louisiana","Texas","Virginia","Arkansas","North Carolina","Tennessee"]) {
+          stateApproval[s] = Math.max(3, (stateApproval[s] ?? 30) - 20);
+        }
+      }
+    }
     if (Object.keys(stateApproval).length) {
       await supabase.from("campaigns").update({ state_approval: stateApproval }).eq("id", campaignId);
     }
   }
+
 
   if (!c.military_stats || Object.keys(c.military_stats).length === 0) {
     await supabase.from("campaigns").update({
