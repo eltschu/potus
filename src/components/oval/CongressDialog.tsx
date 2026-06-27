@@ -137,7 +137,6 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
 
 
         <div className="p-5 space-y-4">
-          <StormCongressGate campaign={campaign} onChange={onChange} />
           {/* Chambers — hemicycle SVG */}
           <div className="grid sm:grid-cols-2 gap-3">
             <ChamberCard name={L.lowerHouse} majority={Math.floor(L.lowerSeats / 2) + 1} dem={houseDem} rep={houseRep} totalSeats={L.lowerSeats} potusParty={campaign.party} />
@@ -547,8 +546,17 @@ function StormCongressGate({ campaign, onChange }: any) {
 function PartyWhipPanel({ campaign, onChange }: { campaign: any; onChange: () => void | Promise<void> }) {
   const cong = campaign.congress_detail || {};
   const party = campaign.party;
-  const partyHouse = party === "Democratic" ? (cong.house_dem ?? 0) : party === "Republican" ? (cong.house_rep ?? 0) : 0;
-  const partySenate = party === "Democratic" ? (cong.senate_dem ?? 0) : party === "Republican" ? (cong.senate_rep ?? 0) : 0;
+  // Campaign seeding stores the President's caucus in Dem slots for Democratic
+  // presidents and in Rep slots for every non-Dem/custom party. Do NOT exact-
+  // match party names here; presets/custom parties often arrive as variants.
+  const p = String(party || "");
+  const isDem = /dem/i.test(p) && !/republic/i.test(p);
+  const partyHouse = Number(
+    cong.player_house ?? cong.party_house ?? cong.house_potus ?? (isDem ? cong.house_dem : cong.house_rep) ?? 0,
+  );
+  const partySenate = Number(
+    cong.player_senate ?? cong.party_senate ?? cong.senate_potus ?? (isDem ? cong.senate_dem : cong.senate_rep) ?? 0,
+  );
   const houseTotal = (cong.house_dem ?? 213) + (cong.house_rep ?? 222);
   const senateTotal = (cong.senate_dem ?? 47) + (cong.senate_rep ?? 53);
   const hPct = partyHouse / Math.max(1, houseTotal);
