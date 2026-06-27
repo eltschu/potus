@@ -569,6 +569,7 @@ Deno.serve(async (req) => {
       if (action === "storm_congress") return json(await stormCongress(supabase, payload));
       if (action === "congress_repeal_term_limits") return json(await congressRepealTermLimits(supabase, payload));
       if (action === "party_suggest_bill") return json(await partySuggestBill(supabase, payload));
+      if (action === "federal_state_action") return json(await federalStateAction(supabase, payload));
 
       return json({ error: "Unknown action" }, 400);
     });
@@ -2060,38 +2061,14 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
   for (const sa of (result.staff_actions || [])) {
     const member = (members || []).find((m: any) => m.id === sa.member_id);
     if (!member) continue;
-    const { data: cur } = await supabase.from("cabinet_members").select("last_actions, member_tweets, approval, role, name").eq("id", sa.member_id).single();
+    const { data: cur } = await supabase.from("cabinet_members").select("last_actions, approval, role, name").eq("id", sa.member_id).single();
     const newActions = [{ week, action: sa.action }, ...(cur?.last_actions || [])].slice(0, 12);
-    const newTweets = [{ week, content: sa.tweet }, ...(cur?.member_tweets || [])].slice(0, 8);
     const newApproval = clamp((Number(cur?.approval) || 50) + (sa.approval_delta || 0), 0, 100);
+    // Secretaries no longer tweet — sa.tweet is ignored. Their action still affects approval/stats.
     await supabase.from("cabinet_members").update({
-      last_actions: newActions, member_tweets: newTweets, approval: newApproval,
+      last_actions: newActions, approval: newApproval,
     }).eq("id", sa.member_id);
     staffSum += newApproval; staffCount++;
-
-    // Also push the secretary's tweet into the public X feed so it's visible like before.
-    if (sa.tweet && typeof sa.tweet === "string" && sa.tweet.trim()) {
-      try {
-        const surname = (cur?.name || member.name || "").split(/\s+/).pop() || "Sec";
-        const handle = "Sec" + surname.slice(0, 14);
-        const { data: xu } = await supabase
-          .from("x_users")
-          .select("id")
-          .eq("campaign_id", campaignId)
-          .eq("cabinet_member_id", sa.member_id)
-          .maybeSingle();
-        const likes = 30_000 + Math.floor(Math.random() * 470_000);
-        const retweets = Math.floor(likes / (5 + Math.random() * 6));
-        await supabase.from("tweets").insert({
-          campaign_id: campaignId, week,
-          author_handle: "@" + handle,
-          author_name: cur?.name || member.name,
-          author_type: "politician", verified_kind: "gray",
-          x_user_id: xu?.id || null,
-          content: sa.tweet, likes, retweets,
-        });
-      } catch (_e) { /* non-fatal */ }
-    }
 
     // Aggregate the secretary's autonomous stat_impact (filtered by their portfolio)
     if (sa.stat_impact && typeof sa.stat_impact === "object") {
@@ -5770,7 +5747,9 @@ async function weeklyAmbientTweets(supabase: any, campaign_id: string) {
   if ((have?.length ?? 0) > 0) return { ok: true, skipped: true };
 
   // Pick 4 random users; 2 may reference active events, 2 about random life/news.
-  const shuffled = [...users].sort(() => Math.random() - 0.5).slice(0, 3 + Math.floor(Math.random() * 3));
+  // Recurring cast: stable top-15 by id for this campaign so the same faces keep showing up.
+  const cast = [...users].sort((a: any, b: any) => String(a.id).localeCompare(String(b.id))).slice(0, 15);
+  const shuffled = [...cast].sort(() => Math.random() - 0.5).slice(0, 3 + Math.floor(Math.random() * 3));
   const events = (c.active_events || []).slice(0, 3).map((e: any) => `${e.title}: ${(e.summary || "").slice(0,100)}`).join(" | ") || "(no active crisis)";
   const sys = "You write short realistic X/Twitter posts (max 240 chars). Voice MUST match the user's bio/persona — pundits are sharp, news orgs are headline-style, randos can be off-topic, snarky, or about daily life. About half should reference current events, the rest off-topic (sports, weather, food, opinions, memes).";
   const userMsg = `Active US events: ${events}\nWrite one tweet for EACH user below. Match their voice strictly.\n${shuffled.map((u, i) => `${i+1}. @${u.handle} — ${u.display_name} (${u.persona}) — bio: ${u.bio}`).join("\n")}`;
@@ -5890,4 +5869,36 @@ async function stormCongress(supabase: any, payload: any) {
     message: civilWarStarted
       ? "The coup collapsed. Generals split. Civil war has begun. The House is drafting articles of impeachment as you read this."
       : "The coup collapsed. The Capitol held. Impeachment proceedings begin. Your approval is in freefall." };
+}
+
+// === Federal action on a specific state (from Sit Room Nation map) ============
+async function federalStateAction(supabase: any, payload: any) {
+  const { campaign_id, state, kind } = payload || {};
+  if (!campaign_id || !state || !kind) return { error: "campaign_id, state, kind required" };
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).maybeSingle();
+  if (!c) return { error: "campaign not found" };
+  const sa = { ...(c.state_approval || {}) };
+  const cur = Number(sa[state] ?? 50);
+  const stats = { ...(c.stats || {}) };
+  let stateDelta = 0; let approvalDelta = 0; let debtDelta = 0; let unrestNote = "";
+  switch (kind) {
+    case "Deploy National Guard":
+      stateDelta = -3; approvalDelta = -1; unrestNote = "Guard mobilized to restore order."; break;
+    case "Federal Disaster Aid":
+      stateDelta = +6; approvalDelta = +1; debtDelta = +0.04; unrestNote = "Emergency aid disbursed."; break;
+    case "FBI Task Force":
+      stateDelta = +2; approvalDelta = 0; unrestNote = "Federal task force deployed."; break;
+    case "Federal Infrastructure Grant":
+      stateDelta = +4; approvalDelta = +1; debtDelta = +0.08; unrestNote = "Infrastructure grant signed."; break;
+    case "Emergency Declaration":
+      stateDelta = +1; approvalDelta = -2; unrestNote = "Emergency powers invoked — civil-liberty backlash."; break;
+    default: return { error: "unknown action" };
+  }
+  sa[state] = Math.max(0, Math.min(100, Math.round(cur + stateDelta)));
+  if (debtDelta) stats.national_debt_trillion = Number(((stats.national_debt_trillion ?? 34.5) + debtDelta).toFixed(2));
+  const newApproval = Math.max(0, Math.min(100, Math.round((Number(c.approval) || 50) + approvalDelta)));
+  await supabase.from("campaigns").update({
+    state_approval: sa, stats, approval: newApproval,
+  }).eq("id", campaign_id);
+  return { ok: true, state, kind, note: unrestNote, new_state_value: sa[state] };
 }

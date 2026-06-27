@@ -44,7 +44,7 @@ function fillFor(v: number | undefined): string {
   return "hsl(var(--destructive) / 1)";
 }
 
-export const USStateMap = ({ stateApproval, fallbackApproval }: { stateApproval: Record<string, number>; fallbackApproval?: number }) => {
+export const USStateMap = ({ stateApproval, fallbackApproval, onSelect }: { stateApproval: Record<string, number>; fallbackApproval?: number; onSelect?: (abbr: string, name: string, value: number) => void }) => {
   // Guarantee every state has a value so the map is never blank.
   // If the AI didn't return per-state data, synthesize from overall approval
   // with small deterministic per-state jitter so each state shows a believable shade.
@@ -79,9 +79,10 @@ export const USStateMap = ({ stateApproval, fallbackApproval }: { stateApproval:
                   stroke="hsl(220 35% 12%)"
                   strokeWidth={1.1}
                   strokeLinejoin="round"
+                  onClick={() => { if (onSelect && abbr) onSelect(abbr, name, Number.isFinite(val) ? (val as number) : 50); }}
                   style={{
-                    default: { outline: "none" },
-                    hover: { outline: "none", opacity: 0.85 },
+                    default: { outline: "none", cursor: onSelect ? "pointer" : "default" },
+                    hover: { outline: "none", opacity: 0.85, cursor: onSelect ? "pointer" : "default" },
                     pressed: { outline: "none" },
                   }}
                 >

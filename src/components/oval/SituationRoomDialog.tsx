@@ -8,6 +8,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Send, Loader2, Crosshair, Shield, Activity, AlertTriangle, Radio, Anchor, Plane, Skull, Rocket, Users, Truck, Building2, DollarSign, Satellite, ArrowUp, ArrowDown, Swords, Flag, Handshake, Atom, Map as MapIcon, X, Archive, ClipboardList, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { WorldCountryMap } from "./WorldCountryMap";
+import { USStateMap } from "./USStateMap";
 import { useIsPremium } from "@/hooks/useIsPremium";
 import { PremiumLockDialog } from "@/components/PremiumLockDialog";
 
@@ -351,7 +352,7 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: an
 
           {/* NATION — domestic security, regime stability, social barometer */}
           <TabsContent value="nation" className="flex-1 overflow-y-auto p-4 space-y-4">
-            <NationPanel campaign={campaign} mil={mil} reports={reports} />
+            <NationPanel campaign={campaign} mil={mil} reports={reports} onChange={loadAll} />
           </TabsContent>
 
 
@@ -427,22 +428,71 @@ function Stat({ icon: Icon, label, value, accent }: any) {
   );
 }
 
-function NationPanel({ campaign, mil, reports }: any) {
+function NationPanel({ campaign, mil, reports, onChange }: any) {
   const stats = campaign.stats || {};
-  const social = campaign.mods?.social || null;
   const democracy = Math.round(Number(stats.democracy_health ?? 90));
   const loyalty = Math.round(Number(mil.loyalty ?? 75));
   const lean = Math.max(-100, Math.min(100, Number(stats.ideology_lean ?? 0)));
   const leanLabel = lean <= -60 ? "Hard Left" : lean <= -20 ? "Progressive" : lean < 20 ? "Centrist" : lean < 60 ? "Conservative" : "Hard Right";
-  const leanPct = (lean + 100) / 2; // 0..100 from left to right
+  const leanPct = (lean + 100) / 2;
   const approval = Math.round(Number(campaign.approval ?? 50));
   const unrestRisk = Math.max(0, Math.min(100, Math.round((100 - approval) * 0.5 + (100 - democracy) * 0.3 + (100 - loyalty) * 0.2)));
+  const intel = (reports || []).slice(0, 2);
 
-  const intel = (reports || []).slice(0, 3);
+  const [selState, setSelState] = useState<{ ab: string; name: string; val: number } | null>(null);
+  const [bills, setBills] = useState<any[]>([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const loadBills = async () => {
+    const { data } = await supabase.from("bills").select("*")
+      .eq("campaign_id", campaign.id).eq("status", "pending_signature")
+      .order("week_proposed", { ascending: false }).limit(5);
+    setBills(data || []);
+  };
+  useEffect(() => { loadBills(); /* eslint-disable-next-line */ }, [campaign.id]);
+
+  const signOrVeto = async (id: string, sign: boolean) => {
+    setBusyId(id);
+    try {
+      const { data, error } = await supabase.functions.invoke("potus-ai", {
+        body: { action: sign ? "congress_sign_bill" : "congress_veto_bill", campaign_id: campaign.id, bill_id: id },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      toast.success(sign ? "Bill signed into law." : (data.status === "overridden" ? "Veto overridden by Congress." : "Veto held."));
+      await loadBills();
+      onChange?.();
+    } catch (e: any) { toast.error(e.message); }
+    finally { setBusyId(null); }
+  };
+
+  const federalAction = async (kind: string) => {
+    if (!selState) return;
+    setBusyId("fed");
+    try {
+      const { data, error } = await supabase.functions.invoke("potus-ai", {
+        body: { action: "federal_state_action", campaign_id: campaign.id, state: selState.ab, kind },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      toast.success(`${kind} ordered in ${selState.name}.`);
+      setSelState(null);
+      onChange?.();
+    } catch (e: any) { toast.error(e.message || "Action failed."); }
+    finally { setBusyId(null); }
+  };
+
+  const FEDERAL_ACTIONS = [
+    { k: "Deploy National Guard", d: "Restore order. Drops local approval; signals strength." },
+    { k: "Federal Disaster Aid", d: "Emergency aid package. Boosts approval, adds debt." },
+    { k: "FBI Task Force", d: "Crackdown on organized crime / extremism." },
+    { k: "Federal Infrastructure Grant", d: "Long-term goodwill. Costs Treasury." },
+    { k: "Emergency Declaration", d: "Invoke federal control. Polarizing — civil-liberty backlash." },
+  ];
 
   return (
     <>
-      <div className="text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 pb-1">// domestic security · regime barometer</div>
+      <div className="text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 pb-1">// regime barometer</div>
       <div className="grid sm:grid-cols-2 gap-3">
         <Gauge label="Democratic Health" value={democracy} icon={Flag} />
         <Gauge label="Military Loyalty" value={loyalty} icon={Shield} />
@@ -463,35 +513,30 @@ function NationPanel({ campaign, mil, reports }: any) {
         </div>
       </div>
 
-      {social && (
-        <>
-          <div className="text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 pb-1 mt-4">// social barometer</div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            <Stat icon={Users} label="Population (M)" value={Number(social.population_m ?? 333).toFixed(1)} />
-            <Stat icon={Activity} label="Pop Growth %" value={`${Number(social.pop_growth_pct ?? 0.5).toFixed(2)}%`} />
-            <Stat icon={Activity} label="Birth Rate" value={Number(social.birth_rate ?? 11).toFixed(1)} />
-            <Stat icon={AlertTriangle} label="Homeless /10k" value={Number(social.homelessness_per_10k ?? 18).toFixed(1)} accent="text-orange-400" />
-            <Stat icon={AlertTriangle} label="Poverty %" value={`${Number(social.poverty_rate_pct ?? 11.5).toFixed(1)}%`} accent="text-orange-400" />
-            <Stat icon={Skull} label="Violent Crime /100k" value={Number(social.violent_crime_per_100k ?? 380).toFixed(0)} accent="text-red-400" />
-            {social.life_expectancy != null && <Stat icon={Activity} label="Life Expectancy" value={`${Number(social.life_expectancy).toFixed(1)} yr`} />}
-            {social.median_income != null && <Stat icon={DollarSign} label="Median Income" value={`$${Number(social.median_income).toLocaleString()}`} />}
-            {social.literacy_pct != null && <Stat icon={ClipboardList} label="Literacy %" value={`${Number(social.literacy_pct).toFixed(1)}%`} />}
-          </div>
-          {social.demographics && (
-            <div className="bg-zinc-900 border border-zinc-800 rounded p-3">
-              <div className="text-[10px] uppercase tracking-widest text-zinc-500 mb-2">// demographics</div>
-              <div className="flex flex-wrap gap-2 text-xs">
-                {Object.entries(social.demographics).map(([k, v]: any) => (
-                  <span key={k} className="bg-zinc-800 text-zinc-200 px-2 py-1 rounded border border-zinc-700">
-                    <span className="text-zinc-500 mr-1 capitalize">{k.replace(/_/g, " ")}</span>
-                    <span className="font-bold">{typeof v === "number" ? `${v}%` : String(v)}</span>
-                  </span>
-                ))}
-              </div>
+      <div className="text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 pb-1 mt-4">// state control · click a state to order federal action</div>
+      <div className="bg-zinc-900 border border-zinc-800 rounded p-2">
+        <USStateMap
+          stateApproval={campaign.state_approval || {}}
+          fallbackApproval={approval}
+          onSelect={(ab, name, val) => setSelState({ ab, name, val })}
+        />
+      </div>
+
+      <div className="text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 pb-1 mt-4">// bills on your desk</div>
+      {bills.length === 0
+        ? <p className="text-xs text-zinc-500 italic">No bills awaiting signature.</p>
+        : bills.map(b => (
+          <div key={b.id} className="bg-zinc-900 border border-zinc-800 rounded p-3 flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-bold text-amber-300 truncate">{b.title}</div>
+              <div className="text-[11px] text-zinc-400 line-clamp-2">{b.summary}</div>
             </div>
-          )}
-        </>
-      )}
+            <div className="flex gap-1 shrink-0">
+              <Button size="sm" disabled={busyId === b.id} onClick={() => signOrVeto(b.id, true)} className="bg-emerald-700 hover:bg-emerald-600 text-white h-7 text-[11px] px-2">Sign</Button>
+              <Button size="sm" disabled={busyId === b.id} onClick={() => signOrVeto(b.id, false)} variant="destructive" className="h-7 text-[11px] px-2">Veto</Button>
+            </div>
+          </div>
+        ))}
 
       <div className="text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 pb-1 mt-4">// recent domestic intel</div>
       {intel.length === 0
@@ -502,6 +547,24 @@ function NationPanel({ campaign, mil, reports }: any) {
               <p className="text-xs text-zinc-300 leading-relaxed line-clamp-3">{r.summary}</p>
             </div>
           ))}
+
+      {selState && (
+        <Dialog open onOpenChange={() => setSelState(null)}>
+          <DialogContent className="bg-zinc-950 border-zinc-800 text-zinc-100 max-w-sm">
+            <div className="text-[10px] uppercase tracking-widest text-amber-400">// federal action</div>
+            <h3 className="text-lg font-bold tracking-wider">{selState.name} <span className="text-zinc-500 text-xs font-normal">stability {selState.val}</span></h3>
+            <div className="space-y-2">
+              {FEDERAL_ACTIONS.map(a => (
+                <button key={a.k} disabled={busyId === "fed"} onClick={() => federalAction(a.k)}
+                  className="w-full text-left bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded p-2 disabled:opacity-50">
+                  <div className="text-xs font-bold text-amber-300">{a.k}</div>
+                  <div className="text-[11px] text-zinc-400">{a.d}</div>
+                </button>
+              ))}
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </>
   );
 }
