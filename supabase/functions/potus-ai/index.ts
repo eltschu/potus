@@ -942,7 +942,7 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
   if (!c.military_stats || Object.keys(c.military_stats).length === 0) {
     await supabase.from("campaigns").update({
       military_stats: defaultMilStats(),
-      congress_detail: defaultCongress(),
+      congress_detail: seedCongressFromMods(c.party, c.mods),
     }).eq("id", campaignId);
   }
 
