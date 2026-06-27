@@ -525,9 +525,6 @@ export function PartyWhipPanel({ campaign, onChange }: { campaign: any; onChange
   const [deptMission, setDeptMission] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const [openRepeal, setOpenRepeal] = useState(false);
-  const [repealMot, setRepealMot] = useState("");
-  const [repealBusy, setRepealBusy] = useState(false);
 
   const submitSuggest = async () => {
     if (!mot.trim()) return;
