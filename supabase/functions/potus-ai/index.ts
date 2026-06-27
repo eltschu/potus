@@ -3296,10 +3296,27 @@ async function congressSignBill(supabase: any, payload: any) {
   const { data: bill } = await supabase.from("bills").select("*").eq("id", bill_id).eq("campaign_id", campaign_id).single();
   if (!bill) throw new Error("Bill not found");
   if (bill.status !== "pending_signature") throw new Error("Bill is not awaiting signature.");
-  await applyBillEffects(supabase, campaign_id, bill.effects || {});
-  const { data: c } = await supabase.from("campaigns").select("current_week").eq("id", campaign_id).single();
+  const fx = { ...(bill.effects || {}) };
+  const newDept = fx.__create_department;
+  delete fx.__create_department;
+  await applyBillEffects(supabase, campaign_id, fx);
+  const { data: c } = await supabase.from("campaigns").select("current_week, mods").eq("id", campaign_id).single();
+  if (newDept && newDept.name && newDept.role) {
+    const mods: any = { ...(c?.mods || {}) };
+    mods.custom_departments = Array.isArray(mods.custom_departments) ? mods.custom_departments : [];
+    mods.custom_departments.push({ name: newDept.name, role: newDept.role, mission: newDept.mission, created_week: c?.current_week });
+    await supabase.from("campaigns").update({ mods }).eq("id", campaign_id);
+    // Spawn vacant cabinet seat — appears in CabinetDialog appointment pool.
+    await supabase.from("cabinet_members").insert({
+      campaign_id, role: newDept.role, name: "(Vacant)",
+      persona: newDept.mission || "newly chartered department",
+      backstory: `Seat created by act of Congress (${newDept.name}). Awaiting your nominee.`,
+      appointable: true, appointed: false, vacant: true,
+      category: "cabinet", department: null, approval: 0, last_actions: [], member_tweets: [],
+    });
+  }
   await supabase.from("bills").update({ status: "signed", potus_action: "signed", week_resolved: c?.current_week }).eq("id", bill_id);
-  return { ok: true, status: "signed" };
+  return { ok: true, status: "signed", new_department: newDept || null };
 }
 
 async function congressVetoBill(supabase: any, payload: any) {
