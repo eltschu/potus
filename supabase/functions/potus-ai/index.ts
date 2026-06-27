@@ -1860,6 +1860,15 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
             title: { type: "string" }, category: { type: "string", enum: ["national","global","economic","scandal","natural","security"] },
             description: { type: "string" }, severity: { type: "string", enum: ["minor","moderate","major","crisis"] },
           }, required: ["title","category","description","severity"] } },
+          scheduled_events: { type: "array", description: "OPTIONAL. Delayed consequential events to fire in a FUTURE week as a direct downstream consequence of decisions/responses/military/staff actions resolved THIS week. Use sparingly (0-2 per week), and only when an action plausibly takes time to ripen (e.g. a controversial veto -> protest movement 3 weeks later; a covert op -> retaliation 4-6 weeks later; a major bill -> economic blowback or windfall 2-5 weeks later). MUST cite the triggering action in `source`. The event will auto-fire on the scheduled week as a fresh active_event tied back to the original decision.", items: { type: "object", properties: {
+            weeks_until: { type: "integer", minimum: 2, maximum: 12, description: "How many weeks from now this fires" },
+            title: { type: "string" },
+            description: { type: "string" },
+            severity: { type: "string", enum: ["minor","moderate","major","crisis"] },
+            category: { type: "string", enum: ["national","global","economic","scandal","natural","security"] },
+            source: { type: "string", description: "Short label of which decision/response/action triggered it (e.g. 'veto of Border Funding Act', 'Iran covert op')" },
+          }, required: ["weeks_until","title","description","severity","category","source"] } },
+
           // public_tweets removed — Twitter feed is hydrated from cabinet/staff member_tweets to save tokens.
           military_outcomes: { type: "array", items: { type: "string" } },
           new_conflict: { type: "object", description: "Set ONLY if a military action this week escalated into open war (a real shooting conflict). Otherwise omit.", properties: {
@@ -2938,7 +2947,45 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       return base;
     })
     .filter((e: any) => e && (e.expires_week ?? 0) > nextWeekNum);
-  const activeEvents = [...carried, ...stamped].slice(-8);
+  // ----- Delayed/consequential events queue (Phase 4) -----
+  const modsObj: any = { ...(c.mods || {}) };
+  const queue: any[] = Array.isArray(modsObj.delayed_events) ? [...modsObj.delayed_events] : [];
+  // 1) Enqueue any AI-scheduled events for the future
+  for (const se of (result.scheduled_events || []) as any[]) {
+    if (!se?.title || !se?.weeks_until) continue;
+    const dueWeek = nextWeekNum + Math.max(2, Math.min(12, Number(se.weeks_until) || 3));
+    queue.push({
+      due_week: dueWeek,
+      title: String(se.title).slice(0, 120),
+      description: String(se.description || "").slice(0, 600),
+      severity: se.severity || "moderate",
+      category: se.category || "national",
+      source: String(se.source || "prior decision").slice(0, 160),
+      scheduled_at_week: week,
+    });
+  }
+  // 2) Pop any events whose due_week has arrived → promote to active events
+  const matured: any[] = [];
+  const remaining: any[] = [];
+  for (const q of queue) {
+    if ((q.due_week || 0) <= nextWeekNum) {
+      matured.push({
+        title: `[Consequence] ${q.title}`,
+        description: `${q.description}\n\nDownstream consequence of: ${q.source} (week ${q.scheduled_at_week}).`,
+        category: q.category || "national",
+        severity: q.severity || "moderate",
+        started_week: nextWeekNum,
+        expires_week: nextWeekNum + (sevTtl[q.severity] ?? 3),
+        delayed_from_week: q.scheduled_at_week,
+        delayed_source: q.source,
+      });
+    } else {
+      remaining.push(q);
+    }
+  }
+  modsObj.delayed_events = remaining.slice(-30);
+  const activeEvents = [...carried, ...stamped, ...matured].slice(-10);
+
 
   // Campaign mode trigger
   let campaign_mode = c.campaign_mode;
@@ -2973,7 +3020,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     active_events: activeEvents,
     congress_detail: cong, military_stats: mil,
     global_rankings: result.global_rankings || c.global_rankings,
-    campaign_mode, game_status,
+    campaign_mode, game_status, mods: modsObj,
     updated_at: new Date().toISOString(),
   }).eq("id", campaignId);
 
