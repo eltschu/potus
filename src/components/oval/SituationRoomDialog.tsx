@@ -352,7 +352,7 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: an
 
           {/* NATION — domestic security, regime stability, social barometer */}
           <TabsContent value="nation" className="flex-1 overflow-y-auto p-4 space-y-4">
-            <NationPanel campaign={campaign} mil={mil} reports={reports} />
+            <NationPanel campaign={campaign} mil={mil} reports={reports} onChange={loadAll} />
           </TabsContent>
 
 
