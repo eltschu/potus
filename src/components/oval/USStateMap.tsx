@@ -79,9 +79,10 @@ export const USStateMap = ({ stateApproval, fallbackApproval, onSelect }: { stat
                   stroke="hsl(220 35% 12%)"
                   strokeWidth={1.1}
                   strokeLinejoin="round"
+                  onClick={() => { if (onSelect && abbr) onSelect(abbr, name, Number.isFinite(val) ? (val as number) : 50); }}
                   style={{
-                    default: { outline: "none" },
-                    hover: { outline: "none", opacity: 0.85 },
+                    default: { outline: "none", cursor: onSelect ? "pointer" : "default" },
+                    hover: { outline: "none", opacity: 0.85, cursor: onSelect ? "pointer" : "default" },
                     pressed: { outline: "none" },
                   }}
                 >
