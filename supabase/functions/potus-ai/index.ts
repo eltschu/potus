@@ -1184,7 +1184,40 @@ async function appointFromPool(supabase: any, payload: any) {
   if (!cand) throw new Error("Candidate not found");
   const fixed = fixPersonaBackstory(cand);
   const meta = STAFF_DEFS.find(r => r.role === cand.role);
-  const { data: camp } = await supabase.from("campaigns").select("party").eq("id", campaign_id).single();
+  const { data: camp } = await supabase.from("campaigns").select("party, congress_detail, approval, country").eq("id", campaign_id).single();
+
+  // ===== Senate confirmation roll (US only — UK/etc. PM appointments don't need senate confirmation) =====
+  // Cabinet-level + key independent agency roles need Senate confirmation; pure WH staff do not.
+  const NEEDS_CONFIRM = /Secretary|Attorney General|Director|Chairman|Justice|Ambassador|Vice President/i;
+  const needsConfirm = (camp?.country ?? "United States") === "United States" && NEEDS_CONFIRM.test(cand.role);
+  if (needsConfirm) {
+    const cong = camp?.congress_detail || {};
+    const dem = Number(cong.senate_dem ?? 47), rep = Number(cong.senate_rep ?? 53);
+    const total = Math.max(1, dem + rep);
+    const isDem = (camp?.party || "").toLowerCase().includes("dem");
+    const ownSide = isDem ? dem : rep;
+    const oppSide = isDem ? rep : dem;
+    // Own party: 88% yes baseline. Opposition: 18% baseline. Modified by approval and nominee quality.
+    const apprMod = (Number(camp?.approval ?? 50) - 50) / 200; // ±0.25
+    const qualMod = ((Number(cand.expected_approval) || 50) - 50) / 250; // ±0.20
+    const ownProb = Math.max(0.05, Math.min(0.98, 0.88 + apprMod + qualMod));
+    const oppProb = Math.max(0.02, Math.min(0.85, 0.18 + apprMod + qualMod));
+    const yea = Math.round(ownSide * ownProb + oppSide * oppProb);
+    const nay = total - yea;
+    const majority = Math.floor(total / 2) + 1;
+    if (yea < majority) {
+      // Rejected — burn the candidate so player must pick another.
+      await supabase.from("replacement_pool").update({ used: true }).eq("id", candidate_id);
+      return {
+        ok: false,
+        confirmed: false,
+        senate_vote: { yea, nay, majority_needed: majority },
+        message: `${cand.name} REJECTED by the Senate ${yea}–${nay}. Pick another candidate.`,
+      };
+    }
+    // Confirmed — fall through and seat the appointee, with the vote returned.
+    var senateVote = { yea, nay, majority_needed: majority };
+  }
 
   // If a row exists for this role (vacant or filled), UPDATE it so the seat stays in its tab.
   const { data: existing } = await supabase.from("cabinet_members")
@@ -1215,7 +1248,7 @@ async function appointFromPool(supabase: any, payload: any) {
 
   await enrichBackstory(supabase, campaign_id, cand.role, cand.name, fixed.persona, camp?.party, fixed.backstory);
   if (cand.role === "UN Ambassador") await syncUnAmbassadorJson(supabase, campaign_id);
-  return { ok: true };
+  return { ok: true, confirmed: true, senate_vote: typeof senateVote !== "undefined" ? senateVote : null };
 }
 
 
