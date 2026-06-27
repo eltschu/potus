@@ -20,110 +20,70 @@ const STAT_LABELS: Record<string, string> = {
   senate_support: "Senate support",
 };
 
-// Self-made newspaper / network mastheads (no external images)
-const PAPERS = [
+// Three partisan in-game papers: liberal (blue), centrist (gray), right-wing (red).
+type PaperRender = (headline: string, body: string, week: number) => JSX.Element;
+type Paper = { key: "liberal" | "center" | "right"; name: string; render: PaperRender };
+
+const PAPERS: Paper[] = [
   {
-    key: "nyt",
-    name: "The New York Times",
-    render: (headline: string, week: number) => (
-      <article className="bg-white text-black border border-black/20 shadow-md p-5 font-serif">
-        <div className="text-center border-b-4 border-double border-black pb-3 mb-3">
-          <div className="text-4xl sm:text-5xl font-black tracking-tight" style={{ fontFamily: "'Old English Text MT', 'UnifrakturMaguntia', Georgia, serif" }}>
-            The New York Times
+    key: "liberal",
+    name: "Liberty Tribune",
+    render: (headline, body, week) => (
+      <article className="bg-white text-black border border-blue-900/30 shadow-md p-5 font-serif">
+        <div className="text-center border-b-4 border-double border-blue-900 pb-3 mb-3">
+          <div className="text-4xl sm:text-5xl font-black tracking-tight text-blue-900" style={{ fontFamily: "'Old English Text MT', 'UnifrakturMaguntia', Georgia, serif" }}>
+            Liberty Tribune
           </div>
-          <div className="flex justify-between text-[10px] uppercase tracking-widest mt-3 text-black/70">
-            <span>"All the News That's Fit to Print"</span>
-            <span>Week {week} · Late Edition</span>
-            <span>$3.00</span>
+          <div className="flex justify-between text-[10px] uppercase tracking-widest mt-3 text-blue-900/70">
+            <span>"Progress · Justice · The Common Good"</span>
+            <span>Week {week} · Morning Edition</span>
+            <span>$2.00</span>
           </div>
         </div>
         <h4 className="text-xl sm:text-2xl font-bold leading-tight">{headline}</h4>
-        <div className="text-[10px] uppercase tracking-widest text-black/60 mt-2">By Our Washington Bureau</div>
+        {body && <p className="text-sm leading-relaxed mt-2 text-black/80">{body}</p>}
+        <div className="text-[10px] uppercase tracking-widest text-blue-900/60 mt-2">By the Tribune Editorial Desk</div>
       </article>
     ),
   },
   {
-    key: "cnn",
-    name: "CNN",
-    render: (headline: string, week: number) => (
-      <article className="bg-white text-black border border-black/10 shadow-md overflow-hidden">
-        <div className="bg-[#cc0000] text-white px-4 py-3 flex items-center justify-between gap-3">
-          <div className="bg-white text-[#cc0000] font-black italic text-3xl sm:text-4xl px-4 py-1 rounded-sm shadow-inner tracking-tighter" style={{ fontFamily: "'Helvetica Neue', Arial, sans-serif" }}>
-            CNN
+    key: "center",
+    name: "The National Register",
+    render: (headline, body, week) => (
+      <article className="bg-[#fafafa] text-black border border-zinc-400 shadow-md p-5 font-serif">
+        <div className="text-center border-b-2 border-zinc-700 pb-3 mb-3">
+          <div className="text-3xl sm:text-4xl font-black tracking-tight text-zinc-800" style={{ fontFamily: "'Bodoni 72', 'Didot', Georgia, serif" }}>
+            The National Register
           </div>
-          <div className="text-xs uppercase tracking-widest font-bold animate-pulse">● BREAKING NEWS</div>
-        </div>
-        <div className="bg-black text-white px-4 py-1 text-[10px] uppercase tracking-widest font-bold">
-          LIVE · WEEK {week} · POLITICS
-        </div>
-        <div className="p-4">
-          <h4 className="text-lg sm:text-xl font-extrabold leading-tight uppercase">{headline}</h4>
-          <div className="text-[10px] uppercase tracking-widest text-black/60 mt-2 font-semibold">CNN Politics · Reporting from Washington</div>
-        </div>
-      </article>
-    ),
-  },
-  {
-    key: "wapo",
-    name: "The Washington Post",
-    render: (headline: string, week: number) => (
-      <article className="bg-[#fafafa] text-black border border-black/20 shadow-md p-5 font-serif">
-        <div className="text-center border-b-2 border-black pb-3 mb-3">
-          <div className="text-3xl sm:text-4xl font-black tracking-tight" style={{ fontFamily: "'Bodoni 72', 'Didot', Georgia, serif" }}>
-            The Washington Post
-          </div>
-          <div className="text-[10px] italic tracking-wider mt-2 text-black/70">"Democracy Dies in Darkness"</div>
-          <div className="flex justify-between text-[10px] uppercase tracking-widest mt-1 text-black/60">
-            <span>Week {week}</span><span>Capitol Edition</span><span>$2.50</span>
+          <div className="text-[10px] italic tracking-wider mt-2 text-zinc-600">"The Record of Record"</div>
+          <div className="flex justify-between text-[10px] uppercase tracking-widest mt-1 text-zinc-600">
+            <span>Week {week}</span><span>National Edition</span><span>$2.50</span>
           </div>
         </div>
         <h4 className="text-xl sm:text-2xl font-bold leading-tight">{headline}</h4>
-        <div className="text-[10px] uppercase tracking-widest text-black/60 mt-2">By Staff Writer</div>
+        {body && <p className="text-sm leading-relaxed mt-2 text-black/80">{body}</p>}
+        <div className="text-[10px] uppercase tracking-widest text-zinc-600 mt-2">Staff Correspondent · Washington</div>
       </article>
     ),
   },
   {
-    key: "fox",
-    name: "Fox News",
-    render: (headline: string, week: number) => (
-      <article className="bg-white text-black border border-black/10 shadow-md overflow-hidden">
-        <div className="bg-[#003366] text-white px-4 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl sm:text-4xl font-black italic tracking-tighter text-white" style={{ fontFamily: "'Impact', 'Helvetica Neue', sans-serif" }}>FOX</span>
-            <span className="text-xl sm:text-2xl font-bold italic text-white/90 tracking-wide">News</span>
+    key: "right",
+    name: "The Patriot Post",
+    render: (headline, body, week) => (
+      <article className="bg-white text-black border border-red-800/30 shadow-md overflow-hidden">
+        <div className="bg-red-800 text-white px-4 py-3 flex items-center justify-between gap-3">
+          <div className="text-3xl sm:text-4xl font-black italic tracking-tight" style={{ fontFamily: "'Impact', 'Helvetica Neue', sans-serif" }}>
+            THE PATRIOT POST
           </div>
-          <div className="text-xs uppercase tracking-widest font-bold">ALERT · WEEK {week}</div>
+          <div className="text-xs uppercase tracking-widest font-bold">★ Week {week} ★</div>
         </div>
-        <div className="bg-[#cc0000] text-white px-4 py-1 text-[10px] uppercase tracking-widest font-extrabold">
-          FAIR & BALANCED · AMERICA'S NEWSROOM
+        <div className="bg-blue-900 text-white px-4 py-1 text-[10px] uppercase tracking-widest font-extrabold">
+          God · Country · Liberty
         </div>
         <div className="p-4">
           <h4 className="text-lg sm:text-xl font-black leading-tight uppercase">{headline}</h4>
-          <div className="text-[10px] uppercase tracking-widest text-black/60 mt-2 font-semibold">Fox News Politics</div>
-        </div>
-      </article>
-    ),
-  },
-  {
-    key: "bbc",
-    name: "BBC News",
-    render: (headline: string, week: number) => (
-      <article className="bg-white text-black border border-black/10 shadow-md overflow-hidden">
-        <div className="bg-black px-4 py-3 flex items-center gap-2">
-          {["B", "B", "C"].map((l, i) => (
-            <span key={i} className="bg-white text-black font-black text-xl sm:text-2xl px-2.5 py-0.5 tracking-tight" style={{ fontFamily: "'Helvetica Neue', Arial, sans-serif" }}>
-              {l}
-            </span>
-          ))}
-          <span className="text-white font-bold text-lg sm:text-xl ml-2 tracking-tight">NEWS</span>
-          <span className="ml-auto text-white text-xs uppercase tracking-widest font-semibold">US & Canada</span>
-        </div>
-        <div className="bg-[#bb1919] text-white px-4 py-1 text-[10px] uppercase tracking-widest font-bold">
-          Week {week} · Updated moments ago
-        </div>
-        <div className="p-4">
-          <h4 className="text-lg sm:text-xl font-bold leading-tight" style={{ fontFamily: "Georgia, serif" }}>{headline}</h4>
-          <div className="text-[10px] uppercase tracking-widest text-black/60 mt-2">BBC News, Washington</div>
+          {body && <p className="text-sm leading-relaxed mt-2 text-black/80 normal-case font-serif">{body}</p>}
+          <div className="text-[10px] uppercase tracking-widest text-red-800/70 mt-2 font-semibold">Patriot Post · Editorial Desk</div>
         </div>
       </article>
     ),
@@ -176,22 +136,38 @@ export const WeekResultDialog = ({ result, week, election, rankings, onClose }: 
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {step === 0 && (() => {
             const raw: string[] = result.headlines || [];
-            // Always show at least 3 newspapers — pad with generic angle headlines if AI returned fewer.
+            // AI may return papers_brief: [{slant, headline, body}] for the 3 partisan papers.
+            const briefs: Array<{ slant?: string; headline?: string; body?: string }> = Array.isArray(result.papers_brief) ? result.papers_brief : [];
+            const findBrief = (slant: Paper["key"]) => briefs.find(b => (b.slant || "").toLowerCase().startsWith(slant.slice(0, 3)));
+
             const padFillers = [
               `Week ${week} in Washington: White House navigates a packed agenda`,
               `Analysis: Where the administration stands heading into week ${week + 1}`,
               `On the Hill: lawmakers react to the President's latest moves`,
             ];
-            const headlines = raw.length >= 3 ? raw : [...raw, ...padFillers].slice(0, Math.max(3, raw.length));
-            if (headlines.length === 0) {
-              return <p className="text-sm text-muted-foreground italic">The press had nothing to report this week.</p>;
-            }
+            // One article per paper (3 total). Prefer AI brief, fall back to a headline, then filler.
+            const ordered: Paper["key"][] = ["liberal", "center", "right"];
+            const articles = ordered.map((slant, i) => {
+              const b = findBrief(slant);
+              const headline = b?.headline || raw[i] || padFillers[i];
+              const body = b?.body || "";
+              const paper = PAPERS.find(p => p.key === slant)!;
+              return { paper, headline, body };
+            });
             return (
               <div className="space-y-3">
-                {headlines.map((h, i) => {
-                  const p = PAPERS[(i + week) % PAPERS.length];
-                  return <div key={i}>{p.render(h, week)}</div>;
-                })}
+                {articles.map((a, i) => (
+                  <div key={i}>{a.paper.render(a.headline, a.body, week)}</div>
+                ))}
+                {/* Any extra raw headlines beyond 3 still get shown as small ticker items */}
+                {raw.length > 3 && (
+                  <Card className="paper p-3">
+                    <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-2">Also in the press</div>
+                    <ul className="space-y-1 text-sm list-disc pl-5">
+                      {raw.slice(3).map((h, i) => <li key={i}>{h}</li>)}
+                    </ul>
+                  </Card>
+                )}
               </div>
             );
           })()}

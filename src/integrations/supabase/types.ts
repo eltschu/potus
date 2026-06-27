@@ -1304,6 +1304,7 @@ export type Database = {
           id: string
           military_outcomes: Json
           narrative_recap: string | null
+          papers_brief: Json
           score: number
           stat_deltas: Json
           state_approval: Json
@@ -1320,6 +1321,7 @@ export type Database = {
           id?: string
           military_outcomes?: Json
           narrative_recap?: string | null
+          papers_brief?: Json
           score: number
           stat_deltas?: Json
           state_approval?: Json
@@ -1336,6 +1338,7 @@ export type Database = {
           id?: string
           military_outcomes?: Json
           narrative_recap?: string | null
+          papers_brief?: Json
           score?: number
           stat_deltas?: Json
           state_approval?: Json

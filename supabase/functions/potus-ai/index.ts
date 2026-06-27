@@ -1718,6 +1718,11 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
           summary: { type: "string" },
           narrative_recap: { type: "string" },
           headlines: { type: "array", minItems: 4, maxItems: 7, description: "4-7 distinct press headlines covering the week's major beats — mix wire-service, prestige, tabloid, opinion. Never fewer than 4.", items: { type: "string" } },
+          papers_brief: { type: "array", minItems: 3, maxItems: 3, description: "EXACTLY 3 partisan newspaper write-ups summarizing the week: one liberal, one center, one right. Each is 1-3 sentences of news-style prose. The liberal paper is friendlier to a Democratic POTUS and tougher on a Republican one; the right-wing paper is the opposite; the center paper is neutral/analytical. Reference real events from this week.", items: { type: "object", properties: {
+            slant: { type: "string", enum: ["liberal","center","right"] },
+            headline: { type: "string" },
+            body: { type: "string", description: "1-3 sentence article body in news-article style." },
+          }, required: ["slant","headline","body"] } },
           state_approval: { type: "object", description: "Only states whose approval changed >=3pts this week. Omit unchanged states.", additionalProperties: { type: "integer" } },
           key_leader_reactions: { type: "array", description: "4-6 reactions. Always include any country named in events or active conflicts. Use relation_delta -15..+15.", items: { type: "object", properties: {
             actor: { type: "string" }, country_or_org: { type: "string" },
@@ -1869,7 +1874,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
             description: { type: "string", description: "2-3 sentences of resolution text" },
           }, required: ["sponsor","body","title","description"] } },
         },
-        required: ["score","summary","narrative_recap","headlines","staff_actions","stat_deltas","events"],
+        required: ["score","summary","narrative_recap","headlines","papers_brief","staff_actions","stat_deltas","events"],
       },
     },
   };
@@ -1956,6 +1961,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     stat_deltas: result.stat_deltas || {},
     events: result.events || [],
     military_outcomes: result.military_outcomes || [],
+    papers_brief: Array.isArray(result.papers_brief) ? result.papers_brief : [],
   });
 
 
@@ -1996,7 +2002,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
   for (const sa of (result.staff_actions || [])) {
     const member = (members || []).find((m: any) => m.id === sa.member_id);
     if (!member) continue;
-    const { data: cur } = await supabase.from("cabinet_members").select("last_actions, member_tweets, approval, role").eq("id", sa.member_id).single();
+    const { data: cur } = await supabase.from("cabinet_members").select("last_actions, member_tweets, approval, role, name").eq("id", sa.member_id).single();
     const newActions = [{ week, action: sa.action }, ...(cur?.last_actions || [])].slice(0, 12);
     const newTweets = [{ week, content: sa.tweet }, ...(cur?.member_tweets || [])].slice(0, 8);
     const newApproval = clamp((Number(cur?.approval) || 50) + (sa.approval_delta || 0), 0, 100);
@@ -2004,6 +2010,30 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       last_actions: newActions, member_tweets: newTweets, approval: newApproval,
     }).eq("id", sa.member_id);
     staffSum += newApproval; staffCount++;
+
+    // Also push the secretary's tweet into the public X feed so it's visible like before.
+    if (sa.tweet && typeof sa.tweet === "string" && sa.tweet.trim()) {
+      try {
+        const surname = (cur?.name || member.name || "").split(/\s+/).pop() || "Sec";
+        const handle = "Sec" + surname.slice(0, 14);
+        const { data: xu } = await supabase
+          .from("x_users")
+          .select("id")
+          .eq("campaign_id", campaignId)
+          .eq("cabinet_member_id", sa.member_id)
+          .maybeSingle();
+        const likes = 30_000 + Math.floor(Math.random() * 470_000);
+        const retweets = Math.floor(likes / (5 + Math.random() * 6));
+        await supabase.from("tweets").insert({
+          campaign_id: campaignId, week,
+          author_handle: "@" + handle,
+          author_name: cur?.name || member.name,
+          author_type: "politician", verified_kind: "gray",
+          x_user_id: xu?.id || null,
+          content: sa.tweet, likes, retweets,
+        });
+      } catch (_e) { /* non-fatal */ }
+    }
 
     // Aggregate the secretary's autonomous stat_impact (filtered by their portfolio)
     if (sa.stat_impact && typeof sa.stat_impact === "object") {
