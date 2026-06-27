@@ -5002,7 +5002,7 @@ Stats: ${JSON.stringify(c.stats)}. Agenda: ${JSON.stringify(c.weekly_agenda)}.`;
 
   // Apply portfolio-bounded stat changes immediately so the UI feels reactive
   const allowedNat = new Set(["approval","consumer_confidence","gdp_growth","inflation","market_index","national_debt_trillion","unemployment"]);
-  const allowedMil = new Set(["readiness","morale","troops_deployed","tanks","combat_aircraft","warships","submarines"]);
+  const allowedMil = new Set(["readiness","morale","loyalty","troops_deployed","tanks","combat_aircraft","warships","submarines"]);
   const stats = { ...(c.stats || {}) };
   const mil = { ...(c.military_stats || {}) };
   let approvalDelta = 0;
