@@ -18,7 +18,9 @@ const TONE: Record<string, { label: string; cls: string }> = {
 };
 
 export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
-  const cong = campaign.congress_detail || {};
+  const detail = campaign.congress_detail || null;
+  const detailSeats = detail ? Number(detail.house_dem || 0) + Number(detail.house_rep || 0) + Number(detail.senate_dem || 0) + Number(detail.senate_rep || 0) : 0;
+  const cong = detail?.dissolved || detailSeats > 0 ? detail : (campaign.congress || {});
   const L = getLocale(campaign.country);
   const isUK = L.code === "UK";
   const lastSotuWeek: number | null = campaign.last_sotu_week ?? null;
@@ -543,8 +545,10 @@ function StormCongressGate({ campaign, onChange }: any) {
   );
 }
 
-function PartyWhipPanel({ campaign, onChange }: { campaign: any; onChange: () => void | Promise<void> }) {
-  const cong = campaign.congress_detail || {};
+export function PartyWhipPanel({ campaign, onChange }: { campaign: any; onChange: () => void | Promise<void> }) {
+  const detail = campaign.congress_detail || null;
+  const detailSeats = detail ? Number(detail.house_dem || 0) + Number(detail.house_rep || 0) + Number(detail.senate_dem || 0) + Number(detail.senate_rep || 0) : 0;
+  const cong = detail?.dissolved || detailSeats > 0 ? detail : (campaign.congress || {});
   const party = campaign.party;
   // Campaign seeding stores the President's caucus in Dem slots for Democratic
   // presidents and in Rep slots for every non-Dem/custom party. Do NOT exact-
