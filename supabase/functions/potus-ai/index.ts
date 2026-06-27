@@ -1767,7 +1767,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
             congress_approval: { type: "number" }, potus_congress_approval: { type: "number" },
           } },
           military_delta: { type: "object", description: "Aggregate weekly changes to MILITARY STATS. MUST be filled whenever ANY military action is ordered, war activity occurs, or major decisions affect the armed forces (budget cuts, recruitment drives, weapons sales/purchases, training exercises). Equipment deltas are negative when destroyed/sold/decommissioned, positive when produced/purchased.", properties: {
-            readiness: { type: "number" }, morale: { type: "number" }, troops_deployed: { type: "number" },
+            readiness: { type: "number" }, morale: { type: "number" }, loyalty: { type: "number", description: "Military loyalty to the President (0-100). Decreases on purges of generals, attacks on democratic institutions, mass civilian crackdowns; increases on pay raises, defending the brass, joint patriotic events." }, troops_deployed: { type: "number" },
             casualties: { type: "number" }, operations_success_rate: { type: "number" },
             tanks: { type: "number" }, combat_aircraft: { type: "number" },
             warships: { type: "number" }, submarines: { type: "number" },
