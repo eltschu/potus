@@ -47,6 +47,7 @@ type ModFlags = {
   air_force_one?: boolean;
   hardcore?: boolean;
   social_stats?: boolean;
+  space_agency?: boolean;
   congress_support?: number; // 0 = no presence, 50 = neutral split, 100 = supermajority
 };
 
