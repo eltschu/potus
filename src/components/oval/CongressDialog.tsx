@@ -269,10 +269,6 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
             );
           })()}
 
-          <PartyWhipPanel campaign={campaign} onChange={async () => { await loadBills(); onChange?.(); }} />
-
-
-
           {/* SOTU */}
           <div className="seal-border rounded-md p-4">
             <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
