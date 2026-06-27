@@ -8,6 +8,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Send, Loader2, Crosshair, Shield, Activity, AlertTriangle, Radio, Anchor, Plane, Skull, Rocket, Users, Truck, Building2, DollarSign, Satellite, ArrowUp, ArrowDown, Swords, Flag, Handshake, Atom, Map as MapIcon, X, Archive, ClipboardList, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { WorldCountryMap } from "./WorldCountryMap";
+import { USStateMap } from "./USStateMap";
 import { useIsPremium } from "@/hooks/useIsPremium";
 import { PremiumLockDialog } from "@/components/PremiumLockDialog";
 
