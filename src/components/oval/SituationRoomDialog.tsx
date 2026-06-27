@@ -348,6 +348,7 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory }: an
             <div className="grid sm:grid-cols-2 gap-3">
               <Gauge label="Combat Readiness" value={Math.round(mil.readiness ?? 75)} icon={Shield} />
               <Gauge label="Troop Morale" value={Math.round(mil.morale ?? 70)} icon={Activity} />
+              <Gauge label="Military Loyalty" value={Math.round(mil.loyalty ?? 75)} icon={Shield} />
               <Gauge label="Operations Success" value={Math.round(mil.operations_success_rate ?? 75)} icon={Crosshair} />
               <Gauge label="Public Support" value={Math.round(mil.public_support ?? 60)} icon={Radio} />
             </div>
