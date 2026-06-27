@@ -1,71 +1,76 @@
-## 1. Space budget — editable on first open, with consequences
+## Goal
 
-**Where:** `src/components/oval/SpaceAgencyDialog.tsx`, `src/lib/eras.ts`, `supabase/functions/potus-ai/index.ts` (advance_week extra_context).
+Ship every requested system across multiple turns. This plan is the roadmap — each phase is one or more turns. I'll wait for your "go" after each phase before starting the next, so we can verify things work and you can course-correct.
 
-- On first open of the Space Agency in a career (no prior budget set), show a **mandatory setup card** with a slider 1–300 $B (default = `defaultSpaceBudgetBillions(year)`, marked "realistic"). User confirms once; persisted to existing `space_budget_${campaignId}` localStorage + new column on campaigns (`space_budget_billions int`).
-- Subsequent opens: budget is shown read-only with a "Request change for next fiscal year" button (existing flow).
-- New helper `spaceBudgetImpact(billions, year)` returning `{ debtAdd, approvalDelta, headline | null }`:
-  - realistic band = ±50% of `defaultSpaceBudgetBillions`. Inside → no penalty.
-  - way too high (>2× realistic, capped 300) → adds annual `debtAdd` to a new `campaigns.extra_debt_billions` counter, `approvalDelta = -3..-8`, emits headline ("Congress revolts over $XXXB space boondoggle").
-  - way too low (<25% realistic, but >0 when program is active) → `approvalDelta = -2..-4`, headline ("NASA workers furloughed — public outraged").
-  - zero with `spaceProgramAvailable(year)` true → small one-time `-2` approval, no debt.
-- Apply approval delta + push headline on confirm (single SQL update on campaigns).
-- `advance_week` reads `space_budget_billions` already via extra_context; we add the impact summary string so AI knows it's straining the budget.
+## Phase 1 — Bugfixes & quick wins (1 turn)
 
-## 2. Group chats menu (Premium)
+- **Fix secretary tweets**: re-enable cabinet-member tweet generation in `potus-ai/index.ts` and persist to `tweets` table with their `@SecSurname` handle + gov check. Surface them in their X profile (same display as old "Statements" list, just rendered as tweets).
+- **Remove Organizations menu** from Oval; keep UN as-is.
+- **Replace newspapers** in `WeekResultDialog.tsx` with 3 custom mastheads:
+  - **The Liberty Tribune** (blue, liberal)
+  - **The National Register** (grey, center)
+  - **The Patriot Post** (red, right-wing)
+  - Each shows headline + 1–3 sentence article body summarizing the week's actions, with partisan tone keyed off POTUS party (friendly to same-party president, critical to opposite, neutral center). AI returns `{paper, headline, body}` triples.
+- **Reactive weekly approval**: weekly approval delta becomes a function of *this week's* actions + stat deltas only (not cumulative drift). Display the weekly delta prominently.
+- **Delayed event consequences**: add `trigger_week` to events; decisions made in week N can schedule a follow-up event for week N+2 to N+5. Edge function reads pending scheduled events and surfaces them. But certain actions can trigger immediate effect
+- **Rotating banners**: pool of career-themed X banners that rotate based on weeks-in-office.
 
-**Tables (migration):**
-```
-group_chats(id, campaign_id, name, scope 'cabinet'|'foreign', created_at)
-group_chat_members(id, group_chat_id, member_kind 'cabinet'|'world', member_id uuid)
-```
-RLS + GRANT to authenticated/service_role scoped via campaign ownership.
+## Phase 2 — POTUS pfps & presets (1 turn)
 
-`chat_messages` already has `scope` text; we reuse it with `scope = 'group:<group_chat_id>'`.
+- Generate **8 exclusive custom POTUS profile pictures** (premium image gen, presidential portrait style) and wire them into the X picker.
+- Generate **Trump** and **Obama** lookalike pfps for those presets, auto-assigned.
+- Add **Kanye West** preset with realistic staff roster (Yeezy-era execs, music industry, controversial picks).
 
-**UI:** New `src/components/oval/GroupChatsDialog.tsx`.
-- Replaces the inline "Group Chat" button in `CabinetDialog`. The cabinet button on the Oval now opens a **chooser**:
-  - Card list of group chats (Cabinet default always pinned first, non-deletable).
-  - `+` button top-right → modal: name input, segmented selector (Cabinet members | Foreign leaders — foreign tab gated to Ultimate), checkbox list of selectable participants, "Create".
-- Selecting a GC opens a chat surface using AI Elements primitives (Conversation/Message/PromptInput) consistent with existing CabinetDialog look.
-- Premium-gated (locked screen for non-premium when clicking "+" / opening Group Chats menu). Cabinet GC remains free.
+## Phase 3 — Social Stats mod (1 turn)
 
-**Edge function:** extend `cabinet_group_chat` action to accept `group_chat_id`; load members from `group_chat_members` and route to either cabinet-style or world-style group reply. New action `world_group_chat` for foreign-leader GCs (Ultimate).
+- New mod toggle "Social Stats" in campaign mods.
+- Adds stats: homelessness rate, poverty rate, crime index, education index, **population (millions)**, **population growth %**, demographic breakdown (age/race/urban-rural). Stored in `campaign.mods.social_stats`.
+- AI reads/writes these on weekly resolve. New panel in Stats dialog.
+- Add more playable parties (Libertarian, Green, Constitution, Forward, PSL, etc.) with their official colors propagated to election & congress maps.
+- Add **congress party-support slider** in new-game flow (none → supermajority) affecting friendliness, impeachment risk, war-powers compliance.
+- Add **senate confirmation** for new staff appointments (probability based on party balance, nominee profile, scandals).
 
-## 3. Air Force One mod
+## Phase 4 — Dictator path foundation (2 turns)
 
-**New mod toggle** `mods.air_force_one` on campaign creation (Premium-gated card on the mods step in `Campaigns.tsx`).
+Turn A — schema & ideology:
 
-**Schema:** add `campaigns.af1_state jsonb` `{ pending_meeting: { actor_id, mode 'visit'|'invite', requested_week } | null, in_session: { actor_id } | null, used_this_week: bool }`.
+- New columns: `military_loyalty` (0–100), `ideology` (enum: democratic, communist, fascist, theocratic, monarchist…), `regime_type` (democracy/dictatorship), `national_control` (0–100).
+- Staff get `loyalty` + `ideology_alignment` fields.
+- New action category "Pursue Ideology" — push staff/congress to align; over weeks increases pool of aligned hires.
+- Coup logic: if `military_loyalty < 20`, weekly chance of coup ending the game.
 
-**ForeignDialog gating** (`src/components/oval/ForeignDialog.tsx` + WorldCountryMap click handler):
-- When `mod.air_force_one` is on:
-  - Clicking a foreign leader from the map or list **does not open a chat**. Instead opens a "Diplomatic Engagement" sheet with two buttons:
-    - **Travel to [country] aboard AF1** (always succeeds, unless already met this week).
-    - **Invite to White House** (calls AI; if relation < 30 or active war/hostile → decline with snippet; else accept).
-  - Selecting one sets `af1_state.pending_meeting`; submit "Confirm — advance week to meet".
-  - Block any other foreign leader pick that week (disabled state + "Air Force One can only engage one leader per week").
-- On `advance_week` recap: if pending_meeting exists → mark `in_session`, clear pending. Oval auto-pops a special "Aboard Air Force One" / "Oval Meeting" chat dialog (one-shot per week) after recap finishes.
-- Closing the chat clears `in_session` and marks `used_this_week=true`. Next `advance_week` resets the flag.
+Turn B — civilian conflict & storm congress:
 
-When mod is off, foreign chats work exactly as today.
+- "Attack your own country" in war menu → unlocks domestic actions (patrol, suppress, mass arrests).
+- At ≥70% military loyalty, unlock hidden **Storm Congress** action → temporarily disbands congress, mass cabinet resignations, country severs ties, uprising risk spikes → triggers dictatorship transition.
 
-## 4. Ultimate: foreign group chats
+## Phase 5 — Dictator regime mode (2 turns)
 
-- In Group Chats `+` modal, the "Foreign leaders" tab is unlocked only with `isUltimate`.
-- Foreign GCs use new `world_group_chat` action that runs each selected actor through their own persona reply, similar to `cabinetGroupChat`. Bypasses AF1 single-leader-per-week rule (it's diplomacy, not bilateral travel) — but only Ultimate users can create them.
+Turn A — National Security menu:
 
-## Technical details
+- ALWAYS VISIBLE IN SITUATION ROOM BUT LABELED NATIONAL SECURITY WHEN REGULAR AND DICTATOR HAS CONTROL. AND IN CIVIL WAR REMEMBER THAT STATES UNDER ENEMY CONTROL ARENT AVAIL.ON THE CONTROL MAP. Replaces normal Oval flow once you're dictator. US control map (state-by-state control % WITH COLOR ON MAPA), recent news (protests, uprisings).
+- Actions per state: crack down, propaganda, deploy guard, martial law.
+- Control too low → civil war event.
 
-- New migration: `group_chats`, `group_chat_members`, `campaigns.space_budget_billions int`, `campaigns.extra_debt_billions numeric default 0`, `campaigns.af1_state jsonb`. GRANTs + RLS via `campaign_id → owner`.
-- New edge action `world_group_chat` parallel to `cabinetGroupChat`, reading members from `group_chat_members` joined on `world_actors`.
-- New helpers in `src/lib/spaceBudget.ts` (`spaceBudgetImpact`) used by SpaceAgencyDialog and the edge function context block.
-- `useIsPremium`/`useIsUltimate` hooks already exist; reuse for gating.
-- `PremiumLockDialog` reused for the GC `+` button (Premium) and the foreign-tab inside it (Ultimate).
-- Update `Oval.tsx` to listen for `af1_state.in_session` after week advance and auto-open the meeting dialog. Disable map clicks when AF1 mod is on by passing a click interceptor to `WorldCountryMap` / `ForeignDialog`.
+Turn B — Restructure government:
 
-## Out of scope
+- Reopened Congress dialog lets dictator: rename party, choose 1 or 2 chambers, seats per chamber, one-party vs multi-party, ban specific parties. Updates congress visuals.
+- Loyalist hiring pool; staff betrayal logic; orders auto-followed unless control too low.
 
-- No payments work (still deferred per earlier message).
-- AF1 visual cinematics — text-based only: a "✈ En route to Tokyo" splash before the chat opens.
-- No retroactive migration of existing campaigns' space_budget (they keep the localStorage value; first re-open initializes the column).
+## Phase 6 — Civil War system (1–2 turns)
+
+- New `civil_war` table: factions, stockpile splits (not always 50/50 — 30/70, 60/40 possible), territory control.
+- Wars menu shows US civil war map with colored factions.
+- Click state → order assault. Outcomes resolve weekly.
+- Win → restored regime. Lose → game over.
+
+## Technical notes
+
+- **AI prompt size**: we already hit 9608 TPM. Each phase that adds AI context must be additive carefully — I'll prune older context to keep us under 8k tokens.
+- **Migrations**: phases 3, 4, 5, 6 each need at least one migration. I'll bundle related columns into single migrations to minimize approvals.
+- **Secrecy**: dictator/civil-war systems will not appear in any visible help, settings copy, tutorial, or AI-narrated text unless the player has triggered them.
+- **Backward compat**: every new column gets a default so existing campaigns keep working.
+
+## What I need from you
+
+Just reply **"go phase 1"** (or "go phase 2", etc.) when you want me to start each phase. I'll ship → you test → we move on. If something in a later phase changes priority, tell me and I'll reshuffle.
