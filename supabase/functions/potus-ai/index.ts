@@ -4036,6 +4036,26 @@ async function militaryAction(supabase: any, payload: any) {
   }
 
   // ---- HOSTILE / OFFENSIVE ACTION ----
+  // Military loyalty gate: low loyalty = chance of orders being refused or sabotaged.
+  const loyalty = Number((c.military_stats || {}).loyalty ?? 75);
+  if (loyalty < 35) {
+    const failChance = (35 - loyalty) / 35 * 0.7; // up to 70% at loyalty 0
+    if (Math.random() < failChance) {
+      await supabase.from("military_actions").insert({
+        campaign_id, week, action_type, target, objective, status: "refused",
+        outcome: `ORDER REFUSED — Joint Chiefs declined to execute. Military loyalty critically low (${Math.round(loyalty)}/100). Generals cite "constitutional concerns." This leaked to the press.`,
+      });
+      // Loyalty erodes further when an order is openly defied
+      const mil = { ...(c.military_stats || {}) };
+      mil.loyalty = Math.max(0, loyalty - 3);
+      await supabase.from("campaigns").update({
+        military_stats: mil,
+        approval: clamp(Number(c.approval || 50) - 2, 0, 100),
+      }).eq("id", campaign_id);
+      return { ok: true, war_started: false, refused: true, loyalty: mil.loyalty };
+    }
+  }
+
   await supabase.from("military_actions").insert({
     campaign_id, week, action_type, target, objective, status: "ordered",
   });
