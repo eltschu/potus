@@ -3463,6 +3463,8 @@ ${dept ? `THIS BILL CREATES A NEW CABINET DEPARTMENT: "${dept.name}" (head: ${de
   }).select().single();
   return { ok: true, status, bill: inserted, draftOdds, passOddsHouse, passOddsSenate };
 }
+
+// ============ CAMPAIGN MODE ============
 async function seedCampaignStaff(supabase: any, campaignId: string) {
   const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaignId).single();
   if (!c) throw new Error("Campaign not found");
