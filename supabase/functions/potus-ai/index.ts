@@ -567,6 +567,8 @@ Deno.serve(async (req) => {
       if (action === "seed_x_users") return json(await seedXUsers(supabase, payload.campaign_id));
       if (action === "weekly_ambient_tweets") return json(await weeklyAmbientTweets(supabase, payload.campaign_id));
       if (action === "storm_congress") return json(await stormCongress(supabase, payload));
+      if (action === "congress_repeal_term_limits") return json(await congressRepealTermLimits(supabase, payload));
+      if (action === "party_suggest_bill") return json(await partySuggestBill(supabase, payload));
 
       return json({ error: "Unknown action" }, 400);
     });
