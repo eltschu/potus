@@ -1860,6 +1860,15 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
             title: { type: "string" }, category: { type: "string", enum: ["national","global","economic","scandal","natural","security"] },
             description: { type: "string" }, severity: { type: "string", enum: ["minor","moderate","major","crisis"] },
           }, required: ["title","category","description","severity"] } },
+          scheduled_events: { type: "array", description: "OPTIONAL. Delayed consequential events to fire in a FUTURE week as a direct downstream consequence of decisions/responses/military/staff actions resolved THIS week. Use sparingly (0-2 per week), and only when an action plausibly takes time to ripen (e.g. a controversial veto -> protest movement 3 weeks later; a covert op -> retaliation 4-6 weeks later; a major bill -> economic blowback or windfall 2-5 weeks later). MUST cite the triggering action in `source`. The event will auto-fire on the scheduled week as a fresh active_event tied back to the original decision.", items: { type: "object", properties: {
+            weeks_until: { type: "integer", minimum: 2, maximum: 12, description: "How many weeks from now this fires" },
+            title: { type: "string" },
+            description: { type: "string" },
+            severity: { type: "string", enum: ["minor","moderate","major","crisis"] },
+            category: { type: "string", enum: ["national","global","economic","scandal","natural","security"] },
+            source: { type: "string", description: "Short label of which decision/response/action triggered it (e.g. 'veto of Border Funding Act', 'Iran covert op')" },
+          }, required: ["weeks_until","title","description","severity","category","source"] } },
+
           // public_tweets removed — Twitter feed is hydrated from cabinet/staff member_tweets to save tokens.
           military_outcomes: { type: "array", items: { type: "string" } },
           new_conflict: { type: "object", description: "Set ONLY if a military action this week escalated into open war (a real shooting conflict). Otherwise omit.", properties: {
