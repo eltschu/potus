@@ -5758,7 +5758,7 @@ async function seedXUsers(supabase: any, campaign_id: string) {
 
 
   const existingPublic = (existing || []).filter((x: any) => x.ref_kind === "public" || x.ref_kind === "org" || x.ref_kind === "pundit").length;
-  const need = Math.max(0, 220 - existingPublic);
+  const need = Math.max(0, 280 - existingPublic);
 
   // Orgs (gold) — 8
   for (let i = 0; i < Math.min(X_ORGS.length, need); i++) {
