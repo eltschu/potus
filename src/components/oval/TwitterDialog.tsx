@@ -25,24 +25,37 @@ function deriveKind(t: any): string {
 }
 
 // Patriotic POTUS avatar presets (each = DiceBear seed + gradient bg).
-// Patriotic POTUS avatar presets (each = DiceBear seed + gradient bg).
 const POTUS_AVATAR_PRESETS = [
-  { id: "eagle",  seed: "Eagle-1",  bg: "1d4ed8,1e3a8a" },
-  { id: "stars",  seed: "Stars-2",  bg: "b91c1c,7f1d1d" },
-  { id: "liberty",seed: "Liberty-3",bg: "ffffff,e5e7eb" },
-  { id: "capitol",seed: "Capitol-4",bg: "0f172a,1e293b" },
-  { id: "flag",   seed: "Flag-5",   bg: "b91c1c,1d4ed8" },
-  { id: "freedom",seed: "Freedom-6",bg: "f59e0b,b45309" },
+  { id: "eagle",    seed: "Eagle-1",     bg: "1d4ed8,1e3a8a" },
+  { id: "stars",    seed: "Stars-2",     bg: "b91c1c,7f1d1d" },
+  { id: "liberty",  seed: "Liberty-3",   bg: "ffffff,e5e7eb" },
+  { id: "capitol",  seed: "Capitol-4",   bg: "0f172a,1e293b" },
+  { id: "flag",     seed: "Flag-5",      bg: "b91c1c,1d4ed8" },
+  { id: "freedom",  seed: "Freedom-6",   bg: "f59e0b,b45309" },
+  { id: "uncle-sam",seed: "UncleSam-7",  bg: "1e3a8a,b91c1c" },
+  { id: "founder",  seed: "Founder-8",   bg: "78350f,422006" },
+  { id: "patriot",  seed: "Patriot-9",   bg: "0c4a6e,082f49" },
+  { id: "veteran",  seed: "Veteran-10",  bg: "166534,14532d" },
+  { id: "rushmore", seed: "Rushmore-11", bg: "44403c,1c1917" },
+  { id: "midnight", seed: "Midnight-12", bg: "1e1b4b,0f172a" },
+  { id: "sunrise",  seed: "Sunrise-13",  bg: "f59e0b,dc2626" },
+  { id: "marshal",  seed: "Marshal-14",  bg: "7f1d1d,3f0f0f" },
 ];
 
 // Patriotic POTUS-exclusive banner presets (Picsum seeds for distinctive imagery).
 const POTUS_BANNER_PRESETS = [
-  { id: "capitol-dome", label: "Capitol Dome", seed: "potus-capitol-dome-1067" },
-  { id: "flag-wave",    label: "Old Glory",    seed: "potus-american-flag-237" },
-  { id: "wh-lawn",      label: "WH Lawn",      seed: "potus-white-house-1019" },
-  { id: "monument",     label: "Monument",     seed: "potus-washington-mon-152" },
-  { id: "eagle-sky",    label: "Eagle Sky",    seed: "potus-bald-eagle-784" },
-  { id: "stars-night",  label: "Night Stars",  seed: "potus-stars-night-433" },
+  { id: "capitol-dome", label: "Capitol Dome",  seed: "potus-capitol-dome-1067" },
+  { id: "flag-wave",    label: "Old Glory",     seed: "potus-american-flag-237" },
+  { id: "wh-lawn",      label: "WH Lawn",       seed: "potus-white-house-1019" },
+  { id: "monument",     label: "Monument",      seed: "potus-washington-mon-152" },
+  { id: "eagle-sky",    label: "Eagle Sky",     seed: "potus-bald-eagle-784" },
+  { id: "stars-night",  label: "Night Stars",   seed: "potus-stars-night-433" },
+  { id: "mountains",    label: "Purple Mtn.",   seed: "potus-mountain-amber-211" },
+  { id: "plains",       label: "Amber Plains",  seed: "potus-wheat-fields-555" },
+  { id: "harbor",       label: "Liberty Harbor",seed: "potus-liberty-harbor-902" },
+  { id: "memorial",     label: "Lincoln Mem.",  seed: "potus-lincoln-mem-318" },
+  { id: "oval",         label: "Oval Office",   seed: "potus-oval-office-746" },
+  { id: "af1",          label: "Air Force One", seed: "potus-airforce1-688" },
 ];
 
 function potusAvatarUrl(preset: { seed: string; bg: string }) {
