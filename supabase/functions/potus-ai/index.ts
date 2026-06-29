@@ -5666,6 +5666,14 @@ const X_ORGS = [
   { name: "The Onion", handle: "TheOnion", bio: "America's Finest News Source." },
   { name: "AP Politics", handle: "AP_Politics", bio: "Politics coverage from The Associated Press." },
   { name: "WSJ Opinion", handle: "WSJopinion", bio: "Editorial Page of The Wall Street Journal." },
+  { name: "NPR Politics", handle: "nprpolitics", bio: "Coverage of politics and policy from NPR." },
+  { name: "The Atlantic", handle: "TheAtlantic", bio: "Of no party or clique since 1857." },
+  { name: "National Review", handle: "NRO", bio: "Standard-bearer of American conservatism." },
+  { name: "Axios", handle: "axios", bio: "Smart Brevity. News worthy of your time." },
+  { name: "ProPublica", handle: "propublica", bio: "Investigative journalism in the public interest." },
+  { name: "FoxNews", handle: "FoxNews", bio: "Fair. Balanced. Unafraid." },
+  { name: "MSNBC", handle: "MSNBC", bio: "The place for politics." },
+  { name: "CNN Politics", handle: "CNNPolitics", bio: "Political news from CNN." },
 ];
 const X_PUNDIT_NAMES = [
   { name: "Marcus Wendell", handle: "marcuswpolitics", bio: "Political columnist. Three-time Pulitzer finalist. Coffee snob." },
@@ -5674,6 +5682,13 @@ const X_PUNDIT_NAMES = [
   { name: "Reese Vega", handle: "reesev", bio: "Foreign affairs. Was in Kabul; now in DC." },
   { name: "Hannah Klein", handle: "hannahklein", bio: "Economics writer. Markets, monetary policy, vibes." },
   { name: "Jamal Owens", handle: "jamalowens", bio: "Political comedy podcast. Recovering staffer." },
+  { name: "Priya Anand", handle: "priyaanand", bio: "Tech + policy. Ex-FTC. Skeptic by trade." },
+  { name: "Cole Sutherland", handle: "colesuth", bio: "Defense reporter. Pentagon hallway lurker." },
+  { name: "Naomi Park", handle: "naomi_park", bio: "Climate beat. Wildfires, floods, the future." },
+  { name: "Dustin Hayes", handle: "dustinhayes", bio: "Sports-to-politics pipeline. Hot takes, warm heart." },
+  { name: "Liana Cruz", handle: "lianacruz", bio: "Immigration policy. Border to Capitol." },
+  { name: "Brandon Wolf", handle: "brandonwolf", bio: "Court reporter. SCOTUS nerd. Recovering law student." },
+  { name: "Sage Romero", handle: "sageromero", bio: "Polling, demographics, the gap between vibes and data." },
 ];
 
 function pseudoRand(seed: string) {
