@@ -425,7 +425,7 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
           console.log("All Groq keys exhausted, falling back to Lovable AI Gateway");
           const lovModel = opts.fast ? "google/gemini-2.5-flash-lite" : "google/gemini-2.5-flash";
           const lovBody: any = { model: lovModel, messages: chatMessages, temperature };
-          if (opts.max_tokens) lovBody.max_tokens = opts.max_tokens; else lovBody.max_tokens = opts.tool ? 1400 : 900;
+          if (opts.max_tokens) lovBody.max_tokens = opts.max_tokens; else lovBody.max_tokens = opts.tool ? 3000 : 1200;
           if (opts.tool) {
             lovBody.tools = body.tools;
             lovBody.tool_choice = body.tool_choice;
