@@ -323,8 +323,8 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
   const temperature = opts.tool ? 0.4 : 0.8;
   const model = opts.fast ? GROQ_FAST_MODEL : GROQ_MODEL;
   const body: any = { model, messages: chatMessages, temperature };
-  // Default cap to bound latency & cost. Callers that need long output pass explicit max_tokens.
-  body.max_tokens = opts.max_tokens ?? (opts.tool ? 1400 : 900);
+  // Default cap to bound latency & cost. Callers that need large/structured output pass explicit max_tokens.
+  body.max_tokens = opts.max_tokens ?? (opts.tool ? 3000 : 1200);
 
   if (opts.tool) {
     body.tools = [{
