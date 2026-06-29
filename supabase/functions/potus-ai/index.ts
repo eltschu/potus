@@ -323,7 +323,8 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
   const temperature = opts.tool ? 0.4 : 0.8;
   const model = opts.fast ? GROQ_FAST_MODEL : GROQ_MODEL;
   const body: any = { model, messages: chatMessages, temperature };
-  if (opts.max_tokens) body.max_tokens = opts.max_tokens;
+  // Default cap to bound latency & cost. Callers that need large/structured output pass explicit max_tokens.
+  body.max_tokens = opts.max_tokens ?? (opts.tool ? 3000 : 1200);
 
   if (opts.tool) {
     body.tools = [{
@@ -424,7 +425,7 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
           console.log("All Groq keys exhausted, falling back to Lovable AI Gateway");
           const lovModel = opts.fast ? "google/gemini-2.5-flash-lite" : "google/gemini-2.5-flash";
           const lovBody: any = { model: lovModel, messages: chatMessages, temperature };
-          if (opts.max_tokens) lovBody.max_tokens = opts.max_tokens;
+          if (opts.max_tokens) lovBody.max_tokens = opts.max_tokens; else lovBody.max_tokens = opts.tool ? 3000 : 1200;
           if (opts.tool) {
             lovBody.tools = body.tools;
             lovBody.tool_choice = body.tool_choice;
@@ -5666,6 +5667,14 @@ const X_ORGS = [
   { name: "The Onion", handle: "TheOnion", bio: "America's Finest News Source." },
   { name: "AP Politics", handle: "AP_Politics", bio: "Politics coverage from The Associated Press." },
   { name: "WSJ Opinion", handle: "WSJopinion", bio: "Editorial Page of The Wall Street Journal." },
+  { name: "NPR Politics", handle: "nprpolitics", bio: "Coverage of politics and policy from NPR." },
+  { name: "The Atlantic", handle: "TheAtlantic", bio: "Of no party or clique since 1857." },
+  { name: "National Review", handle: "NRO", bio: "Standard-bearer of American conservatism." },
+  { name: "Axios", handle: "axios", bio: "Smart Brevity. News worthy of your time." },
+  { name: "ProPublica", handle: "propublica", bio: "Investigative journalism in the public interest." },
+  { name: "FoxNews", handle: "FoxNews", bio: "Fair. Balanced. Unafraid." },
+  { name: "MSNBC", handle: "MSNBC", bio: "The place for politics." },
+  { name: "CNN Politics", handle: "CNNPolitics", bio: "Political news from CNN." },
 ];
 const X_PUNDIT_NAMES = [
   { name: "Marcus Wendell", handle: "marcuswpolitics", bio: "Political columnist. Three-time Pulitzer finalist. Coffee snob." },
@@ -5674,6 +5683,13 @@ const X_PUNDIT_NAMES = [
   { name: "Reese Vega", handle: "reesev", bio: "Foreign affairs. Was in Kabul; now in DC." },
   { name: "Hannah Klein", handle: "hannahklein", bio: "Economics writer. Markets, monetary policy, vibes." },
   { name: "Jamal Owens", handle: "jamalowens", bio: "Political comedy podcast. Recovering staffer." },
+  { name: "Priya Anand", handle: "priyaanand", bio: "Tech + policy. Ex-FTC. Skeptic by trade." },
+  { name: "Cole Sutherland", handle: "colesuth", bio: "Defense reporter. Pentagon hallway lurker." },
+  { name: "Naomi Park", handle: "naomi_park", bio: "Climate beat. Wildfires, floods, the future." },
+  { name: "Dustin Hayes", handle: "dustinhayes", bio: "Sports-to-politics pipeline. Hot takes, warm heart." },
+  { name: "Liana Cruz", handle: "lianacruz", bio: "Immigration policy. Border to Capitol." },
+  { name: "Brandon Wolf", handle: "brandonwolf", bio: "Court reporter. SCOTUS nerd. Recovering law student." },
+  { name: "Sage Romero", handle: "sageromero", bio: "Polling, demographics, the gap between vibes and data." },
 ];
 
 function pseudoRand(seed: string) {
@@ -5743,7 +5759,7 @@ async function seedXUsers(supabase: any, campaign_id: string) {
 
 
   const existingPublic = (existing || []).filter((x: any) => x.ref_kind === "public" || x.ref_kind === "org" || x.ref_kind === "pundit").length;
-  const need = Math.max(0, 220 - existingPublic);
+  const need = Math.max(0, 280 - existingPublic);
 
   // Orgs (gold) — 8
   for (let i = 0; i < Math.min(X_ORGS.length, need); i++) {

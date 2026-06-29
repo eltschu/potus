@@ -377,7 +377,14 @@ export const ElectionMinigame = ({ campaign, onClose, onChange }: any) => {
                   </div>
                 )}
 
-                <div className="flex gap-2 pt-1">
+                <div className="flex gap-2 pt-1 flex-wrap">
+                  <Button
+                    onClick={() => { setActiveState(null); setDay(d => d + 1); if (day + 1 > maxDays) setDone(true); setLog(l => [`D${day}: Quiet day on the trail`, ...l].slice(0, 8)); }}
+                    variant="outline"
+                    className="bg-white/5 border-white/20 text-white hover:bg-white/10"
+                  >
+                    Rest — skip the day
+                  </Button>
                   <Button onClick={() => setDone(true)} variant="outline" className="bg-white/5 border-white/20 text-white hover:bg-white/10">
                     Call it early — lock in the map
                   </Button>

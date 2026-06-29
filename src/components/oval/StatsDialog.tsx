@@ -11,36 +11,52 @@ const Tile = ({ item, onClick }: { item: Item; onClick: () => void }) => {
   const { k, v, pct, good } = item;
   const Trend = good == null ? Minus : good ? TrendingUp : TrendingDown;
   const trendCls = good == null ? "text-muted-foreground" : good ? "text-success" : "text-destructive";
+  const tileEdge = good == null ? "hover:border-accent" : good ? "hover:border-success" : "hover:border-destructive";
   return (
     <button
       onClick={onClick}
-      className="relative bg-card border border-border rounded-xl p-3 overflow-hidden group hover:shadow-presidential hover:border-accent transition-all hover:-translate-y-0.5 text-left animate-fade-in"
+      className={`relative bg-card border border-border rounded-xl p-3 overflow-hidden group hover:shadow-presidential ${tileEdge} transition-all hover:-translate-y-0.5 text-left animate-fade-in`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold leading-tight">{k}</div>
-        <Trend className={`w-3.5 h-3.5 shrink-0 ${trendCls}`} />
+        <span className={`inline-flex items-center justify-center w-5 h-5 rounded-full ${good == null ? "bg-muted" : good ? "bg-success/15" : "bg-destructive/15"}`}>
+          <Trend className={`w-3 h-3 shrink-0 ${trendCls}`} />
+        </span>
       </div>
-      <div className="serif text-xl font-bold mt-1">{v}</div>
+      <div className="serif text-xl font-bold mt-1 tabular-nums">{v}</div>
       {pct != null && (
-        <div className="h-1 bg-muted rounded overflow-hidden mt-2">
-          <div className={`h-full transition-all ${good == null ? "bg-muted-foreground/50" : good ? "bg-success" : "bg-destructive"}`} style={{ width: `${Math.max(2, Math.min(100, pct))}%` }} />
+        <div className="h-1.5 bg-muted rounded-full overflow-hidden mt-2">
+          <div className={`h-full transition-all rounded-full ${good == null ? "bg-muted-foreground/50" : good ? "bg-success" : "bg-destructive"}`} style={{ width: `${Math.max(2, Math.min(100, pct))}%` }} />
         </div>
       )}
-      <div className="absolute bottom-1 right-2 text-[9px] uppercase tracking-wider text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">📈 chart</div>
+      <div className="absolute bottom-1 right-2 text-[9px] uppercase tracking-wider text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">tap →</div>
     </button>
   );
 };
 
-const Section = ({ title, icon: Icon, children }: any) => (
-  <section className="space-y-2">
-    <div className="flex items-center gap-2 px-1">
-      <Icon className="w-3.5 h-3.5 text-accent" />
-      <h3 className="text-[11px] uppercase tracking-[0.25em] font-bold text-muted-foreground">{title}</h3>
-      <div className="flex-1 h-px bg-border" />
-    </div>
-    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">{children}</div>
-  </section>
-);
+const SECTION_ACCENT: Record<string, string> = {
+  Economy: "hsl(150 60% 40%)",
+  Politics: "hsl(220 80% 50%)",
+  Social: "hsl(280 60% 55%)",
+  "Democracy & National Stability": "hsl(0 70% 50%)",
+};
+
+const Section = ({ title, icon: Icon, children }: any) => {
+  const accent = Object.keys(SECTION_ACCENT).find(k => title.startsWith(k));
+  const color = accent ? SECTION_ACCENT[accent] : "hsl(var(--accent))";
+  return (
+    <section className="space-y-2">
+      <div className="flex items-center gap-2 px-1">
+        <span className="inline-flex items-center justify-center w-6 h-6 rounded-md" style={{ background: `${color}1a` }}>
+          <Icon className="w-3.5 h-3.5" style={{ color }} />
+        </span>
+        <h3 className="text-[11px] uppercase tracking-[0.25em] font-bold text-muted-foreground">{title}</h3>
+        <div className="flex-1 h-px" style={{ background: `linear-gradient(90deg, ${color}55, transparent)` }} />
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-2">{children}</div>
+    </section>
+  );
+};
 
 export const StatsDialog = ({ campaign, onClose }: any) => {
   const s = campaign.stats || {};
