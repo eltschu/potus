@@ -1068,20 +1068,58 @@ export default function Campaigns() {
         </Card>
       ) : (
         <div className="grid gap-3">
-          {campaigns.map(c => {
+          {campaigns.map((c, idx) => {
             const isSec = c.mode === "secretary";
             const dept = DEPT_LIST.find(d => d.key === c.secretary_role);
+            const appr = Math.round(isSec ? (c.presidential_approval ?? 60) : (c.approval ?? 50));
+            const apprTone = appr >= 55 ? "bg-success/15 text-success border-success/30"
+              : appr >= 40 ? "bg-accent/15 text-accent border-accent/30"
+              : "bg-destructive/15 text-destructive border-destructive/30";
+            const startYear = c.start_year || 2026;
+            const currentYear = startYear + Math.floor(((c.current_week || 1) - 1) / 52);
+            const partyHue = c.party === "Republican" ? "0 75% 50%"
+              : c.party === "Democratic" ? "220 85% 45%"
+              : c.party === "Green" ? "150 70% 40%"
+              : c.party === "Libertarian" ? "42 90% 50%"
+              : "220 25% 35%";
+            const stripeStyle = isSec ? undefined : { borderLeftColor: `hsl(${partyHue})` };
             return (
-              <div key={c.id} style={{ animationDelay: `${50}ms` }} className="paper p-5 rounded-md hover:shadow-presidential hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-between gap-3 group border-l-4 border-l-transparent hover:border-l-accent animate-fade-in">
-                <button onClick={() => navigate(`/oval/${c.id}`)} className="text-left flex-1 min-w-0 flex items-center gap-3">
-                  <div className="text-2xl">{isSec ? dept?.theme.sealEmoji ?? "🏛️" : c.country === "UK" ? "🇬🇧" : "🇺🇸"}</div>
-                  <div className="min-w-0">
-                    <div className="serif text-xl font-bold truncate">
-                      {isSec ? c.player_name : c.president_name}
-                      {isSec && <span className="ml-2 text-[10px] font-bold uppercase tracking-wider bg-accent text-accent-foreground px-1.5 py-0.5 rounded align-middle">BETA</span>}
+              <div
+                key={c.id}
+                style={{ ...stripeStyle, animationDelay: `${idx * 40}ms` }}
+                className={`paper p-5 rounded-lg hover:shadow-presidential hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-between gap-3 group border-l-4 ${isSec ? "border-l-accent/60" : ""} animate-fade-in`}
+              >
+                <button onClick={() => navigate(`/oval/${c.id}`)} className="text-left flex-1 min-w-0 flex items-center gap-4">
+                  <div className="text-3xl shrink-0 w-12 h-12 rounded-full bg-secondary flex items-center justify-center ring-2 ring-border group-hover:ring-accent transition-colors">
+                    {isSec ? dept?.theme.sealEmoji ?? "🏛️" : c.country === "UK" ? "🇬🇧" : "🇺🇸"}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <div className="serif text-xl font-bold truncate">
+                        {isSec ? c.player_name : c.president_name}
+                      </div>
+                      {isSec && <span className="text-[10px] font-bold uppercase tracking-wider bg-accent text-accent-foreground px-1.5 py-0.5 rounded">BETA</span>}
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${apprTone}`}>{appr}% appr</span>
                     </div>
-                    <div className="text-sm text-muted-foreground">
-                      {isSec ? `${dept?.short ?? c.secretary_role} · serving Pres. ${c.president_name}` : `${c.country === "UK" ? "PM · " : ""}${c.party} · ${c.home_state}`} · Week {c.current_week} · {Math.round(isSec ? (c.presidential_approval ?? 60) : c.approval)}%
+                    <div className="text-sm text-muted-foreground truncate">
+                      {isSec
+                        ? `${dept?.short ?? c.secretary_role} · serving Pres. ${c.president_name}`
+                        : <><span className="font-semibold" style={{ color: `hsl(${partyHue})` }}>{c.party}</span> · {c.home_state}</>
+                      }
+                    </div>
+                    <div className="flex items-center gap-2 mt-1.5">
+                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+                        Week {c.current_week} · {currentYear}
+                      </div>
+                      <div className="flex-1 h-1 bg-muted rounded-full overflow-hidden max-w-[160px]">
+                        <div
+                          className="h-full transition-all"
+                          style={{
+                            width: `${appr}%`,
+                            background: appr >= 55 ? "hsl(var(--success))" : appr >= 40 ? "hsl(var(--accent))" : "hsl(var(--destructive))",
+                          }}
+                        />
+                      </div>
                     </div>
                   </div>
                 </button>
@@ -1089,7 +1127,7 @@ export default function Campaigns() {
                   <Button variant="ghost" size="icon" onClick={() => setConfirmDelete(c)} title="Delete career" className="text-muted-foreground hover:text-destructive">
                     <Trash2 className="w-4 h-4" />
                   </Button>
-                  <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-accent transition-colors" />
+                  <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-accent group-hover:translate-x-1 transition-all" />
                 </div>
               </div>
             );
