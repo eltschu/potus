@@ -113,12 +113,12 @@ export const GroupChatsDialog = ({ campaign, onClose }: any) => {
         </DialogHeader>
 
         {!active ? (
-          <div className="flex-1 overflow-y-auto p-4 space-y-2">
+          <div className="flex-1 overflow-y-auto p-4 space-y-2 animate-fade-in">
             <Card
               onClick={() => openChat("cabinet_default")}
-              className="paper p-3 cursor-pointer hover:shadow-presidential transition-all border-l-4 border-l-accent flex items-center gap-3"
+              className="paper p-3 cursor-pointer hover:shadow-presidential hover:-translate-y-0.5 transition-all border-l-4 border-l-accent flex items-center gap-3"
             >
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-primary/60 text-primary-foreground flex items-center justify-center font-bold">
+              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-primary/60 text-primary-foreground flex items-center justify-center font-bold shadow-md">
                 <Users className="w-4 h-4" />
               </div>
               <div className="flex-1 min-w-0">
@@ -128,11 +128,14 @@ export const GroupChatsDialog = ({ campaign, onClose }: any) => {
               <span className="text-[10px] uppercase tracking-wider text-accent font-bold">PINNED</span>
             </Card>
             {chats.length === 0 && (
-              <p className="text-xs text-muted-foreground text-center italic mt-6">No custom chats yet. {isPremium ? "Tap + to start one." : "Premium feature."}</p>
+              <div className="text-center mt-10 space-y-2">
+                <Users className="w-10 h-10 mx-auto text-muted-foreground/40" />
+                <p className="text-xs text-muted-foreground italic">No custom chats yet. {isPremium ? "Tap + to start one." : "Premium feature."}</p>
+              </div>
             )}
-            {chats.map(gc => (
-              <Card key={gc.id} onClick={() => openChat(gc)} className="paper p-3 cursor-pointer hover:shadow-presidential transition-all flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-accent/70 to-accent/30 text-accent-foreground flex items-center justify-center font-bold">
+            {chats.map((gc, i) => (
+              <Card key={gc.id} onClick={() => openChat(gc)} style={{ animationDelay: `${i * 40}ms` }} className="paper p-3 cursor-pointer hover:shadow-presidential hover:-translate-y-0.5 transition-all flex items-center gap-3 animate-fade-in">
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-accent/70 to-accent/30 text-accent-foreground flex items-center justify-center font-bold shadow-md">
                   {gc.scope === "foreign" ? <Globe className="w-4 h-4" /> : <Users className="w-4 h-4" />}
                 </div>
                 <div className="flex-1 min-w-0">
