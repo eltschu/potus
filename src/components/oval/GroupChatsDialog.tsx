@@ -167,10 +167,10 @@ export const GroupChatsDialog = ({ campaign, onClose }: any) => {
                 const sameSender = prev && prev.role === m.role && prev.sender_name === m.sender_name;
                 const lastOfGroup = !next || next.role !== m.role || next.sender_name !== m.sender_name;
                 return (
-                  <div key={m.id} className={`flex ${isUser ? "justify-end" : "justify-start"} ${!sameSender ? "mt-3" : ""}`}>
+                  <div key={m.id} className={`flex ${isUser ? "justify-end" : "justify-start"} ${!sameSender ? "mt-3" : ""} animate-fade-in`}>
                     <div className={`max-w-[78%] px-3 py-2 text-[13px] leading-snug shadow-sm ${
                       isUser
-                        ? `bg-primary text-primary-foreground rounded-2xl ${lastOfGroup ? "rounded-br-md" : ""}`
+                        ? `bg-gradient-to-br from-primary to-primary/85 text-primary-foreground rounded-2xl ${lastOfGroup ? "rounded-br-md" : ""}`
                         : `bg-secondary text-secondary-foreground rounded-2xl ${lastOfGroup ? "rounded-bl-md" : ""}`}`}>
                       {!isUser && !sameSender && (
                         <div className="text-[10px] uppercase tracking-wider text-accent font-semibold mb-0.5">{m.sender_role} · {m.sender_name}</div>
