@@ -737,17 +737,23 @@ export default function Campaigns() {
       )}
 
       {step === "cabinet" && (
-        <Card className="paper p-8 mb-8 seal-border">
-          <h2 className="serif text-2xl font-bold mb-1">Build Your Cabinet</h2>
-          <p className="text-sm text-muted-foreground mb-6">Different styles bring different competence — and very different drama.</p>
-          <div className="grid sm:grid-cols-2 gap-3">
-            {CABINET_ARCHETYPES.map(a => (
+        <Card className="paper p-8 mb-8 seal-border rounded-2xl animate-fade-in">
+          <div className="text-center mb-6">
+            <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.35em] text-accent mb-2">
+              <Sparkles className="w-3 h-3 animate-glow-pulse" /> Build Your Cabinet <Sparkles className="w-3 h-3 animate-glow-pulse" />
+            </div>
+            <h2 className="serif text-3xl sm:text-4xl font-black">Who's in the Room</h2>
+            <p className="text-sm text-muted-foreground mt-2 italic">Different styles bring different competence — and very different drama.</p>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3 max-w-3xl mx-auto">
+            {CABINET_ARCHETYPES.map((a, i) => (
               <button
                 key={a.key}
                 type="button"
                 onClick={() => setArchetype(a.key)}
-                className={`paper p-5 rounded-md text-left transition-all border-2 ${
-                  archetype === a.key ? "border-accent shadow-presidential" : "border-transparent hover:border-accent/50"
+                style={{ animationDelay: `${i * 60}ms` }}
+                className={`paper p-5 rounded-xl text-left transition-all border-2 hover:-translate-y-1 hover:shadow-presidential animate-fade-in ${
+                  archetype === a.key ? "border-accent shadow-presidential scale-[1.02] bg-accent/5" : "border-transparent hover:border-accent/50"
                 }`}
               >
                 <div className="text-3xl mb-2">{a.emoji}</div>
