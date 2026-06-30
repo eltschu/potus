@@ -611,20 +611,17 @@ export default function Campaigns() {
               <Label className="text-xs uppercase tracking-wider text-muted-foreground">{mode === "potus" ? "Party" : mode === "uk" ? "Party" : "Party affiliation"}</Label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-1">
                 {PARTIES.map(p => {
-                  const partyColor = p === "Democratic" || p === "Labour"
-                    ? "from-blue-600/20 to-blue-700/10 border-blue-600/50"
-                    : p === "Republican" || p === "Conservative"
-                    ? "from-red-600/20 to-red-700/10 border-red-600/50"
-                    : p === "Green"
-                    ? "from-green-600/20 to-green-700/10 border-green-600/50"
-                    : "from-accent/20 to-accent/5 border-accent/50";
+                  const c = (PARTY_COLORS as any)[p] || PARTY_COLORS.Independent;
+                  const selected = party === p;
                   return (
                     <button
                       type="button"
                       key={p}
                       onClick={() => setParty(p)}
-                      className={`p-3 rounded-lg border-2 text-sm font-semibold transition-all hover:-translate-y-0.5 ${party === p ? `bg-gradient-to-br ${partyColor} shadow-md` : "border-border hover:border-accent/40"}`}
+                      style={selected ? { background: `linear-gradient(135deg, ${c.primary}33, ${c.dark}22)`, borderColor: c.primary, boxShadow: `0 4px 18px -6px ${c.primary}80` } : { borderColor: `${c.primary}55` }}
+                      className={`p-3 rounded-lg border-2 text-sm font-semibold transition-all hover:-translate-y-0.5 hover:shadow-md relative overflow-hidden ${selected ? "scale-[1.02]" : "hover:border-opacity-100"}`}
                     >
+                      <span className="absolute left-0 top-0 bottom-0 w-1" style={{ background: c.primary }} />
                       {p}
                     </button>
                   );
