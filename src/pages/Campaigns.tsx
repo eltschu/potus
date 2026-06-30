@@ -701,23 +701,23 @@ export default function Campaigns() {
             <h2 className="serif text-3xl sm:text-4xl font-black">Pick Your Battles</h2>
             <p className="text-sm text-muted-foreground mt-2 italic max-w-xl mx-auto">Your positions shape how voters, states, and groups see you. Going against your party is allowed — but costly.</p>
           </div>
-          <div className="space-y-3">
-            {ISSUES.map(iss => (
-              <div key={iss.key} className="flex items-center justify-between gap-3 paper p-3 rounded-md">
+          <div className="space-y-2 max-w-3xl mx-auto">
+            {ISSUES.map((iss, i) => (
+              <div key={iss.key} style={{ animationDelay: `${i * 30}ms` }} className="flex items-center justify-between gap-3 paper p-3 rounded-lg border border-border/60 hover:border-accent/40 transition-all animate-fade-in">
                 <div className="text-sm font-semibold flex-1 min-w-0">{iss.label}</div>
                 <div className="flex gap-1 shrink-0">
                   {([
-                    { v: "agree", label: iss.agree },
-                    { v: "neutral", label: "Neutral" },
-                    { v: "disagree", label: iss.disagree },
-                  ] as { v: Stance; label: string }[]).map(opt => (
+                    { v: "agree", label: iss.agree, c: "from-emerald-500/30 to-emerald-600/10 border-emerald-500" },
+                    { v: "neutral", label: "Neutral", c: "from-slate-500/30 to-slate-600/10 border-slate-500" },
+                    { v: "disagree", label: iss.disagree, c: "from-rose-500/30 to-rose-600/10 border-rose-500" },
+                  ] as { v: Stance; label: string; c: string }[]).map(opt => (
                     <button
                       key={opt.v}
                       type="button"
                       onClick={() => setValues(v => ({ ...v, [iss.key]: opt.v }))}
-                      className={`text-[11px] px-2 py-1 rounded border transition-colors ${
+                      className={`text-[11px] px-2.5 py-1.5 rounded border-2 transition-all hover:-translate-y-0.5 ${
                         values[iss.key] === opt.v
-                          ? "bg-accent text-accent-foreground border-accent"
+                          ? `bg-gradient-to-br ${opt.c} shadow-md scale-105`
                           : "border-border hover:border-accent/50"
                       }`}
                     >
