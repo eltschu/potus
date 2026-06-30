@@ -25,6 +25,7 @@ import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DEPT_LIST, DeptKey } from "@/lib/departments";
 import { POTUS_PRESETS, ERA_YEARS, type PotusPreset } from "@/lib/eras";
+import { PARTY_COLORS } from "@/lib/parties";
 
 const FREE_CAMPAIGN_CAP = 3;
 const PREMIUM_CAMPAIGN_CAP = 5;
@@ -611,20 +612,17 @@ export default function Campaigns() {
               <Label className="text-xs uppercase tracking-wider text-muted-foreground">{mode === "potus" ? "Party" : mode === "uk" ? "Party" : "Party affiliation"}</Label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-1">
                 {PARTIES.map(p => {
-                  const partyColor = p === "Democratic" || p === "Labour"
-                    ? "from-blue-600/20 to-blue-700/10 border-blue-600/50"
-                    : p === "Republican" || p === "Conservative"
-                    ? "from-red-600/20 to-red-700/10 border-red-600/50"
-                    : p === "Green"
-                    ? "from-green-600/20 to-green-700/10 border-green-600/50"
-                    : "from-accent/20 to-accent/5 border-accent/50";
+                  const c = (PARTY_COLORS as any)[p] || PARTY_COLORS.Independent;
+                  const selected = party === p;
                   return (
                     <button
                       type="button"
                       key={p}
                       onClick={() => setParty(p)}
-                      className={`p-3 rounded-lg border-2 text-sm font-semibold transition-all hover:-translate-y-0.5 ${party === p ? `bg-gradient-to-br ${partyColor} shadow-md` : "border-border hover:border-accent/40"}`}
+                      style={selected ? { background: `linear-gradient(135deg, ${c.primary}33, ${c.dark}22)`, borderColor: c.primary, boxShadow: `0 4px 18px -6px ${c.primary}80` } : { borderColor: `${c.primary}55` }}
+                      className={`p-3 rounded-lg border-2 text-sm font-semibold transition-all hover:-translate-y-0.5 hover:shadow-md relative overflow-hidden ${selected ? "scale-[1.02]" : "hover:border-opacity-100"}`}
                     >
+                      <span className="absolute left-0 top-0 bottom-0 w-1" style={{ background: c.primary }} />
                       {p}
                     </button>
                   );
@@ -695,26 +693,31 @@ export default function Campaigns() {
       )}
 
       {step === "values" && (
-        <Card className="paper p-8 mb-8 seal-border">
-          <h2 className="serif text-2xl font-bold mb-1">Where You Stand</h2>
-          <p className="text-sm text-muted-foreground mb-6">Your positions shape how voters, states, and groups see you. Pick freely — going against your party is allowed but costly.</p>
-          <div className="space-y-3">
-            {ISSUES.map(iss => (
-              <div key={iss.key} className="flex items-center justify-between gap-3 paper p-3 rounded-md">
+        <Card className="paper p-8 mb-8 seal-border rounded-2xl animate-fade-in">
+          <div className="text-center mb-6">
+            <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.35em] text-accent mb-2">
+              <Sparkles className="w-3 h-3 animate-glow-pulse" /> Where You Stand <Sparkles className="w-3 h-3 animate-glow-pulse" />
+            </div>
+            <h2 className="serif text-3xl sm:text-4xl font-black">Pick Your Battles</h2>
+            <p className="text-sm text-muted-foreground mt-2 italic max-w-xl mx-auto">Your positions shape how voters, states, and groups see you. Going against your party is allowed — but costly.</p>
+          </div>
+          <div className="space-y-2 max-w-3xl mx-auto">
+            {ISSUES.map((iss, i) => (
+              <div key={iss.key} style={{ animationDelay: `${i * 30}ms` }} className="flex items-center justify-between gap-3 paper p-3 rounded-lg border border-border/60 hover:border-accent/40 transition-all animate-fade-in">
                 <div className="text-sm font-semibold flex-1 min-w-0">{iss.label}</div>
                 <div className="flex gap-1 shrink-0">
                   {([
-                    { v: "agree", label: iss.agree },
-                    { v: "neutral", label: "Neutral" },
-                    { v: "disagree", label: iss.disagree },
-                  ] as { v: Stance; label: string }[]).map(opt => (
+                    { v: "agree", label: iss.agree, c: "from-emerald-500/30 to-emerald-600/10 border-emerald-500" },
+                    { v: "neutral", label: "Neutral", c: "from-slate-500/30 to-slate-600/10 border-slate-500" },
+                    { v: "disagree", label: iss.disagree, c: "from-rose-500/30 to-rose-600/10 border-rose-500" },
+                  ] as { v: Stance; label: string; c: string }[]).map(opt => (
                     <button
                       key={opt.v}
                       type="button"
                       onClick={() => setValues(v => ({ ...v, [iss.key]: opt.v }))}
-                      className={`text-[11px] px-2 py-1 rounded border transition-colors ${
+                      className={`text-[11px] px-2.5 py-1.5 rounded border-2 transition-all hover:-translate-y-0.5 ${
                         values[iss.key] === opt.v
-                          ? "bg-accent text-accent-foreground border-accent"
+                          ? `bg-gradient-to-br ${opt.c} shadow-md scale-105`
                           : "border-border hover:border-accent/50"
                       }`}
                     >
@@ -734,17 +737,23 @@ export default function Campaigns() {
       )}
 
       {step === "cabinet" && (
-        <Card className="paper p-8 mb-8 seal-border">
-          <h2 className="serif text-2xl font-bold mb-1">Build Your Cabinet</h2>
-          <p className="text-sm text-muted-foreground mb-6">Different styles bring different competence — and very different drama.</p>
-          <div className="grid sm:grid-cols-2 gap-3">
-            {CABINET_ARCHETYPES.map(a => (
+        <Card className="paper p-8 mb-8 seal-border rounded-2xl animate-fade-in">
+          <div className="text-center mb-6">
+            <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.35em] text-accent mb-2">
+              <Sparkles className="w-3 h-3 animate-glow-pulse" /> Build Your Cabinet <Sparkles className="w-3 h-3 animate-glow-pulse" />
+            </div>
+            <h2 className="serif text-3xl sm:text-4xl font-black">Who's in the Room</h2>
+            <p className="text-sm text-muted-foreground mt-2 italic">Different styles bring different competence — and very different drama.</p>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3 max-w-3xl mx-auto">
+            {CABINET_ARCHETYPES.map((a, i) => (
               <button
                 key={a.key}
                 type="button"
                 onClick={() => setArchetype(a.key)}
-                className={`paper p-5 rounded-md text-left transition-all border-2 ${
-                  archetype === a.key ? "border-accent shadow-presidential" : "border-transparent hover:border-accent/50"
+                style={{ animationDelay: `${i * 60}ms` }}
+                className={`paper p-5 rounded-xl text-left transition-all border-2 hover:-translate-y-1 hover:shadow-presidential animate-fade-in ${
+                  archetype === a.key ? "border-accent shadow-presidential scale-[1.02] bg-accent/5" : "border-transparent hover:border-accent/50"
                 }`}
               >
                 <div className="text-3xl mb-2">{a.emoji}</div>
