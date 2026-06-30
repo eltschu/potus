@@ -693,9 +693,14 @@ export default function Campaigns() {
       )}
 
       {step === "values" && (
-        <Card className="paper p-8 mb-8 seal-border">
-          <h2 className="serif text-2xl font-bold mb-1">Where You Stand</h2>
-          <p className="text-sm text-muted-foreground mb-6">Your positions shape how voters, states, and groups see you. Pick freely — going against your party is allowed but costly.</p>
+        <Card className="paper p-8 mb-8 seal-border rounded-2xl animate-fade-in">
+          <div className="text-center mb-6">
+            <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.35em] text-accent mb-2">
+              <Sparkles className="w-3 h-3 animate-glow-pulse" /> Where You Stand <Sparkles className="w-3 h-3 animate-glow-pulse" />
+            </div>
+            <h2 className="serif text-3xl sm:text-4xl font-black">Pick Your Battles</h2>
+            <p className="text-sm text-muted-foreground mt-2 italic max-w-xl mx-auto">Your positions shape how voters, states, and groups see you. Going against your party is allowed — but costly.</p>
+          </div>
           <div className="space-y-3">
             {ISSUES.map(iss => (
               <div key={iss.key} className="flex items-center justify-between gap-3 paper p-3 rounded-md">
