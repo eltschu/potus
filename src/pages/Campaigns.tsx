@@ -25,6 +25,7 @@ import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DEPT_LIST, DeptKey } from "@/lib/departments";
 import { POTUS_PRESETS, ERA_YEARS, type PotusPreset } from "@/lib/eras";
+import { PARTY_COLORS } from "@/lib/parties";
 
 const FREE_CAMPAIGN_CAP = 3;
 const PREMIUM_CAMPAIGN_CAP = 5;
