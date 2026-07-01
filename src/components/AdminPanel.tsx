@@ -18,6 +18,8 @@ type AdminUser = {
   last_sign_in_at: string | null;
   is_banned: boolean;
   is_admin: boolean;
+  is_owner?: boolean;
+  is_ultimate?: boolean;
   campaign_count: number;
   is_premium?: boolean;
 };
