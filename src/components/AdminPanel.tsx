@@ -33,6 +33,8 @@ type AccessCode = {
 
 export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isOwner = user?.email?.toLowerCase() === "eltschu897@gmail.com";
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [codes, setCodes] = useState<AccessCode[]>([]);
   const [loading, setLoading] = useState(true);
@@ -49,7 +51,7 @@ export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
     ]);
     if (uErr) toast.error(uErr.message);
     const premSet = new Set((prem || []).map((r: any) => r.user_id));
-    const users = ((u as AdminUser[]) || []).map(x => ({ ...x, is_premium: premSet.has(x.user_id) }));
+    const users = ((u as any[]) || []).map(x => ({ ...x, is_premium: premSet.has(x.user_id) })) as AdminUser[];
     setUsers(users);
     setCodes((cd as AccessCode[]) || []);
     setLoading(false);
