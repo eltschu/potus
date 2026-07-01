@@ -138,7 +138,8 @@ export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="serif text-2xl flex items-center gap-2">
-            <Shield className="w-6 h-6 text-accent" /> Administrator Console
+            {isOwner ? <Star className="w-6 h-6 text-amber-500" /> : <Shield className="w-6 h-6 text-accent" />}
+            {isOwner ? "Owner Panel" : "Admin Panel"}
           </DialogTitle>
         </DialogHeader>
 
