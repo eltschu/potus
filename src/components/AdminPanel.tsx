@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Shield, Ban, CheckCircle2, Trash2, Eye, ChevronDown, ChevronRight, Loader2, KeyRound, Plus, Copy, Clock, Crown, X } from "lucide-react";
+import { Shield, Ban, CheckCircle2, Trash2, Eye, ChevronDown, ChevronRight, Loader2, KeyRound, Plus, Copy, Clock, Crown, X, Sparkles, Star } from "lucide-react";
 import { toast } from "sonner";
 
 type AdminUser = {
@@ -17,6 +18,8 @@ type AdminUser = {
   last_sign_in_at: string | null;
   is_banned: boolean;
   is_admin: boolean;
+  is_owner?: boolean;
+  is_ultimate?: boolean;
   campaign_count: number;
   is_premium?: boolean;
 };
@@ -30,6 +33,8 @@ type AccessCode = {
 
 export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isOwner = user?.email?.toLowerCase() === "eltschu897@gmail.com";
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [codes, setCodes] = useState<AccessCode[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,7 +51,7 @@ export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
     ]);
     if (uErr) toast.error(uErr.message);
     const premSet = new Set((prem || []).map((r: any) => r.user_id));
-    const users = ((u as AdminUser[]) || []).map(x => ({ ...x, is_premium: premSet.has(x.user_id) }));
+    const users = ((u as any[]) || []).map(x => ({ ...x, is_premium: premSet.has(x.user_id) })) as AdminUser[];
     setUsers(users);
     setCodes((cd as AccessCode[]) || []);
     setLoading(false);
@@ -97,6 +102,24 @@ export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
     load();
   };
 
+  const toggleUltimate = async (u: AdminUser) => {
+    const fn = u.is_ultimate ? "admin_revoke_ultimate" : "admin_grant_ultimate";
+    const { error } = await (supabase.rpc as any)(fn, { _user_id: u.user_id });
+    if (error) return toast.error(error.message);
+    toast.success(u.is_ultimate ? "Ultimate revoked." : "Ultimate gifted.");
+    load();
+  };
+
+  const toggleAdmin = async (u: AdminUser) => {
+    if (u.is_owner) return toast.error("Cannot modify owner.");
+    const fn = u.is_admin ? "owner_revoke_admin" : "owner_grant_admin";
+    const { error } = await (supabase.rpc as any)(fn, { _user_id: u.user_id });
+    if (error) return toast.error(error.message);
+    toast.success(u.is_admin ? "Admin revoked." : "Admin appointed.");
+    load();
+  };
+
+
   const generateCode = async () => {
     const { data, error } = await supabase.rpc("admin_create_access_code");
     if (error) return toast.error(error.message);
@@ -115,7 +138,8 @@ export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="serif text-2xl flex items-center gap-2">
-            <Shield className="w-6 h-6 text-accent" /> Administrator Console
+            {isOwner ? <Star className="w-6 h-6 text-amber-500" /> : <Shield className="w-6 h-6 text-accent" />}
+            {isOwner ? "Owner Panel" : "Admin Panel"}
           </DialogTitle>
         </DialogHeader>
 
@@ -145,9 +169,21 @@ export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
                         </div>
                       </button>
                       <div className="flex items-center gap-2 flex-wrap">
-                        {u.is_admin && <Badge className="bg-accent text-accent-foreground text-[10px]"><Shield className="w-3 h-3 mr-1" />Admin</Badge>}
-                        {u.is_premium && !u.is_admin && <Badge className="bg-gradient-to-r from-[hsl(220_85%_30%)] via-white to-[hsl(0_75%_45%)] text-[hsl(220_85%_15%)] text-[10px] border border-white/40"><Crown className="w-3 h-3 mr-1" />Premium</Badge>}
+                        {u.is_owner && <Badge className="bg-amber-500 text-white text-[10px]"><Star className="w-3 h-3 mr-1" />Owner</Badge>}
+                        {u.is_admin && !u.is_owner && <Badge className="bg-accent text-accent-foreground text-[10px]"><Shield className="w-3 h-3 mr-1" />Admin</Badge>}
+                        {u.is_ultimate && <Badge className="bg-gradient-to-r from-fuchsia-600 to-indigo-600 text-white text-[10px]"><Sparkles className="w-3 h-3 mr-1" />Ultimate</Badge>}
+                        {u.is_premium && !u.is_ultimate && !u.is_admin && <Badge className="bg-gradient-to-r from-[hsl(220_85%_30%)] via-white to-[hsl(0_75%_45%)] text-[hsl(220_85%_15%)] text-[10px] border border-white/40"><Crown className="w-3 h-3 mr-1" />Premium</Badge>}
                         {u.is_banned && <Badge className="bg-destructive text-destructive-foreground text-[10px]">Banned</Badge>}
+                        {isOwner && !u.is_owner && (
+                          <Button size="sm" variant="outline" onClick={() => toggleAdmin(u)} title={u.is_admin ? "Revoke Admin" : "Appoint Admin"}>
+                            {u.is_admin ? <><X className="w-3 h-3 mr-1" />Revoke Admin</> : <><Shield className="w-3 h-3 mr-1" />Make Admin</>}
+                          </Button>
+                        )}
+                        {!u.is_owner && (
+                          <Button size="sm" variant="outline" onClick={() => toggleUltimate(u)} title={u.is_ultimate ? "Revoke Ultimate" : "Gift Ultimate"}>
+                            {u.is_ultimate ? <><X className="w-3 h-3 mr-1" />Revoke ✦</> : <><Sparkles className="w-3 h-3 mr-1" />Gift Ultimate</>}
+                          </Button>
+                        )}
                         {!u.is_admin && (
                           <Button size="sm" variant="outline" onClick={() => togglePremium(u)} title={u.is_premium ? "Revoke Premium" : "Gift Premium"}>
                             {u.is_premium ? <><X className="w-3 h-3 mr-1" />Revoke ★</> : <><Crown className="w-3 h-3 mr-1" />Gift Premium</>}
