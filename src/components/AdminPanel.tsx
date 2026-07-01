@@ -102,6 +102,24 @@ export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
     load();
   };
 
+  const toggleUltimate = async (u: AdminUser) => {
+    const fn = u.is_ultimate ? "admin_revoke_ultimate" : "admin_grant_ultimate";
+    const { error } = await (supabase.rpc as any)(fn, { _user_id: u.user_id });
+    if (error) return toast.error(error.message);
+    toast.success(u.is_ultimate ? "Ultimate revoked." : "Ultimate gifted.");
+    load();
+  };
+
+  const toggleAdmin = async (u: AdminUser) => {
+    if (u.is_owner) return toast.error("Cannot modify owner.");
+    const fn = u.is_admin ? "owner_revoke_admin" : "owner_grant_admin";
+    const { error } = await (supabase.rpc as any)(fn, { _user_id: u.user_id });
+    if (error) return toast.error(error.message);
+    toast.success(u.is_admin ? "Admin revoked." : "Admin appointed.");
+    load();
+  };
+
+
   const generateCode = async () => {
     const { data, error } = await supabase.rpc("admin_create_access_code");
     if (error) return toast.error(error.message);
