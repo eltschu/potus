@@ -169,9 +169,21 @@ export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
                         </div>
                       </button>
                       <div className="flex items-center gap-2 flex-wrap">
-                        {u.is_admin && <Badge className="bg-accent text-accent-foreground text-[10px]"><Shield className="w-3 h-3 mr-1" />Admin</Badge>}
-                        {u.is_premium && !u.is_admin && <Badge className="bg-gradient-to-r from-[hsl(220_85%_30%)] via-white to-[hsl(0_75%_45%)] text-[hsl(220_85%_15%)] text-[10px] border border-white/40"><Crown className="w-3 h-3 mr-1" />Premium</Badge>}
+                        {u.is_owner && <Badge className="bg-amber-500 text-white text-[10px]"><Star className="w-3 h-3 mr-1" />Owner</Badge>}
+                        {u.is_admin && !u.is_owner && <Badge className="bg-accent text-accent-foreground text-[10px]"><Shield className="w-3 h-3 mr-1" />Admin</Badge>}
+                        {u.is_ultimate && <Badge className="bg-gradient-to-r from-fuchsia-600 to-indigo-600 text-white text-[10px]"><Sparkles className="w-3 h-3 mr-1" />Ultimate</Badge>}
+                        {u.is_premium && !u.is_ultimate && !u.is_admin && <Badge className="bg-gradient-to-r from-[hsl(220_85%_30%)] via-white to-[hsl(0_75%_45%)] text-[hsl(220_85%_15%)] text-[10px] border border-white/40"><Crown className="w-3 h-3 mr-1" />Premium</Badge>}
                         {u.is_banned && <Badge className="bg-destructive text-destructive-foreground text-[10px]">Banned</Badge>}
+                        {isOwner && !u.is_owner && (
+                          <Button size="sm" variant="outline" onClick={() => toggleAdmin(u)} title={u.is_admin ? "Revoke Admin" : "Appoint Admin"}>
+                            {u.is_admin ? <><X className="w-3 h-3 mr-1" />Revoke Admin</> : <><Shield className="w-3 h-3 mr-1" />Make Admin</>}
+                          </Button>
+                        )}
+                        {!u.is_owner && (
+                          <Button size="sm" variant="outline" onClick={() => toggleUltimate(u)} title={u.is_ultimate ? "Revoke Ultimate" : "Gift Ultimate"}>
+                            {u.is_ultimate ? <><X className="w-3 h-3 mr-1" />Revoke ✦</> : <><Sparkles className="w-3 h-3 mr-1" />Gift Ultimate</>}
+                          </Button>
+                        )}
                         {!u.is_admin && (
                           <Button size="sm" variant="outline" onClick={() => togglePremium(u)} title={u.is_premium ? "Revoke Premium" : "Gift Premium"}>
                             {u.is_premium ? <><X className="w-3 h-3 mr-1" />Revoke ★</> : <><Crown className="w-3 h-3 mr-1" />Gift Premium</>}
