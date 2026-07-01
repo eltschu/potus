@@ -1492,6 +1492,8 @@ export type Database = {
           email: string
           is_admin: boolean
           is_banned: boolean
+          is_owner: boolean
+          is_ultimate: boolean
           last_sign_in_at: string
           user_id: string
         }[]
