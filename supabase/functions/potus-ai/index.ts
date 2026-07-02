@@ -1096,49 +1096,179 @@ async function seedWorld(supabase: any, campaignId: string, _historicalContext?:
   await supabase.from("campaigns").update(updatePayload).eq("id", campaignId);
 
   // ============ PRESET-DRIVEN STARTING CONFLICTS / EVENTS ============
-  // Hard-code era-appropriate active wars so historical scenarios feel correct from week 1.
+  // Hard-code era-appropriate active wars, crises, and stability so historical
+  // scenarios feel correct from week 1. Uses war + control features per preset.
   try {
     const pk = (_presetKey || "").toLowerCase();
+    const yr = typeof startYear === "number" ? startYear : 0;
     const presetConflicts: any[] = [];
     const presetEvents: any[] = [];
-    if (pk === "lincoln_61" || (typeof startYear === "number" && startYear === 1861)) {
-      presetConflicts.push({
-        campaign_id: campaignId, enemy: "Confederate States", theater: "American South",
+    const statsPatch: Record<string, any> = {};
+
+    const mk = (o: any) => ({
+      campaign_id: campaignId, status: "active", escalation: 60, public_support: 55,
+      us_casualties: 0, enemy_casualties: 0, allies: [], enemy_allies: [], ...o,
+    });
+    const ev = (title: string, description: string, severity = "high") =>
+      ({ id: `${title.toLowerCase().replace(/\W+/g,"_").slice(0,24)}_${Date.now()}`, title, description, severity });
+
+    if (pk === "washington_89" || yr === 1789) {
+      presetEvents.push(ev("Whiskey Rebellion Simmering", "Western Pennsylvania farmers refuse the federal excise. Militia call-up under debate.", "medium"));
+      presetEvents.push(ev("Revolutionary France in Chaos", "Bastille has fallen. Britain and France sliding toward war. Neutrality tested.", "high"));
+    } else if (pk === "jefferson_01" || yr === 1801) {
+      presetConflicts.push(mk({ enemy: "Barbary States", theater: "Mediterranean", escalation: 55, public_support: 60,
+        us_deployed: { troops: 1200, tanks: 0, aircraft: 0, ships: 6, artillery: 40 },
+        enemy_forces: { troops: 8000, tanks: 0, aircraft: 0, ships: 22, artillery: 120 },
+        objective: "End tribute payments; secure Mediterranean shipping from Tripoli pirates." }));
+      presetEvents.push(ev("Louisiana on the Table", "Napoleon signals willingness to sell. Congress divided on constitutionality.", "high"));
+    } else if (pk === "jackson_29" || yr === 1829) {
+      presetEvents.push(ev("Second Bank War Looms", "Nicholas Biddle lobbying Congress. Populist base demands you kill the Bank.", "high"));
+      presetEvents.push(ev("Indian Removal Pressure", "Georgia demands Cherokee lands. Supreme Court on collision course.", "high"));
+    } else if (pk === "polk_45" || yr === 1845) {
+      presetConflicts.push(mk({ enemy: "Mexico", theater: "Southwest / California", escalation: 75, public_support: 58,
+        us_deployed: { troops: 32000, tanks: 0, aircraft: 0, ships: 28, artillery: 180 },
+        enemy_forces: { troops: 40000, tanks: 0, aircraft: 0, ships: 8, artillery: 140 },
+        objective: "Annex Texas, seize California and the Southwest under Manifest Destiny." }));
+      presetEvents.push(ev("Oregon Boundary Standoff", "'54-40 or Fight!' Britain won't budge on the Columbia River.", "medium"));
+    } else if (pk === "lincoln_61" || yr === 1861) {
+      presetConflicts.push(mk({ enemy: "Confederate States", theater: "American South",
         status: "escalated", escalation: 85, public_support: 55,
-        us_casualties: 0, enemy_casualties: 0,
         us_deployed: { troops: 75000, tanks: 0, aircraft: 0, ships: 42, artillery: 220 },
         enemy_forces: { troops: 60000, tanks: 0, aircraft: 0, ships: 12, artillery: 180 },
-        allies: [], enemy_allies: [],
-        objective: "Preserve the Union; suppress the secessionist rebellion and restore federal authority across the South.",
-      });
-      presetEvents.push({ id: `civilwar_${Date.now()}`, title: "Confederate Forces Fire on Fort Sumter", description: "Open rebellion across the South. Federal arsenals seized, Union loyalists in border states under threat.", severity: "critical" });
-    } else if (pk === "fdr_41" || (typeof startYear === "number" && startYear === 1941)) {
-      presetConflicts.push({
-        campaign_id: campaignId, enemy: "Empire of Japan", theater: "Pacific",
-        status: "escalated", escalation: 90, public_support: 78,
-        us_casualties: 2403, enemy_casualties: 64,
-        us_deployed: { troops: 250000, tanks: 400, aircraft: 1100, ships: 230, artillery: 1800 },
-        enemy_forces: { troops: 1900000, tanks: 1200, aircraft: 2600, ships: 240, artillery: 5400 },
-        allies: ["United Kingdom","Australia","China"], enemy_allies: ["Germany","Italy"],
-        objective: "Defeat the Axis Powers; secure the Pacific and liberate occupied Europe.",
-      });
-    } else if (pk === "lbj_64" || pk === "nixon_69" || (typeof startYear === "number" && startYear >= 1965 && startYear <= 1972)) {
-      presetConflicts.push({
-        campaign_id: campaignId, enemy: "North Vietnam", theater: "Southeast Asia",
-        status: "active", escalation: 70, public_support: 42,
-        us_casualties: 1863, enemy_casualties: 9400,
+        objective: "Preserve the Union; suppress the secessionist rebellion and restore federal authority across the South." }));
+      presetConflicts.push(mk({ enemy: "Southern Insurgency", theater: "Border States", enemy_kind: "civil_war",
+        escalation: 70, public_support: 50,
+        us_deployed: { troops: 18000, tanks: 0, aircraft: 0, ships: 4, artillery: 60 },
+        enemy_forces: { troops: 22000, tanks: 0, aircraft: 0, ships: 0, artillery: 80 },
+        objective: "Hold Maryland, Kentucky, and Missouri inside the Union." }));
+      presetEvents.push(ev("Fort Sumter Falls", "Open rebellion. Federal arsenals seized. Border states wobbling.", "critical"));
+      statsPatch.unrest = 85; statsPatch.democracy_health = 60;
+    } else if (pk === "grant_69" || yr === 1869) {
+      presetConflicts.push(mk({ enemy: "Ku Klux Klan", theater: "Reconstruction South", enemy_kind: "insurgency",
+        escalation: 65, public_support: 50,
+        us_deployed: { troops: 20000, tanks: 0, aircraft: 0, ships: 0, artillery: 40 },
+        enemy_forces: { troops: 15000, tanks: 0, aircraft: 0, ships: 0, artillery: 0 },
+        objective: "Enforce the 14th/15th Amendments; break the Klan and protect freedmen at the ballot box." }));
+      presetEvents.push(ev("Gold Ring Scandal", "Fisk and Gould cornering the gold market. Treasury under siege.", "high"));
+      statsPatch.unrest = 55;
+    } else if (pk === "mckinley_97" || yr === 1897) {
+      presetEvents.push(ev("Cuba in Revolt", "Weyler's concentration camps in the papers daily. Hearst wants war.", "high"));
+    } else if (yr === 1898) {
+      presetConflicts.push(mk({ enemy: "Spanish Empire", theater: "Cuba / Philippines", escalation: 80, public_support: 72,
+        us_deployed: { troops: 28000, tanks: 0, aircraft: 0, ships: 34, artillery: 160 },
+        enemy_forces: { troops: 150000, tanks: 0, aircraft: 0, ships: 25, artillery: 300 },
+        objective: "Liberate Cuba; seize Spain's remaining Pacific and Caribbean colonies." }));
+    } else if (pk === "tr_01" || yr === 1901) {
+      presetEvents.push(ev("McKinley Assassinated", "You inherit the office at 42. Trusts, tariffs, and the Panama Canal await.", "critical"));
+      presetConflicts.push(mk({ enemy: "Philippine Republic", theater: "Philippines", enemy_kind: "insurgency",
+        escalation: 55, public_support: 45,
+        us_deployed: { troops: 70000, tanks: 0, aircraft: 0, ships: 12, artillery: 120 },
+        enemy_forces: { troops: 80000, tanks: 0, aircraft: 0, ships: 0, artillery: 40 },
+        objective: "Pacify the Philippine islands." }));
+    } else if (pk === "wilson_17" || yr === 1914 || yr === 1917) {
+      presetConflicts.push(mk({ enemy: "German Empire", theater: "Western Front",
+        status: "escalated", escalation: 88, public_support: 62,
+        us_deployed: { troops: 120000, tanks: 40, aircraft: 200, ships: 90, artillery: 900 },
+        enemy_forces: { troops: 2500000, tanks: 200, aircraft: 1800, ships: 100, artillery: 8000 },
+        allies: ["United Kingdom","France","Italy"], enemy_allies: ["Austria-Hungary","Ottoman Empire"],
+        objective: "Break the Central Powers; make the world safe for democracy." }));
+    } else if (pk === "fdr_33" || yr === 1933) {
+      presetEvents.push(ev("Bank Holiday Declared", "25% unemployment. Runs on every major bank. Congress waiting for the New Deal.", "critical"));
+      statsPatch.poverty_rate = 45; statsPatch.homelessness = 30; statsPatch.unrest = 60;
+    } else if (pk === "fdr_45" || yr === 1945) {
+      presetConflicts.push(mk({ enemy: "Empire of Japan", theater: "Pacific",
+        status: "escalated", escalation: 92, public_support: 82,
+        us_deployed: { troops: 1800000, tanks: 6500, aircraft: 22000, ships: 1200, artillery: 8000 },
+        enemy_forces: { troops: 5000000, tanks: 2000, aircraft: 8000, ships: 380, artillery: 12000 },
+        allies: ["United Kingdom","Soviet Union","China"],
+        objective: "Force Japan's unconditional surrender; end the Pacific War." }));
+      presetEvents.push(ev("Manhattan Project Ready", "Trinity test succeeded. Two bombs ready. Stimson requests a decision.", "critical"));
+    } else if (pk === "truman_47" || yr === 1947) {
+      presetEvents.push(ev("Greek Civil War", "Communists closing on Athens. Britain out of money. Truman Doctrine drafted.", "high"));
+      presetEvents.push(ev("Marshall Plan Debate", "$13B for Europe. Taft Republicans oppose. Stalin watching.", "high"));
+    } else if (pk === "eisenhower_53" || yr === 1953) {
+      presetConflicts.push(mk({ enemy: "North Korea / PRC", theater: "Korean Peninsula",
+        escalation: 70, public_support: 48,
+        us_deployed: { troops: 330000, tanks: 900, aircraft: 1200, ships: 260, artillery: 2200 },
+        enemy_forces: { troops: 1200000, tanks: 500, aircraft: 900, ships: 40, artillery: 3400 },
+        allies: ["South Korea","United Kingdom"], enemy_allies: ["Soviet Union"],
+        objective: "End the Korean War on acceptable terms." }));
+    } else if (pk === "jfk_61" || yr === 1961 || yr === 1962) {
+      presetEvents.push(ev("Bay of Pigs Fallout", "CIA-backed invasion collapsed. Castro entrenched. Khrushchev testing you.", "critical"));
+      presetEvents.push(ev("Berlin Wall Rising", "Soviets sealing the sector overnight. Tanks at Checkpoint Charlie.", "high"));
+    } else if (pk === "lbj_64" || pk === "nixon_69" || (yr >= 1965 && yr <= 1972)) {
+      presetConflicts.push(mk({ enemy: "North Vietnam", theater: "Southeast Asia",
+        escalation: 72, public_support: 40, us_casualties: 1863, enemy_casualties: 9400,
         us_deployed: { troops: 184000, tanks: 320, aircraft: 1800, ships: 80, artillery: 900 },
         enemy_forces: { troops: 290000, tanks: 110, aircraft: 90, ships: 22, artillery: 1200 },
         allies: ["South Vietnam","South Korea","Australia"], enemy_allies: ["China","Soviet Union"],
-        objective: "Contain communist expansion in Southeast Asia; defend South Vietnam.",
-      });
-    } else if (pk === "bush_01" || (typeof startYear === "number" && startYear >= 2001 && startYear <= 2003)) {
-      presetEvents.push({ id: `wot_${Date.now()}`, title: "September 11 Aftermath", description: "Nation reeling from Al-Qaeda attacks. Pressure to retaliate is overwhelming.", severity: "critical" });
+        objective: "Contain communist expansion in Southeast Asia; defend South Vietnam." }));
+      if (pk === "lbj_64") presetEvents.push(ev("Selma Marches", "Bloody Sunday footage on every network. Voting Rights Act on your desk.", "high"));
+      statsPatch.unrest = 65;
+    } else if (pk === "carter_77" || yr === 1977 || yr === 1979) {
+      presetEvents.push(ev("Iran Hostage Crisis", "52 Americans held in Tehran. Every network runs the day count.", "critical"));
+      presetEvents.push(ev("Stagflation Bites", "Gas lines around the block. Inflation over 13%.", "high"));
+      statsPatch.unrest = 55;
+    } else if (pk === "reagan_81" || yr === 1981) {
+      presetEvents.push(ev("PATCO Strike", "Air traffic controllers walking out. Break them or fold.", "high"));
+      presetEvents.push(ev("Soviet SS-20s in Europe", "NATO allies demanding Pershing II deployment. Nuclear freeze marches at home.", "high"));
+    } else if (pk === "bush_89" || yr === 1989) {
+      presetEvents.push(ev("Berlin Wall Falling", "Crowds tearing it down live. Gorbachev not intervening. Reunify Germany?", "critical"));
+      presetEvents.push(ev("Tiananmen Aftermath", "Tanks in Beijing. Congress demanding sanctions.", "high"));
+    } else if (yr === 1990 || yr === 1991) {
+      presetConflicts.push(mk({ enemy: "Iraq", theater: "Persian Gulf",
+        status: "escalated", escalation: 85, public_support: 74,
+        us_deployed: { troops: 540000, tanks: 2000, aircraft: 1800, ships: 100, artillery: 1400 },
+        enemy_forces: { troops: 650000, tanks: 4200, aircraft: 700, ships: 20, artillery: 3100 },
+        allies: ["United Kingdom","Saudi Arabia","France","Egypt"],
+        objective: "Expel Iraqi forces from Kuwait." }));
+    } else if (pk === "clinton_93" || yr === 1993) {
+      presetEvents.push(ev("Bosnia Burning", "Srebrenica reports. UN peacekeepers hostage. NATO airstrikes on the table.", "high"));
+      presetEvents.push(ev("Somalia Aftermath", "Black Hawk Down footage looping. Bring troops home?", "high"));
+    } else if (pk === "bush_01" || yr === 2001) {
+      presetEvents.push(ev("September 11 Attacks", "Towers down. Pentagon hit. Al-Qaeda claims responsibility. Demand for retaliation is total.", "critical"));
+      presetConflicts.push(mk({ enemy: "Taliban / Al-Qaeda", theater: "Afghanistan", enemy_kind: "insurgency",
+        escalation: 80, public_support: 88,
+        us_deployed: { troops: 20000, tanks: 100, aircraft: 400, ships: 40, artillery: 200 },
+        enemy_forces: { troops: 45000, tanks: 100, aircraft: 20, ships: 0, artillery: 300 },
+        objective: "Destroy Al-Qaeda; overthrow the Taliban." }));
+    } else if (pk === "obama_09" || yr === 2009) {
+      presetEvents.push(ev("Financial Meltdown", "Lehman gone. Auto industry teetering. TARP unfinished.", "critical"));
+      presetConflicts.push(mk({ enemy: "Taliban", theater: "Afghanistan", enemy_kind: "insurgency",
+        escalation: 65, public_support: 48,
+        us_deployed: { troops: 68000, tanks: 220, aircraft: 700, ships: 30, artillery: 400 },
+        enemy_forces: { troops: 35000, tanks: 0, aircraft: 0, ships: 0, artillery: 120 },
+        objective: "Stabilize Afghanistan; wind down Iraq." }));
+      statsPatch.poverty_rate = 15; statsPatch.homelessness = 8;
+    } else if (pk === "trump_17" || yr === 2017) {
+      presetEvents.push(ev("North Korea ICBM Test", "Kim's Hwasong-14 reaches the mainland envelope. 'Fire and fury' pressure.", "high"));
+      presetEvents.push(ev("Charlottesville", "Neo-Nazi march turns deadly. Statement demanded within hours.", "high"));
+    } else if (pk === "biden_21" || yr === 2021) {
+      presetEvents.push(ev("Kabul Falls", "Taliban in the palace. Airlift chaos at HKIA. World watching.", "critical"));
+      presetConflicts.push(mk({ enemy: "Taliban", theater: "Afghanistan", status: "de-escalated",
+        escalation: 30, public_support: 35,
+        us_deployed: { troops: 2500, tanks: 20, aircraft: 40, ships: 4, artillery: 20 },
+        enemy_forces: { troops: 75000, tanks: 0, aircraft: 0, ships: 0, artillery: 200 },
+        objective: "Complete withdrawal; evacuate US citizens and allies." }));
+    } else if (pk === "trump_24" || yr === 2025) {
+      presetEvents.push(ev("Ukraine Peace Deal Pressure", "Zelensky in Oval Friday. Putin demanding territorial concessions.", "high"));
+      presetEvents.push(ev("Mass Deportation Rollout", "ICE raids in every major city. Blue-state governors defying federal orders.", "high"));
+      statsPatch.unrest = 55;
+    } else if (pk === "kanye_20" || yr === 2020) {
+      presetEvents.push(ev("COVID-19 Second Wave", "Cases spiking. Sunday Service crowds under fire from CDC.", "critical"));
+      presetEvents.push(ev("Twitter Meltdown", "3am tweetstorm attacking your own cabinet. Aides on suicide watch.", "high"));
+      statsPatch.unrest = 60;
     }
+
     if (presetConflicts.length) await supabase.from("conflicts").insert(presetConflicts);
     if (presetEvents.length) {
       const merged = ([...(updatePayload.active_events || []), ...presetEvents]).slice(0, 6);
       await supabase.from("campaigns").update({ active_events: merged }).eq("id", campaignId);
+    }
+    if (Object.keys(statsPatch).length) {
+      const { data: cur } = await supabase.from("campaigns").select("stats").eq("id", campaignId).single();
+      const merged = { ...(cur?.stats || {}), ...statsPatch };
+      await supabase.from("campaigns").update({ stats: merged }).eq("id", campaignId);
     }
   } catch (e) {
     console.error("preset_conflicts_seed_failed", e);
