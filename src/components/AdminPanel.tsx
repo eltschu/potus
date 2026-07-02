@@ -135,10 +135,10 @@ export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className={`max-w-4xl max-h-[90vh] overflow-y-auto ${isOwner ? "border-2 border-red-600 shadow-[0_0_40px_-8px_rgba(220,38,38,0.6)]" : ""}`}>
         <DialogHeader>
-          <DialogTitle className="serif text-2xl flex items-center gap-2">
-            {isOwner ? <Star className="w-6 h-6 text-amber-500" /> : <Shield className="w-6 h-6 text-accent" />}
+          <DialogTitle className={`serif text-2xl flex items-center gap-2 ${isOwner ? "text-red-600" : ""}`}>
+            {isOwner ? <Star className="w-6 h-6 text-red-600 fill-red-600" /> : <Shield className="w-6 h-6 text-accent" />}
             {isOwner ? "Owner Panel" : "Admin Panel"}
           </DialogTitle>
         </DialogHeader>
