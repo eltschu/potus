@@ -1471,6 +1471,7 @@ export type Database = {
     Functions: {
       admin_create_access_code: { Args: never; Returns: string }
       admin_grant_premium: { Args: { _user_id: string }; Returns: undefined }
+      admin_grant_ultimate: { Args: { _user_id: string }; Returns: undefined }
       admin_grant_weeks: {
         Args: { _amount: number; _user_id: string }
         Returns: undefined
@@ -1499,6 +1500,7 @@ export type Database = {
         }[]
       }
       admin_revoke_premium: { Args: { _user_id: string }; Returns: undefined }
+      admin_revoke_ultimate: { Args: { _user_id: string }; Returns: undefined }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1507,8 +1509,11 @@ export type Database = {
         Returns: boolean
       }
       is_banned: { Args: { _user_id: string }; Returns: boolean }
+      is_owner: { Args: { _user_id: string }; Returns: boolean }
       is_premium: { Args: { _user_id: string }; Returns: boolean }
       is_ultimate: { Args: { _user_id: string }; Returns: boolean }
+      owner_grant_admin: { Args: { _user_id: string }; Returns: undefined }
+      owner_revoke_admin: { Args: { _user_id: string }; Returns: undefined }
       redeem_access_code: { Args: { _code: string }; Returns: boolean }
       try_consume_week_advance: {
         Args: { _campaign_id: string }
