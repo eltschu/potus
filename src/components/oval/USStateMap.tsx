@@ -55,9 +55,12 @@ export const USStateMap = ({ stateApproval, fallbackApproval, onSelect }: { stat
     const ab = abbrs[i];
     const v = Number(data[ab]);
     if (!Number.isFinite(v)) {
-      // deterministic ±8 jitter from base
-      const jitter = ((ab.charCodeAt(0) * 7 + ab.charCodeAt(1) * 13) % 17) - 8;
-      data[ab] = Math.max(0, Math.min(100, Math.round(base + jitter)));
+      // deterministic ±22 jitter so states show a real spread, not a sea of yellow
+      const h = (ab.charCodeAt(0) * 31 + ab.charCodeAt(1) * 97) % 45;
+      const jitter = h - 22;
+      // bias red/blue states so map isn't uniform near 50
+      const partisan = (ab.charCodeAt(0) % 2 === 0 ? 1 : -1) * 6;
+      data[ab] = Math.max(2, Math.min(98, Math.round(base + jitter + partisan)));
     }
   }
 

@@ -135,10 +135,10 @@ export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className={`max-w-4xl max-h-[90vh] overflow-y-auto ${isOwner ? "border-2 border-red-600 shadow-[0_0_40px_-8px_rgba(220,38,38,0.6)]" : ""}`}>
         <DialogHeader>
-          <DialogTitle className="serif text-2xl flex items-center gap-2">
-            {isOwner ? <Star className="w-6 h-6 text-amber-500" /> : <Shield className="w-6 h-6 text-accent" />}
+          <DialogTitle className={`serif text-2xl flex items-center gap-2 ${isOwner ? "text-red-600" : ""}`}>
+            {isOwner ? <Star className="w-6 h-6 text-red-600 fill-red-600" /> : <Shield className="w-6 h-6 text-accent" />}
             {isOwner ? "Owner Panel" : "Admin Panel"}
           </DialogTitle>
         </DialogHeader>
@@ -169,7 +169,7 @@ export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
                         </div>
                       </button>
                       <div className="flex items-center gap-2 flex-wrap">
-                        {u.is_owner && <Badge className="bg-amber-500 text-white text-[10px]"><Star className="w-3 h-3 mr-1" />Owner</Badge>}
+                        {u.is_owner && <Badge className="bg-red-600 text-white text-[10px]"><Star className="w-3 h-3 mr-1 fill-white" />Owner</Badge>}
                         {u.is_admin && !u.is_owner && <Badge className="bg-accent text-accent-foreground text-[10px]"><Shield className="w-3 h-3 mr-1" />Admin</Badge>}
                         {u.is_ultimate && <Badge className="bg-gradient-to-r from-fuchsia-600 to-indigo-600 text-white text-[10px]"><Sparkles className="w-3 h-3 mr-1" />Ultimate</Badge>}
                         {u.is_premium && !u.is_ultimate && !u.is_admin && <Badge className="bg-gradient-to-r from-[hsl(220_85%_30%)] via-white to-[hsl(0_75%_45%)] text-[hsl(220_85%_15%)] text-[10px] border border-white/40"><Crown className="w-3 h-3 mr-1" />Premium</Badge>}
