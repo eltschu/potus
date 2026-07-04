@@ -1124,6 +1124,9 @@ export default function Campaigns() {
           </div>
         </Card>
       )}
+      </div>
+
+
 
       {loading ? (
         <p className="text-muted-foreground">Loading…</p>
