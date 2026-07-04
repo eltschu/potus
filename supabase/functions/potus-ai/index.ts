@@ -2012,8 +2012,9 @@ POTUS ADDRESSES/STATEMENTS (most recent first): ${
 }
 
 
-DO NOT REPEAT — recent event titles (banned): ${bannedTitles.join(" | ") || "(none)"}
-DO NOT REPEAT — recent headlines (banned): ${bannedHeadlines.join(" | ") || "(none)"}
+DO NOT REPEAT — recent event titles (banned, last ~60): ${bannedTitles.join(" | ") || "(none)"}
+DO NOT REPEAT — recent headlines (banned, last ~40): ${bannedHeadlines.join(" | ") || "(none)"}
+OVERUSED categories to AVOID this week (pick different ones): ${overusedCategories.join(", ") || "(none — full palette open)"}
 ENEMY COUNTRIES ALREADY AT WAR (do NOT start a new war against any of these): ${Array.from(conflictCountries).join(", ") || "(none)"}
 WAR CHECKLIST — every country we've ever fought, with current status (war/ceasefire/peace). Do NOT start a new_conflict OR ai_initiated_war against any country whose status is "war" or "ceasefire" — escalate via conflict_update instead, or negotiate peace first: ${warChecklistLine}
 DOUBLE-WAR BLOCK LIST (forbidden new-war targets): ${blockedNewWarCountries.join(", ") || "(none)"}
