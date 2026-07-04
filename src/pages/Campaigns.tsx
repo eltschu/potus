@@ -441,6 +441,62 @@ export default function Campaigns() {
       {showAdmin && <AdminPanel onClose={() => setShowAdmin(false)} />}
       {premiumLock && <PremiumLockDialog feature={premiumLock.feature} tier={premiumLock.tier} onClose={() => setPremiumLock(null)} />}
 
+      {/* Persistent creation progress ribbon (card-stack chapter markers) */}
+      {step !== "list" && (() => {
+        const chapters = mode === "secretary"
+          ? [
+              { k: "mode", label: "Path" },
+              { k: "dept", label: "Dept" },
+              { k: "form", label: "Identity" },
+            ]
+          : mode === "uk"
+          ? [
+              { k: "mode", label: "Path" },
+              { k: "form", label: "Identity" },
+              { k: "values", label: "Platform" },
+              { k: "cabinet", label: "Cabinet" },
+              { k: "year", label: "Era" },
+              { k: "scenario", label: "World" },
+              { k: "mods", label: "Rules" },
+            ]
+          : [
+              { k: "mode", label: "Path" },
+              { k: "preset", label: "History" },
+              { k: "form", label: "Identity" },
+              { k: "values", label: "Platform" },
+              { k: "cabinet", label: "Cabinet" },
+              { k: "year", label: "Era" },
+              { k: "scenario", label: "World" },
+              { k: "mods", label: "Rules" },
+            ];
+        const idx = chapters.findIndex(c => c.k === step);
+        if (idx < 0) return null;
+        return (
+          <div className="sticky top-0 z-30 -mx-6 sm:-mx-12 px-6 sm:px-12 py-3 mb-6 backdrop-blur-md bg-background/70 border-b border-border/50 animate-fade-in">
+            <div className="max-w-3xl mx-auto flex items-center gap-1.5 sm:gap-3">
+              {chapters.map((c, i) => {
+                const done = i < idx, active = i === idx;
+                return (
+                  <div key={c.k} className="flex items-center gap-1.5 sm:gap-3 flex-1">
+                    <div className="flex flex-col items-center gap-1 flex-1">
+                      <div className={`h-1.5 w-full rounded-full transition-all duration-500 ${done ? "bg-accent" : active ? "bg-gradient-to-r from-accent to-accent/40" : "bg-border"}`} />
+                      <span className={`text-[9px] uppercase tracking-widest font-bold transition-colors ${active ? "text-accent" : done ? "text-foreground/70" : "text-muted-foreground/50"}`}>{c.label}</span>
+                    </div>
+                  </div>
+                );
+              })}
+              <span className="text-[10px] font-mono text-muted-foreground shrink-0 pl-2 border-l border-border/60">
+                {String(idx + 1).padStart(2, "0")} / {String(chapters.length).padStart(2, "0")}
+              </span>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Card-stack transition wrapper — each step animates in from the deck */}
+      <div key={step} className={step !== "list" ? "animate-scale-in" : ""}>
+
+
       {step === "list" && (
         <>
           {/* Big centered gradient title */}
@@ -1068,6 +1124,9 @@ export default function Campaigns() {
           </div>
         </Card>
       )}
+      </div>
+
+
 
       {loading ? (
         <p className="text-muted-foreground">Loading…</p>

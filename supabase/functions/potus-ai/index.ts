@@ -1834,8 +1834,16 @@ async function advanceWeek(supabase: any, campaignId: string, extraContext?: str
     for (const h of ((r.headlines || []) as any[])) if (h) recentHeadlines.add(String(h).toLowerCase());
   }
   for (const e of ((c.active_events || []) as any[])) if (e?.title) recentEventTitles.add(String(e.title).toLowerCase());
-  const bannedTitles = Array.from(recentEventTitles).slice(0, 25);
-  const bannedHeadlines = Array.from(recentHeadlines).slice(0, 20);
+  const bannedTitles = Array.from(recentEventTitles).slice(0, 60);
+  const bannedHeadlines = Array.from(recentHeadlines).slice(0, 40);
+  // Track category cadence — used to force variety
+  const recentCategories: string[] = [];
+  for (const r of (recentResults || []).slice(0, 6)) {
+    for (const e of ((r.events || []) as any[])) if (e?.category) recentCategories.push(String(e.category));
+  }
+  const catCount: Record<string, number> = {};
+  for (const c of recentCategories) catCount[c] = (catCount[c] || 0) + 1;
+  const overusedCategories = Object.entries(catCount).filter(([, n]) => n >= 3).map(([k]) => k);
 
   // We want to keep total unread inbox <=5
   const unreadCount = (unbox || []).length;
@@ -1902,9 +1910,13 @@ LEADER REACTION REALISM (CRITICAL — DO NOT BE GENERIC): Each leader reacts THR
 STATE_APPROVAL: return ONLY the states whose approval moved meaningfully this week (>=3pt swing). Omit unchanged states — the server carries those forward. Aim for 4-15 entries on a typical week, more if a national crisis broke.
 Generate INBOX_MESSAGES (2-5 total): MUST include at least 1 from a CABINET/STAFF member (sender_kind 'cabinet') AND at least 1 from a foreign leader (sender_kind 'world_actor'). Total unread is currently ${unreadCount}; keep total <= 10. Inbox messages MUST reference the specific events/wars/decisions of the LAST 2-3 weeks (use the recent context provided).
 DO NOT REPEAT recent events or headlines (lists provided in user message). Every event title + headline MUST be NEW wording and a NEW situation. If you must continue a prior story, give it a fresh angle/title.
+EVENT UNIQUENESS + VARIETY (CRITICAL):
+- Never reuse the SAME situational archetype more than once every 6 weeks (e.g. "hurricane hits X", "school shooting in Y", "SCOTUS strikes down Z", "leak reveals W", "rating agency downgrade") — rotate archetypes aggressively so no two consecutive weeks share the same shape.
+- Every event MUST specify a UNIQUE proper noun: real city, real senator/CEO/foreign minister/agency/statute/court/court case/company/university/base — never generic ("a Southern state", "a tech CEO"). This alone breaks repetition.
+- Sample across ALL of: natural disaster, industrial accident, mass shooting/terror plot foiled, cyber breach, cartel/organized-crime, celebrity/cultural flashpoint, whistleblower leak, SCOTUS ruling, appellate ruling, state-vs-federal clash, labor strike, election-integrity flare-up, campus protest, tech antitrust move, pharma/FDA controversy, agricultural crisis, energy grid failure, currency/bond shock, sanctions blowback, hostage/kidnapping, spy expulsion, defector, satellite/space incident, virus/outbreak, environmental disaster, immigration flashpoint, veterans-affairs scandal, religious/interfaith incident, sports-diplomacy moment, cultural boycott, museum/heritage crisis, indigenous rights, transit disaster, aviation incident, maritime incident. Every week: pick DIFFERENT categories than recent weeks.
 STAT_DELTAS MUST BE STRONGLY REACTIVE. Approval should swing meaningfully (±3..12) based on actions/events. A controversial executive order, war escalation, scandal, or strike — even from a popular leader — must move approval. NEVER let approval stay pinned at 100 just because the leader is "popular"; sustained absolute power generates resistance, scandal, or fatigue. Random apathy/scandal noise of ±0.5..2 every quiet week. Bold weeks: gdp_growth ±0.3..1.5, unemployment ±0.2..0.8, inflation ±0.2..0.7, market_index ±2..8%, consumer_confidence ±3..10.
 EVERY queued DECISION, EVENT RESPONSE, MILITARY ACTION and CAMPAIGN ACTION listed below MUST be referenced in the summary/narrative_recap AND must produce a corresponding outcome (event_response_outcomes/campaign_action_results in the same order as listed) plus a stat impact. Do not silently drop any of them.
-NEW EVENTS: Do NOT generate an event whose title or core situation overlaps with anything in ACTIVE EVENTS or the banned-titles list. If a crisis is already pinned, advance THAT crisis via narrative_recap and conflict_updates instead of creating a duplicate event. WHEN THERE ARE FEWER THAN 2 ACTIVE EVENTS, you MUST generate at least 2 fresh events (real, surprising — scandal, natural disaster, foreign provocation, market shock, leak, court ruling, terror plot, supreme court case, celebrity scandal, etc.). Cap events at 4 per week. Mix global (40%), national-domestic (40%), economic (20%) — make every week have UNIQUE flavor.
+NEW EVENTS: Do NOT generate an event whose title or core situation overlaps with anything in ACTIVE EVENTS or the banned-titles list. If a crisis is already pinned, advance THAT crisis via narrative_recap and conflict_updates instead of creating a duplicate event. WHEN THERE ARE FEWER THAN 2 ACTIVE EVENTS, you MUST generate at least 2 fresh events (real, surprising — scandal, natural disaster, foreign provocation, market shock, leak, court ruling, terror plot, supreme court case, celebrity scandal, etc.). Cap events at 4 per week. Mix global (35%), national-domestic (40%), economic (15%), cultural/scientific (10%) — make every week have UNIQUE flavor.
 CONFLICTS: Wars are PERSISTENT — they do NOT fizzle out. For EACH active conflict return a conflict_update with: 1-3 enemy operations this week (the enemy MUST keep fighting), resolution of any pending player orders with concrete outcomes, US/enemy casualties, equipment lost on each side (real numbers), public_support_delta, escalation_delta, and 1-2 in-world events. Realistic modern wars last MONTHS (8+ in-game weeks). Do NOT mark a conflict as us_victory / us_defeat / resolved unless: (a) one side's deployed troops are below 25% of starting, OR (b) escalation is sustained above 80 for 2+ weeks, OR (c) a negotiated settlement was reached. Otherwise keep status=active or escalated.
 CASUALTY REALISM (CRITICAL): KIA numbers MUST match the operation's intensity and scale. Use modern-war benchmarks:
   • Naval harassment / show-of-force / shadowing / freedom-of-navigation patrol: 0 KIA most weeks, occasionally 1-5 if shots exchanged. NEVER 50+.
@@ -2000,8 +2012,9 @@ POTUS ADDRESSES/STATEMENTS (most recent first): ${
 }
 
 
-DO NOT REPEAT — recent event titles (banned): ${bannedTitles.join(" | ") || "(none)"}
-DO NOT REPEAT — recent headlines (banned): ${bannedHeadlines.join(" | ") || "(none)"}
+DO NOT REPEAT — recent event titles (banned, last ~60): ${bannedTitles.join(" | ") || "(none)"}
+DO NOT REPEAT — recent headlines (banned, last ~40): ${bannedHeadlines.join(" | ") || "(none)"}
+OVERUSED categories to AVOID this week (pick different ones): ${overusedCategories.join(", ") || "(none — full palette open)"}
 ENEMY COUNTRIES ALREADY AT WAR (do NOT start a new war against any of these): ${Array.from(conflictCountries).join(", ") || "(none)"}
 WAR CHECKLIST — every country we've ever fought, with current status (war/ceasefire/peace). Do NOT start a new_conflict OR ai_initiated_war against any country whose status is "war" or "ceasefire" — escalate via conflict_update instead, or negotiate peace first: ${warChecklistLine}
 DOUBLE-WAR BLOCK LIST (forbidden new-war targets): ${blockedNewWarCountries.join(", ") || "(none)"}
