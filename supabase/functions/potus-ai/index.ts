@@ -1834,8 +1834,16 @@ async function advanceWeek(supabase: any, campaignId: string, extraContext?: str
     for (const h of ((r.headlines || []) as any[])) if (h) recentHeadlines.add(String(h).toLowerCase());
   }
   for (const e of ((c.active_events || []) as any[])) if (e?.title) recentEventTitles.add(String(e.title).toLowerCase());
-  const bannedTitles = Array.from(recentEventTitles).slice(0, 25);
-  const bannedHeadlines = Array.from(recentHeadlines).slice(0, 20);
+  const bannedTitles = Array.from(recentEventTitles).slice(0, 60);
+  const bannedHeadlines = Array.from(recentHeadlines).slice(0, 40);
+  // Track category cadence — used to force variety
+  const recentCategories: string[] = [];
+  for (const r of (recentResults || []).slice(0, 6)) {
+    for (const e of ((r.events || []) as any[])) if (e?.category) recentCategories.push(String(e.category));
+  }
+  const catCount: Record<string, number> = {};
+  for (const c of recentCategories) catCount[c] = (catCount[c] || 0) + 1;
+  const overusedCategories = Object.entries(catCount).filter(([, n]) => n >= 3).map(([k]) => k);
 
   // We want to keep total unread inbox <=5
   const unreadCount = (unbox || []).length;
