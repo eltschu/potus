@@ -339,6 +339,8 @@ export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
             </div>
           </TabsContent>
         </Tabs>
+        </div>
+
       </DialogContent>
     </Dialog>
   );
