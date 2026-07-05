@@ -301,7 +301,8 @@ export default function Oval() {
           </section>
 
           <aside className="space-y-4">
-            <Card className="paper p-5">
+            <Card className="paper p-5 relative overflow-hidden">
+              <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-accent to-transparent" />
               <div className="flex items-center gap-2 text-sm font-semibold mb-2">
                 <Calendar className="w-4 h-4 text-accent" /> Week {campaign.current_week}, {displayYear}
               </div>
@@ -310,9 +311,24 @@ export default function Oval() {
                   ? "No decisions queued. The country drifts. Take action, or roll the dice."
                   : `${decisions.length} decision${decisions.length === 1 ? "" : "s"} queued for this week.`}
               </p>
-              <Button onClick={advanceWeek} disabled={advancing || gameOver || adminView} className="w-full bg-gradient-gold text-accent-foreground shadow-gold">
-                {advancing ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Simulating…</> : <><FastForward className="w-4 h-4 mr-2" /> {adminView ? "Locked (admin view)" : `Advance ${realAdmin && skipWeeks > 1 ? skipWeeks : 1} Week${realAdmin && skipWeeks > 1 ? "s" : ""}`}</>}
-              </Button>
+              <button
+                onClick={advanceWeek}
+                disabled={advancing || gameOver || adminView}
+                className="group relative w-full overflow-hidden rounded-lg p-[2px] bg-gradient-to-r from-[hsl(42_90%_55%)] via-[hsl(38_95%_65%)] to-[hsl(42_90%_55%)] bg-[length:200%_100%] animate-shimmer shadow-gold hover:shadow-[0_0_40px_-5px_hsl(42_90%_60%/0.7)] transition-shadow disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                <div className="relative flex items-center justify-center gap-2 w-full h-11 rounded-[7px] bg-gradient-to-br from-[hsl(42_85%_50%)] to-[hsl(38_90%_45%)] text-accent-foreground font-bold text-sm group-hover:from-[hsl(42_90%_55%)] group-hover:to-[hsl(38_95%_50%)] transition-all">
+                  {advancing ? (
+                    <><Loader2 className="w-4 h-4 animate-spin" /> Simulating…</>
+                  ) : adminView ? (
+                    <><Shield className="w-4 h-4" /> Locked (admin view)</>
+                  ) : (
+                    <>
+                      <FastForward className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                      Advance {realAdmin && skipWeeks > 1 ? `${skipWeeks} Weeks` : "1 Week"}
+                    </>
+                  )}
+                </div>
+              </button>
               {realAdmin && (
                 <div className="mt-2 flex items-center gap-2 p-2 rounded border border-dashed border-[hsl(180_100%_50%)]/50 bg-[hsl(180_100%_50%)]/5">
                   <Shield className="w-3 h-3 text-[hsl(180_100%_50%)]" />
@@ -331,6 +347,7 @@ export default function Oval() {
                 </p>
               )}
             </Card>
+
 
             <Card className="paper p-5">
               <button onClick={() => setOpenDialog("history")} className="text-sm font-semibold flex items-center gap-2 hover:text-accent">
