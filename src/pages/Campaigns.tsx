@@ -472,24 +472,60 @@ export default function Campaigns() {
         const idx = chapters.findIndex(c => c.k === step);
         if (idx < 0) return null;
         return (
-          <div className="sticky top-0 z-30 -mx-6 sm:-mx-12 px-6 sm:px-12 py-3 mb-6 backdrop-blur-md bg-background/70 border-b border-border/50 animate-fade-in">
-            <div className="max-w-3xl mx-auto flex items-center gap-1.5 sm:gap-3">
-              {chapters.map((c, i) => {
-                const done = i < idx, active = i === idx;
-                return (
-                  <div key={c.k} className="flex items-center gap-1.5 sm:gap-3 flex-1">
-                    <div className="flex flex-col items-center gap-1 flex-1">
-                      <div className={`h-1.5 w-full rounded-full transition-all duration-500 ${done ? "bg-accent" : active ? "bg-gradient-to-r from-accent to-accent/40" : "bg-border"}`} />
-                      <span className={`text-[9px] uppercase tracking-widest font-bold transition-colors ${active ? "text-accent" : done ? "text-foreground/70" : "text-muted-foreground/50"}`}>{c.label}</span>
+          <>
+            {/* Floating chapter popover — bottom-right, opens a dialog */}
+            <Dialog>
+              <DialogTrigger asChild>
+                <button
+                  className="fixed bottom-6 right-6 z-40 group animate-scale-in"
+                  aria-label="Creation progress"
+                >
+                  <div className="relative flex items-center gap-3 pl-3 pr-4 py-2.5 rounded-full bg-background/90 backdrop-blur-xl border border-accent/40 shadow-[0_10px_40px_-10px_hsl(var(--accent)/0.5)] hover:shadow-[0_14px_50px_-10px_hsl(var(--accent)/0.7)] transition-all hover:-translate-y-0.5">
+                    <div className="relative w-9 h-9 shrink-0">
+                      <svg viewBox="0 0 36 36" className="w-9 h-9 -rotate-90">
+                        <circle cx="18" cy="18" r="15" fill="none" stroke="hsl(var(--border))" strokeWidth="3" />
+                        <circle
+                          cx="18" cy="18" r="15" fill="none"
+                          stroke="hsl(var(--accent))" strokeWidth="3" strokeLinecap="round"
+                          strokeDasharray={`${((idx + 1) / chapters.length) * 94.2} 94.2`}
+                          className="transition-all duration-500"
+                        />
+                      </svg>
+                      <span className="absolute inset-0 flex items-center justify-center text-[10px] font-black text-accent">
+                        {idx + 1}/{chapters.length}
+                      </span>
+                    </div>
+                    <div className="text-left pr-1">
+                      <div className="text-[9px] uppercase tracking-widest text-muted-foreground leading-none">Chapter</div>
+                      <div className="text-sm font-bold serif leading-tight mt-0.5">{chapters[idx].label}</div>
                     </div>
                   </div>
-                );
-              })}
-              <span className="text-[10px] font-mono text-muted-foreground shrink-0 pl-2 border-l border-border/60">
-                {String(idx + 1).padStart(2, "0")} / {String(chapters.length).padStart(2, "0")}
-              </span>
-            </div>
-          </div>
+                </button>
+              </DialogTrigger>
+              <DialogContent className="max-w-md">
+                <DialogHeader>
+                  <DialogTitle className="serif text-2xl">Your Journey</DialogTitle>
+                </DialogHeader>
+                <ol className="space-y-2 mt-2">
+                  {chapters.map((c, i) => {
+                    const done = i < idx, active = i === idx;
+                    return (
+                      <li key={c.k} className={`flex items-center gap-3 p-3 rounded-lg border transition-all ${active ? "border-accent bg-accent/10 shadow-sm" : done ? "border-border/60 bg-secondary/40" : "border-border/40 opacity-60"}`}>
+                        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${done ? "bg-accent text-accent-foreground" : active ? "bg-accent/20 text-accent ring-2 ring-accent" : "bg-secondary text-muted-foreground"}`}>
+                          {done ? "✓" : i + 1}
+                        </div>
+                        <div className="flex-1">
+                          <div className={`text-sm font-semibold ${active ? "text-accent" : ""}`}>{c.label}</div>
+                        </div>
+                        {active && <span className="text-[10px] uppercase tracking-widest text-accent font-bold">Now</span>}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </DialogContent>
+            </Dialog>
+          </>
+
         );
       })()}
 
