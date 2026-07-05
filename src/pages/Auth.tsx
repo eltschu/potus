@@ -155,51 +155,73 @@ export default function Auth() {
 
       {/* Form panel */}
       <section className="flex items-center justify-center p-6 sm:p-12 relative">
-        <Card className="w-full max-w-md p-8 paper relative seal-border animate-scale-in rounded-2xl">
+        <Card className="w-full max-w-md p-8 paper relative seal-border animate-scale-in rounded-2xl overflow-hidden">
+          {/* Top gold accent bar */}
+          <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-accent to-transparent" />
+          <div className="absolute -top-24 -right-24 w-56 h-56 rounded-full bg-accent/10 blur-3xl pointer-events-none" />
+
           <div className="lg:hidden flex justify-center mb-4">
             <div className="animate-float">
               <PresidentialSeal className="w-14 h-14" />
             </div>
           </div>
+
+          {/* Mode toggle pills */}
+          <div className="flex p-1 mb-6 rounded-full bg-secondary/70 border border-border/60 relative">
+            <div
+              className="absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full bg-gradient-presidential shadow-presidential transition-transform duration-300 ease-out"
+              style={{ transform: mode === "signup" ? "translateX(calc(100% + 0px))" : "translateX(0)" }}
+            />
+            {(["signin", "signup"] as const).map(m => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setMode(m)}
+                className={`relative z-10 flex-1 h-9 text-xs font-bold uppercase tracking-wider transition-colors ${mode === m ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                {m === "signin" ? "Sign In" : "Take Oath"}
+              </button>
+            ))}
+          </div>
+
           <h2 className="serif text-3xl font-bold text-center">
             {mode === "signup" ? "Take the Oath" : "Return to the West Wing"}
           </h2>
           <p className="text-muted-foreground text-center mt-2 mb-6 text-sm">
             {mode === "signup" ? "Create your presidential account." : "Sign in to continue your administration."}
           </p>
+
           <form onSubmit={submit} className="space-y-4">
             <div>
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="potus@whitehouse.gov" className="rounded-lg" />
+              <Label htmlFor="email" className="text-[11px] uppercase tracking-widest font-bold text-muted-foreground">Email</Label>
+              <Input id="email" type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="potus@whitehouse.gov" className="mt-1.5 rounded-lg h-11 focus-visible:ring-accent focus-visible:border-accent transition-all" />
             </div>
             <div>
-              <Label htmlFor="password">Password</Label>
-              <Input id="password" type="password" required minLength={6} value={password} onChange={e => setPassword(e.target.value)} className="rounded-lg" />
+              <Label htmlFor="password" className="text-[11px] uppercase tracking-widest font-bold text-muted-foreground">Password</Label>
+              <Input id="password" type="password" required minLength={6} value={password} onChange={e => setPassword(e.target.value)} className="mt-1.5 rounded-lg h-11 focus-visible:ring-accent focus-visible:border-accent transition-all" />
             </div>
             {mode === "signup" && (
               <div className="animate-fade-in">
-                <Label htmlFor="accessCode">Access Code</Label>
+                <Label htmlFor="accessCode" className="text-[11px] uppercase tracking-widest font-bold text-muted-foreground">Access Code</Label>
                 <Input
                   id="accessCode"
                   required
                   value={accessCode}
                   onChange={e => setAccessCode(e.target.value.toUpperCase())}
                   placeholder="One-time code from admin"
-                  className="font-mono tracking-widest rounded-lg"
+                  className="mt-1.5 font-mono tracking-widest rounded-lg h-11 focus-visible:ring-accent focus-visible:border-accent"
                 />
-                <p className="text-[11px] text-muted-foreground mt-1">Required. Issued by an administrator.</p>
+                <p className="text-[11px] text-muted-foreground mt-1.5 flex items-center gap-1">
+                  <Sparkles className="w-3 h-3 text-accent" /> Required. Issued by an administrator.
+                </p>
               </div>
             )}
-            <Button type="submit" disabled={busy} className="w-full bg-gradient-presidential text-primary-foreground shadow-presidential hover:shadow-gold transition-shadow rounded-lg">
-              {busy ? "Working..." : mode === "signup" ? "Create account" : "Sign in"}
+            <Button type="submit" disabled={busy} className="w-full h-11 bg-gradient-presidential text-primary-foreground shadow-presidential hover:shadow-gold transition-all hover:-translate-y-0.5 rounded-lg font-bold text-sm tracking-wide">
+              {busy ? (
+                <span className="flex items-center gap-2"><span className="w-4 h-4 rounded-full border-2 border-primary-foreground/40 border-t-primary-foreground animate-spin" />Working…</span>
+              ) : mode === "signup" ? "Take the Oath" : "Enter the West Wing"}
             </Button>
           </form>
-          <p className="text-sm text-center text-muted-foreground mt-6">
-            {mode === "signup" ? "Already serving?" : "New to office?"}{" "}
-            <button type="button" onClick={() => setMode(mode === "signup" ? "signin" : "signup")} className="text-primary font-semibold hover:underline">
-              {mode === "signup" ? "Sign in" : "Create account"}
-            </button>
-          </p>
 
           <div className="lg:hidden mt-6 pt-6 border-t text-center min-h-[80px]">
             <div key={`m-${quoteIdx}`} className="animate-quote-in">
@@ -212,3 +234,4 @@ export default function Auth() {
     </main>
   );
 }
+
