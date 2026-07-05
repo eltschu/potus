@@ -41,6 +41,9 @@ export const AdminPanel = ({ onClose }: { onClose: () => void }) => {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [campaigns, setCampaigns] = useState<Record<string, any[]>>({});
   const [grantInput, setGrantInput] = useState<Record<string, string>>({});
+  const [query, setQuery] = useState("");
+  const [roleFilter, setRoleFilter] = useState<"all" | "admin" | "ultimate" | "premium" | "banned">("all");
+
 
   const load = async () => {
     setLoading(true);
