@@ -148,6 +148,19 @@ export default function Oval() {
         setLatestElection(data.election || null);
         setShowResult(true);
       }
+      // Weekly lobby cycle: recompute standings & apply endorsement/opposition effects.
+      try {
+        const { data: fresh } = await supabase.from("campaigns").select("*").eq("id", id).maybeSingle();
+        if (fresh && fresh.game_status === "active") {
+          const eff = await applyLobbyWeek(fresh);
+          if (Math.abs(eff.approvalDelta) > 0.2 || eff.fundsDelta !== 0) {
+            const parts: string[] = [];
+            if (Math.abs(eff.approvalDelta) > 0.2) parts.push(`${eff.approvalDelta > 0 ? "+" : ""}${eff.approvalDelta.toFixed(1)} approval`);
+            if (eff.fundsDelta > 0) parts.push(`+$${Math.round(eff.fundsDelta).toLocaleString()} bundled`);
+            toast.message("Lobbies weighed in", { description: parts.join(" · ") });
+          }
+        }
+      } catch { /* non-fatal */ }
       await load();
 
       // AF1: if a meeting was scheduled, promote pending → in_session so the meeting dialog opens after recap.
