@@ -906,6 +906,59 @@ export type Database = {
         }
         Relationships: []
       }
+      lobbies: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          history: Json
+          id: string
+          ideology: Json
+          key: string
+          last_effect: Json
+          name: string
+          short_desc: string | null
+          stance: string
+          standing: number
+          updated_at: string
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          history?: Json
+          id?: string
+          ideology?: Json
+          key: string
+          last_effect?: Json
+          name: string
+          short_desc?: string | null
+          stance?: string
+          standing?: number
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          history?: Json
+          id?: string
+          ideology?: Json
+          key?: string
+          last_effect?: Json
+          name?: string
+          short_desc?: string | null
+          stance?: string
+          standing?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lobbies_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       military_actions: {
         Row: {
           action_type: string

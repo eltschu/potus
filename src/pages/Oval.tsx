@@ -4,7 +4,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PresidentialSeal } from "@/components/PresidentialSeal";
-import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2, Sparkles, Rocket, Shield, Radio as RadioIcon, Tv as TvIcon, Handshake } from "lucide-react";
+import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2, Sparkles, Rocket, Shield, Radio as RadioIcon, Tv as TvIcon, Handshake, Users2 } from "lucide-react";
+import { LobbiesDialog } from "@/components/oval/LobbiesDialog";
+import { applyLobbyWeek } from "@/lib/lobbies";
 import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
 import { toast } from "sonner";
 import { DecisionPanel } from "@/components/oval/DecisionPanel";
@@ -63,7 +65,7 @@ export default function Oval() {
   const [latestResult, setLatestResult] = useState<any>(null);
   const [latestElection, setLatestElection] = useState<any>(null);
   const [showResult, setShowResult] = useState(false);
-  const [openDialog, setOpenDialog] = useState<null | "twitter" | "address" | "cabinet" | "stats" | "foreign" | "history" | "situation" | "congress" | "campaign" | "un" | "inbox" | "orgs">(null);
+  const [openDialog, setOpenDialog] = useState<null | "twitter" | "address" | "cabinet" | "stats" | "foreign" | "history" | "situation" | "congress" | "campaign" | "un" | "inbox" | "orgs" | "lobbies">(null);
   const [autoOpenSender, setAutoOpenSender] = useState<any | null>(null);
   const [respondEvent, setRespondEvent] = useState<any | null>(null);
   const [unreadInbox, setUnreadInbox] = useState(0);
@@ -146,6 +148,19 @@ export default function Oval() {
         setLatestElection(data.election || null);
         setShowResult(true);
       }
+      // Weekly lobby cycle: recompute standings & apply endorsement/opposition effects.
+      try {
+        const { data: fresh } = await supabase.from("campaigns").select("*").eq("id", id).maybeSingle();
+        if (fresh && fresh.game_status === "active") {
+          const eff = await applyLobbyWeek(fresh);
+          if (Math.abs(eff.approvalDelta) > 0.2 || eff.fundsDelta !== 0) {
+            const parts: string[] = [];
+            if (Math.abs(eff.approvalDelta) > 0.2) parts.push(`${eff.approvalDelta > 0 ? "+" : ""}${eff.approvalDelta.toFixed(1)} approval`);
+            if (eff.fundsDelta > 0) parts.push(`+$${Math.round(eff.fundsDelta).toLocaleString()} bundled`);
+            toast.message("Lobbies weighed in", { description: parts.join(" · ") });
+          }
+        }
+      } catch { /* non-fatal */ }
       await load();
 
       // AF1: if a meeting was scheduled, promote pending → in_session so the meeting dialog opens after recap.
@@ -260,6 +275,7 @@ export default function Oval() {
               <ActionTile icon={BarChart3} label="Economy & Stats" desc={`GDP, debt, inflation, polling, ${L.legislature.toLowerCase()}.`} onClick={() => setOpenDialog("stats")} />
               <ActionTile icon={Globe} label="Foreign Relations" desc="Chat with world heads of state — every nation." onClick={() => setOpenDialog("foreign")} />
               <ActionTile icon={Globe2} label="United Nations" desc="Sponsor resolutions, vote, brief your UN Ambassador." onClick={() => setOpenDialog("un")} />
+              <ActionTile icon={Users2} label="Lobbies & Groups" desc="NRA, unions, tech, faith, oil, greens — see who's backing you." onClick={() => setOpenDialog("lobbies")} highlight />
               
               <ActionTile icon={Mail} label={`Inbox${unreadInbox > 0 ? ` (${unreadInbox})` : ""}`} desc="Messages from officials and world leaders." onClick={() => setOpenDialog("inbox")} highlight={unreadInbox > 0} />
               <ActionTile icon={Crosshair} label="Situation Room" desc={L.code === "UK" ? "Order military action. Brief with COBR and the CDS." : "Order military action. Brief with the brass."} onClick={lock(() => setOpenDialog("situation"))} highlight />
@@ -412,6 +428,7 @@ export default function Oval() {
       {openDialog === "congress" && <CongressDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} />}
       {openDialog === "campaign" && <CampaignDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} />}
       {openDialog === "un" && <UNDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} />}
+      {openDialog === "lobbies" && <LobbiesDialog campaign={campaign} onClose={() => setOpenDialog(null)} />}
       {openDialog === "inbox" && <InboxDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} onOpenSender={(m: any) => { setAutoOpenSender(m); setOpenDialog(m.sender_kind === "cabinet" ? "cabinet" : "foreign"); }} />}
       {respondEvent && <EventResponseDialog campaign={campaign} event={respondEvent} onClose={() => { setRespondEvent(null); load(); }} />}
 
