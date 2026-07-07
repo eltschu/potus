@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { PresidentialSeal } from "@/components/PresidentialSeal";
 import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2, Sparkles, Rocket, Shield, Radio as RadioIcon, Tv as TvIcon, Handshake, Users2 } from "lucide-react";
 import { LobbiesDialog } from "@/components/oval/LobbiesDialog";
-import { applyLobbyWeek } from "@/lib/lobbies";
+import { applyLobbyWeek, lobbiesActiveInEra } from "@/lib/lobbies";
 import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
 import { toast } from "sonner";
 import { DecisionPanel } from "@/components/oval/DecisionPanel";
