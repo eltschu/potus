@@ -608,10 +608,10 @@ export default function Campaigns() {
             {[
               { key: "potus", icon: Crown, title: "President", subtitle: "of the United States", desc: "Command the executive branch. Run the world. Win re-election or get crushed.", flag: flagUS, ring: "ring-blue-600/40", badge: null,
                 onClick: () => { setMode("potus"); setParty("Democratic"); setState("California"); setStep("preset"); } },
-              { key: "uk", icon: Crown, title: "Prime Minister", subtitle: "of the United Kingdom", desc: "Lead His Majesty's Government from No. 10. Cabinet, Commons, Crown.", flag: flagUK, ring: "ring-rose-700/40", badge: !isUltimate ? "🔒 ULTIMATE" : "SOON",
+              { key: "uk", icon: Crown, title: "Prime Minister", subtitle: "of the United Kingdom", desc: "Lead His Majesty's Government from No. 10. Cabinet, Commons, Crown.", flag: flagUK, ring: "ring-rose-700/40", badge: !realAdmin ? "🔒 ADMIN" : "BETA",
                 onClick: () => {
-                  if (!isUltimate) { setPremiumLock({ feature: "Prime Minister mode", tier: "ultimate" }); return; }
-                  toast.info("Prime Minister mode coming soon", { description: "Whitehall isn't ready yet — stay tuned." });
+                  if (!realAdmin) { toast.error("Prime Minister mode is admin-only", { description: "UK career creation is currently restricted to admins while it's in beta." }); return; }
+                  setMode("uk"); setParty("Labour"); setState("London"); setStep("preset");
                 } },
             ].map((opt, i) => (
               <button
