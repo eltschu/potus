@@ -414,6 +414,7 @@ export default function Oval() {
           week={campaign.current_week - 1}
           election={latestElection}
           rankings={campaign.global_rankings}
+          country={campaign.country}
           onClose={() => setShowResult(false)}
         />
       )}
