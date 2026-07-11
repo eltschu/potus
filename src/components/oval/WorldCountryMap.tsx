@@ -44,6 +44,7 @@ interface Props {
   onSelect: (country: string, actor: Actor | undefined) => void;
   year?: number;
   flags?: Record<string, any>;
+  selfCountry?: string; // "United States" or "United Kingdom" — the player's own country to highlight
 }
 
 function tone(actor: Actor | undefined, inWar: boolean, isSelf: boolean): { fill: string; stroke: string } {
@@ -57,7 +58,8 @@ function tone(actor: Actor | undefined, inWar: boolean, isSelf: boolean): { fill
   return { fill: "hsl(220 8% 22%)", stroke: "hsl(45 80% 50% / 0.4)" };
 }
 
-const WorldCountryMapImpl = ({ actors, conflicts, onSelect, year, flags }: Props) => {
+const WorldCountryMapImpl = ({ actors, conflicts, onSelect, year, flags, selfCountry = "United States" }: Props) => {
+  const selfKey = selfCountry.toLowerCase();
   const actorByCountry = useMemo(() => {
     const out: Record<string, Actor> = {};
     for (const a of actors) out[(a.country || "").toLowerCase()] = a;
