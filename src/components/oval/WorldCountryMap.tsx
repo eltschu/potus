@@ -44,6 +44,7 @@ interface Props {
   onSelect: (country: string, actor: Actor | undefined) => void;
   year?: number;
   flags?: Record<string, any>;
+  selfCountry?: string; // "United States" or "United Kingdom" — the player's own country to highlight
 }
 
 function tone(actor: Actor | undefined, inWar: boolean, isSelf: boolean): { fill: string; stroke: string } {
@@ -57,7 +58,8 @@ function tone(actor: Actor | undefined, inWar: boolean, isSelf: boolean): { fill
   return { fill: "hsl(220 8% 22%)", stroke: "hsl(45 80% 50% / 0.4)" };
 }
 
-const WorldCountryMapImpl = ({ actors, conflicts, onSelect, year, flags }: Props) => {
+const WorldCountryMapImpl = ({ actors, conflicts, onSelect, year, flags, selfCountry = "United States" }: Props) => {
+  const selfKey = selfCountry.toLowerCase();
   const actorByCountry = useMemo(() => {
     const out: Record<string, Actor> = {};
     for (const a of actors) out[(a.country || "").toLowerCase()] = a;
@@ -95,7 +97,7 @@ const WorldCountryMapImpl = ({ actors, conflicts, onSelect, year, flags }: Props
               const key = country.toLowerCase();
               const actor = actorByCountry[key] || actorByCountry[modern.toLowerCase()];
               const inWar = warSet.has(key) || warSet.has(modern.toLowerCase());
-              const isSelf = key === "united states";
+              const isSelf = key === selfKey;
               const { fill, stroke } = tone(actor, inWar, isSelf);
               return (
                 <Geography
@@ -123,7 +125,7 @@ const WorldCountryMapImpl = ({ actors, conflicts, onSelect, year, flags }: Props
         </Geographies>
       </ComposableMap>
       <div className="flex items-center justify-center gap-3 mt-2 text-[10px] text-zinc-500 flex-wrap">
-        <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(212 85% 38%)", border: "1px solid hsl(45 95% 60%)" }} /> United States</span>
+        <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(212 85% 38%)", border: "1px solid hsl(45 95% 60%)" }} /> {selfCountry}</span>
         <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(0 70% 38%)" }} /> at war</span>
         <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(0 50% 22%)" }} /> hostile</span>
         <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(25 55% 24%)" }} /> tense</span>
