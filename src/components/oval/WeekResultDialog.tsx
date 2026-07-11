@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, ArrowLeft, Newspaper, BookOpen } from "lucide-react";
 import { GlobalRankings } from "./GlobalRankings";
-import { USStateMap } from "./USStateMap";
+import { RegionMap } from "./RegionMap";
 
 const STAT_LABELS: Record<string, string> = {
   approval: "Approval",
@@ -90,7 +90,7 @@ const PAPERS: Paper[] = [
   },
 ];
 
-export const WeekResultDialog = ({ result, week, election, rankings, onClose }: any) => {
+export const WeekResultDialog = ({ result, week, election, rankings, country, onClose }: any) => {
   const [step, setStep] = useState(0);
   const score = result.score ?? 0;
   const grade = score >= 85 ? "A" : score >= 70 ? "B" : score >= 55 ? "C" : score >= 40 ? "D" : "F";
@@ -181,8 +181,8 @@ export const WeekResultDialog = ({ result, week, election, rankings, onClose }: 
               )}
 
               <section>
-                <h3 className="serif font-bold mb-2">State-by-state approval</h3>
-                <USStateMap stateApproval={stateApproval} fallbackApproval={result.stats_after?.approval ?? result.approval_after ?? 50} />
+                <h3 className="serif font-bold mb-2">{country === "UK" ? "Region-by-region approval" : "State-by-state approval"}</h3>
+                <RegionMap country={country} stateApproval={stateApproval} fallbackApproval={result.stats_after?.approval ?? result.approval_after ?? 50} />
                 {(topStates.length > 0 || bottomStates.length > 0) && (
                   <div className="grid sm:grid-cols-2 gap-3 mt-3">
                     <Card className="paper p-3">

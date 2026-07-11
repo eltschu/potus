@@ -8,7 +8,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Send, Loader2, Crosshair, Shield, Activity, AlertTriangle, Radio, Anchor, Plane, Skull, Rocket, Users, Truck, Building2, DollarSign, Satellite, ArrowUp, ArrowDown, Swords, Flag, Handshake, Atom, Map as MapIcon, X, Archive, ClipboardList, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { WorldCountryMap } from "./WorldCountryMap";
-import { USStateMap } from "./USStateMap";
+import { RegionMap } from "./RegionMap";
 
 import { useIsPremium } from "@/hooks/useIsPremium";
 import { PremiumLockDialog } from "@/components/PremiumLockDialog";
@@ -574,9 +574,10 @@ function NationPanel({ campaign, mil, reports, onChange }: any) {
         </div>
       </div>
 
-      <div className="text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 pb-1 mt-4">// state control · click a state to order federal action</div>
+      <div className="text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 pb-1 mt-4">// {campaign.country === "UK" ? "regional control · click a region to order action" : "state control · click a state to order federal action"}</div>
       <div className="bg-zinc-900 border border-zinc-800 rounded p-2">
-        <USStateMap
+        <RegionMap
+          country={campaign.country}
           stateApproval={campaign.state_approval || {}}
           fallbackApproval={approval}
           onSelect={(ab, name, val) => setSelState({ ab, name, val })}
@@ -732,7 +733,7 @@ function WorldMapPanel({ campaign, actors, conflicts, actions, secretaryAdvisory
           </div>
           <div className="text-[10px] text-zinc-500">click a nation to order operations</div>
         </div>
-        <WorldCountryMap actors={actors} conflicts={conflicts} onSelect={handleSelect} year={(campaign.start_year || 2026) + Math.floor(Math.max(0, (campaign.current_week || 1) - 1) / 52)} flags={((campaign as any).mods) || {}} />
+        <WorldCountryMap actors={actors} conflicts={conflicts} onSelect={handleSelect} year={(campaign.start_year || 2026) + Math.floor(Math.max(0, (campaign.current_week || 1) - 1) / 52)} flags={((campaign as any).mods) || {}} selfCountry={campaign.country === "UK" ? "United Kingdom" : "United States"} />
       </div>
 
       <div>

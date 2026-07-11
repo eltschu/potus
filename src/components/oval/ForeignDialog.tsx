@@ -151,6 +151,7 @@ export const ForeignDialog = ({ campaign, onClose, autoOpenSender }: any) => {
                   conflicts={conflicts}
                   year={(campaign.start_year || 2026) + Math.floor(Math.max(0, (campaign.current_week || 1) - 1) / 52)}
                   flags={((campaign as any).mods) || {}}
+                  selfCountry={campaign.country === "UK" ? "United Kingdom" : "United States"}
                   onSelect={(_c, a) => {
                     if (!a) return;
                     const full = actors.find(x => (x.country || "").toLowerCase() === (a.country || "").toLowerCase());
