@@ -97,7 +97,7 @@ const WorldCountryMapImpl = ({ actors, conflicts, onSelect, year, flags, selfCou
               const key = country.toLowerCase();
               const actor = actorByCountry[key] || actorByCountry[modern.toLowerCase()];
               const inWar = warSet.has(key) || warSet.has(modern.toLowerCase());
-              const isSelf = key === "united states";
+              const isSelf = key === selfKey;
               const { fill, stroke } = tone(actor, inWar, isSelf);
               return (
                 <Geography
@@ -125,7 +125,7 @@ const WorldCountryMapImpl = ({ actors, conflicts, onSelect, year, flags, selfCou
         </Geographies>
       </ComposableMap>
       <div className="flex items-center justify-center gap-3 mt-2 text-[10px] text-zinc-500 flex-wrap">
-        <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(212 85% 38%)", border: "1px solid hsl(45 95% 60%)" }} /> United States</span>
+        <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(212 85% 38%)", border: "1px solid hsl(45 95% 60%)" }} /> {selfCountry}</span>
         <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(0 70% 38%)" }} /> at war</span>
         <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(0 50% 22%)" }} /> hostile</span>
         <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(25 55% 24%)" }} /> tense</span>
