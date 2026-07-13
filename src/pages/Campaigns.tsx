@@ -846,7 +846,7 @@ export default function Campaigns() {
             <p className="text-sm text-muted-foreground mt-2 italic max-w-xl mx-auto">Your positions shape how voters, states, and groups see you. Going against your party is allowed — but costly.</p>
           </div>
           <div className="space-y-2 max-w-3xl mx-auto">
-            {ISSUES.map((iss, i) => (
+            {activeIssues.map((iss, i) => (
               <div key={iss.key} style={{ animationDelay: `${i * 30}ms` }} className="flex items-center justify-between gap-3 paper p-3 rounded-lg border border-border/60 hover:border-accent/40 transition-all animate-fade-in">
                 <div className="text-sm font-semibold flex-1 min-w-0">{iss.label}</div>
                 <div className="flex gap-1 shrink-0">
