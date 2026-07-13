@@ -1076,7 +1076,7 @@ export default function Campaigns() {
             <p className="text-sm text-muted-foreground mt-3 italic">What year do you take the oath?</p>
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 relative">
-            {ERA_YEARS.map(y => {
+            {activeEraYears.map(y => {
               const locked = y.premium && !isPremium;
               const sel = startYear === y.year;
               return (
