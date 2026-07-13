@@ -662,7 +662,7 @@ export default function Campaigns() {
               { key: "uk", icon: Crown, title: "Prime Minister", subtitle: "of the United Kingdom", desc: "Lead His Majesty's Government from No. 10. Cabinet, Commons, Crown.", flag: flagUK, ring: "ring-rose-700/40", badge: !realAdmin ? "🔒 ADMIN" : "BETA",
                 onClick: () => {
                   if (!realAdmin) { toast.error("Prime Minister mode is admin-only", { description: "UK career creation is currently restricted to admins while it's in beta." }); return; }
-                  setMode("uk"); setParty("Labour"); setState("London"); setStep("form");
+                  setMode("uk"); setParty("Labour"); setState("London"); setStep("preset");
                 } },
             ].map((opt, i) => (
               <button
