@@ -276,7 +276,18 @@ export default function Campaigns() {
     load();
   };
 
-  const reset = () => { setStep("list"); setMode("potus"); setDeptKey(null); setName(""); setArchetype("mixed"); setScenarioKey("peacetime"); setStartYear(2026); setPresetKey(null); setMods({ election_minigame: true }); setValues(Object.fromEntries(ISSUES.map(i => [i.key, "neutral" as Stance]))); };
+  const isUK = mode === "uk";
+  const PARTIES = isUK ? PARTIES_UK : PARTIES_US;
+  const REGIONS = isUK ? UK_REGIONS : STATES;
+  const activeIssues = isUK ? ISSUES_UK : ISSUES_US;
+  const activeEraYears = isUK ? UK_ERA_YEARS : ERA_YEARS;
+  const activeScenarios = isUK
+    ? UK_SCENARIOS.map(s => ({ ...s, events: s.events || [] })) as unknown as Scenario[]
+    : SCENARIOS;
+  const activePresets = isUK ? UK_PM_PRESETS : POTUS_PRESETS;
+  const defaultScenarioKey = isUK ? "uk_peacetime" : "peacetime";
+
+  const reset = () => { setStep("list"); setMode("potus"); setDeptKey(null); setName(""); setArchetype("mixed"); setScenarioKey("peacetime"); setStartYear(2026); setPresetKey(null); setMods({ election_minigame: true }); setValues(Object.fromEntries(ISSUES_US.map(i => [i.key, "neutral" as Stance]))); };
 
   const applyPreset = (p: PotusPreset) => {
     setPresetKey(p.key);
@@ -288,9 +299,15 @@ export default function Campaigns() {
     setScenarioKey(p.scenarioKey);
   };
 
-  const isUK = mode === "uk";
-  const PARTIES = isUK ? PARTIES_UK : PARTIES_US;
-  const REGIONS = isUK ? UK_REGIONS : STATES;
+  const applyUKPreset = (p: UKPMPreset) => {
+    setPresetKey(p.key);
+    setName(p.name);
+    setParty(p.party);
+    setState(p.region);
+    setStartYear(p.year);
+    setArchetype(p.cabinetArchetype);
+    setScenarioKey(p.scenarioKey);
+  };
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
