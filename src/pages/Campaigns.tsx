@@ -1139,7 +1139,7 @@ export default function Campaigns() {
                 })()} · {mods.congress_support ?? 50}%
               </span>
             </div>
-            <p className="text-[11px] text-muted-foreground mb-2">Determines how many House &amp; Senate seats your party starts with. Affects passing bills, confirming nominees, impeachment risk, and war powers cooperation.</p>
+            <p className="text-[11px] text-muted-foreground mb-2">{isUK ? "Determines how many Commons & Lords seats your party starts with. Affects passing bills, confidence votes, whip discipline, and coalition risk." : "Determines how many House & Senate seats your party starts with. Affects passing bills, confirming nominees, impeachment risk, and war powers cooperation."}</p>
             <input
               type="range"
               min={0}
