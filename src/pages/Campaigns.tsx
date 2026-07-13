@@ -53,7 +53,7 @@ type ModFlags = {
   congress_support?: number; // 0 = no presence, 50 = neutral split, 100 = supermajority
 };
 
-const ISSUES: { key: string; label: string; agree: string; disagree: string }[] = [
+const ISSUES_US: { key: string; label: string; agree: string; disagree: string }[] = [
   { key: "abortion", label: "Abortion rights", agree: "Pro-choice", disagree: "Pro-life" },
   { key: "guns", label: "Stricter gun control", agree: "Stricter laws", disagree: "Protect 2A" },
   { key: "healthcare", label: "Universal healthcare", agree: "Single-payer", disagree: "Private market" },
@@ -65,6 +65,22 @@ const ISSUES: { key: string; label: string; agree: string; disagree: string }[] 
   { key: "lgbtq", label: "Expand LGBTQ+ rights", agree: "Expand", disagree: "Roll back" },
   { key: "deathpenalty", label: "Death penalty", agree: "Support", disagree: "Abolish" },
 ];
+
+const ISSUES_UK: { key: string; label: string; agree: string; disagree: string }[] = [
+  { key: "nhs", label: "NHS funding & structure", agree: "Fund & protect", disagree: "Reform & marketise" },
+  { key: "immigration", label: "Immigration policy", agree: "Openness", disagree: "Cap & control" },
+  { key: "brexit_eu", label: "Relationship with the EU", agree: "Rejoin / align", disagree: "Full sovereignty" },
+  { key: "monarchy", label: "The monarchy", agree: "Reform / abolish", disagree: "Defend the Crown" },
+  { key: "tax_rich", label: "Tax the wealthy more", agree: "Soak the rich", disagree: "Lower taxes" },
+  { key: "climate", label: "Net Zero by 2050", agree: "Accelerate", disagree: "Slow down" },
+  { key: "unions", label: "Trade union rights", agree: "Strengthen", disagree: "Restrict strikes" },
+  { key: "defence", label: "Defence & Trident", agree: "Full modernisation", disagree: "Cut / abolish" },
+  { key: "scotland", label: "Scottish independence", agree: "Allow IndyRef2", disagree: "Never" },
+  { key: "housing", label: "House-building & planning", agree: "Build baby build", disagree: "Protect the greenbelt" },
+];
+
+// Default alias; UK campaigns will override at runtime.
+const ISSUES = ISSUES_US;
 
 const CABINET_ARCHETYPES: { key: string; label: string; desc: string; emoji: string }[] = [
   { key: "experienced", label: "Experienced Veterans", desc: "Seasoned hands. Competent, low drama, sometimes boring.", emoji: "🎖️" },
