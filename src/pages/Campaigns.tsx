@@ -1001,7 +1001,7 @@ export default function Campaigns() {
             <h2 className="serif text-4xl sm:text-5xl font-black bg-[linear-gradient(90deg,hsl(var(--foreground)),hsl(var(--accent)),hsl(var(--foreground)))] bg-[length:200%_100%] bg-clip-text text-transparent animate-shimmer">
               Build Your Own — or Step Into History
             </h2>
-            <p className="text-sm text-muted-foreground mt-3 italic">Forge an original POTUS, or take command as one of history's giants.</p>
+            <p className="text-sm text-muted-foreground mt-3 italic">{isUK ? "Forge an original Prime Minister, or take office as one of Britain's giants." : "Forge an original POTUS, or take command as one of history's giants."}</p>
           </div>
 
           <div className="grid md:grid-cols-2 gap-4 relative">
@@ -1021,7 +1021,7 @@ export default function Campaigns() {
               <div className="absolute inset-0 bg-gradient-to-br from-[hsl(220_85%_20%)]/5 via-transparent to-[hsl(0_75%_45%)]/5 pointer-events-none" />
               <div className="flex items-center gap-2 mb-3 relative">
                 <Star className="w-6 h-6 text-accent" />
-                <h3 className="serif text-2xl font-bold">Real President</h3>
+                <h3 className="serif text-2xl font-bold">{isUK ? "Real Prime Minister" : "Real President"}</h3>
                 {!isPremium && (
                   <span className="ml-auto text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-gradient-to-r from-[hsl(220_85%_30%)] via-white to-[hsl(0_75%_45%)] text-[hsl(220_85%_15%)] shadow border border-white/40">
                     🔒 Premium
@@ -1030,20 +1030,21 @@ export default function Campaigns() {
               </div>
               <p className="text-xs text-muted-foreground mb-3 relative">Pre-wired era, stats, opening crises. Take office as a giant.</p>
               <div className="grid grid-cols-2 gap-1.5 relative">
-                {POTUS_PRESETS.map(p => (
+                {activePresets.map((p: any) => (
                   <button
                     key={p.key}
                     type="button"
                     onClick={() => {
                       if (!isPremium) { setPremiumLock({ feature: `${p.shortName} Preset` }); return; }
-                      applyPreset(p);
+                      if (isUK) applyUKPreset(p as UKPMPreset);
+                      else applyPreset(p as PotusPreset);
                       setStep("mods");
                     }}
                     className="group relative flex items-center gap-2 text-left p-2 rounded-md border border-border hover:border-accent hover:bg-accent/5 transition-all overflow-hidden"
                   >
                     {/* Flag thumbnail */}
                     <div className="w-9 h-7 rounded-sm overflow-hidden ring-1 ring-border shrink-0 bg-white shadow-sm group-hover:scale-110 transition-transform">
-                      <img src={flagUS} alt="US flag" loading="lazy" width={1024} height={1024} className="w-full h-full object-cover" />
+                      <img src={isUK ? flagUK : flagUS} alt={isUK ? "UK flag" : "US flag"} loading="lazy" width={1024} height={1024} className="w-full h-full object-cover" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
