@@ -1150,8 +1150,8 @@ export default function Campaigns() {
               className="w-full accent-accent"
             />
             <div className="flex justify-between text-[10px] uppercase tracking-widest text-muted-foreground mt-1">
-              <span>Opposition runs both chambers</span>
-              <span>Supermajority</span>
+              <span>{isUK ? "Opposition runs both Houses" : "Opposition runs both chambers"}</span>
+              <span>{isUK ? "Landslide majority" : "Supermajority"}</span>
             </div>
           </div>
           <div className="grid sm:grid-cols-2 gap-3 relative">
