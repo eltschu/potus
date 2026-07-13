@@ -25,7 +25,7 @@ import { HighlightSettingsDialog } from "@/components/HighlightSettingsDialog";
 import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DEPT_LIST, DeptKey } from "@/lib/departments";
-import { POTUS_PRESETS, ERA_YEARS, type PotusPreset } from "@/lib/eras";
+import { POTUS_PRESETS, ERA_YEARS, UK_PM_PRESETS, UK_ERA_YEARS, UK_SCENARIOS, type PotusPreset, type UKPMPreset } from "@/lib/eras";
 import { PARTY_COLORS } from "@/lib/parties";
 
 const FREE_CAMPAIGN_CAP = 3;
