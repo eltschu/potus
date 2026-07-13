@@ -316,9 +316,10 @@ export default function Campaigns() {
     setBusy(true);
     try {
       const isCustom = scenarioKey === "__custom__";
+      const scenarioPool = activeScenarios;
       const scenario = isCustom
         ? { key: "custom", label: "Custom (Ultimate)", emoji: "✦", desc: customScenario, events: [], approval: 50 } as Scenario
-        : (SCENARIOS.find(s => s.key === scenarioKey) || SCENARIOS[0]);
+        : (scenarioPool.find(s => s.key === scenarioKey) || scenarioPool[0]);
       const baseStatsUS = {
         gdp_growth: 2.1, unemployment: 4.0, inflation: 3.0,
         national_debt_trillion: 34.5, consumer_confidence: 65,
@@ -343,12 +344,20 @@ export default function Campaigns() {
         home_state: state,
         country,
         approval: isPlayerHead ? (scenario.approval ?? 52) : 52,
-        stats: { ...baseStats, ...(isPlayerHead && !isUK ? (scenario.statOverrides || {}) : {}) },
-        foreign_relations: { ...baseRelations, ...(isPlayerHead && !isUK ? (scenario.relationOverrides || {}) : {}) },
+        stats: { ...baseStats, ...(isPlayerHead ? (scenario.statOverrides || {}) : {}) },
+        foreign_relations: { ...baseRelations, ...(isPlayerHead ? (scenario.relationOverrides || {}) : {}) },
         congress: (() => {
           // Translate congress_support (0–100) into seat counts. 50 = baseline.
+          // UK: Commons has 650 seats; Lords ≈ 800 (upper).
           const s = Math.max(0, Math.min(100, Number(mods.congress_support ?? 50)));
-          const ownShare = s / 100; // 0..1 share of seats for the player's party
+          const ownShare = s / 100;
+          if (isUK) {
+            const totalCommons = 650, totalLords = 800;
+            const ownC = Math.round(totalCommons * ownShare);
+            const ownL = Math.round(totalLords * ownShare);
+            // Reuse the dem/rep columns as "own party" / "opposition" for UK.
+            return { house_dem: ownC, house_rep: totalCommons - ownC, senate_dem: ownL, senate_rep: totalLords - ownL };
+          }
           const totalHouse = 435, totalSenate = 100;
           const ownHouse = Math.round(totalHouse * ownShare);
           const ownSenate = Math.round(totalSenate * ownShare);
@@ -359,15 +368,19 @@ export default function Campaigns() {
         })(),
         polling: {},
         state_approval: {},
-        active_events: isPlayerHead && !isUK ? scenario.events : [],
+        active_events: isPlayerHead ? (scenario.events || []) : [],
         mode: stableMode,
         values_positions: isPlayerHead ? values : {},
         cabinet_archetype: isPlayerHead ? archetype : "mixed",
         start_year: startYear,
         mods: isPlayerHead ? {
           ...mods,
-          ...(mods.social_stats ? { social: {
-            // Seed reasonable starting social stats; the AI may drift them weekly.
+          ...(mods.social_stats ? { social: isUK ? {
+            homelessness_per_10k: 12, poverty_rate_pct: 22, violent_crime_per_100k: 220,
+            literacy_rate_pct: 99, life_expectancy: 81.3, median_income_k: 34.5,
+            population_m: 67.6, pop_growth_pct: 0.5,
+            demographics: { white: 82, asian: 9, black: 4, mixed: 3, other: 2 },
+          } : {
             homelessness_per_10k: 18, poverty_rate_pct: 11.5, violent_crime_per_100k: 380,
             literacy_rate_pct: 99, life_expectancy: 78.4, median_income_k: 74.6,
             population_m: 333, pop_growth_pct: 0.4,
@@ -387,13 +400,18 @@ export default function Campaigns() {
       const { data, error } = await supabase.from("campaigns").insert(baseInsert).select().single();
       if (error) throw error;
       if (stableMode === "potus") {
-        const preset = POTUS_PRESETS.find(p => p.key === presetKey) || null;
-        const historicalContext = preset
-          ? `HISTORICAL CAMPAIGN — accuracy critical. The player is ${preset.name} (${preset.shortName}), ${preset.party}, taking office in ${preset.year} (${preset.era}). Cabinet picks, world leaders, foreign relations, military posture, and active crises MUST match ${preset.year} reality. Use the actual people who served under ${preset.name} (real VP, SecState, SecDef, Chief of Staff, etc.) and the actual heads of state who governed other nations in ${preset.year}. Nuclear posture, tech level, and economic numbers should reflect ${preset.year}, not present day.`
+        const usPreset = !isUK ? POTUS_PRESETS.find(p => p.key === presetKey) : null;
+        const ukPreset = isUK ? UK_PM_PRESETS.find(p => p.key === presetKey) : null;
+        const historicalContext = ukPreset
+          ? `HISTORICAL UK CAMPAIGN — accuracy critical. The player is ${ukPreset.name} (${ukPreset.shortName}), ${ukPreset.party}, taking office as Prime Minister of the United Kingdom in ${ukPreset.year} (${ukPreset.era}). Cabinet picks, world leaders, foreign relations, military posture, and active crises MUST match ${ukPreset.year} reality. Use the actual people who served in ${ukPreset.name}'s Cabinet (real Chancellor of the Exchequer, Foreign Secretary, Home Secretary, Defence Secretary, Chief Whip, etc.) and the actual heads of state who governed other nations in ${ukPreset.year}. Sterling, tech level, empire/decolonisation status, and economic numbers should reflect ${ukPreset.year}, not present day.`
+          : usPreset
+          ? `HISTORICAL CAMPAIGN — accuracy critical. The player is ${usPreset.name} (${usPreset.shortName}), ${usPreset.party}, taking office in ${usPreset.year} (${usPreset.era}). Cabinet picks, world leaders, foreign relations, military posture, and active crises MUST match ${usPreset.year} reality. Use the actual people who served under ${usPreset.name} (real VP, SecState, SecDef, Chief of Staff, etc.) and the actual heads of state who governed other nations in ${usPreset.year}. Nuclear posture, tech level, and economic numbers should reflect ${usPreset.year}, not present day.`
+          : isUK
+          ? `UK campaign starting in ${startYear}. The player is the Prime Minister of the United Kingdom. World leaders, cabinet pool, relations, military tech and economic baseline MUST match ${startYear} reality (British perspective) — not present day.`
           : `Custom campaign starting in ${startYear}. World leaders, cabinet pool, relations, military tech and economic baseline MUST match ${startYear} reality — not present day.`;
-        supabase.functions.invoke("potus-ai", { body: { action: "seed_cabinet", campaign_id: data.id, archetype, values_positions: values, historical_context: historicalContext, start_year: startYear, preset_key: presetKey } });
-        supabase.functions.invoke("potus-ai", { body: { action: "seed_world", campaign_id: data.id, scenario: scenario.key, scenario_label: scenario.label, custom_scenario_prompt: isCustom ? customScenario : undefined, historical_context: historicalContext, start_year: startYear, preset_key: presetKey } });
-        toast.success(isUK ? `${name} takes office as Prime Minister` : `${name} sworn in as President`);
+        supabase.functions.invoke("potus-ai", { body: { action: "seed_cabinet", campaign_id: data.id, archetype, values_positions: values, historical_context: historicalContext, start_year: startYear, preset_key: presetKey, country } });
+        supabase.functions.invoke("potus-ai", { body: { action: "seed_world", campaign_id: data.id, scenario: scenario.key, scenario_label: scenario.label, custom_scenario_prompt: isCustom ? customScenario : undefined, historical_context: historicalContext, start_year: startYear, preset_key: presetKey, country } });
+        toast.success(isUK ? `${name} kisses hands at the Palace` : `${name} sworn in as President`);
       } else {
         await supabase.functions.invoke("potus-ai", {
           body: { action: "seed_secretary_mode", campaign_id: data.id, department: deptKey, player_name: name },
