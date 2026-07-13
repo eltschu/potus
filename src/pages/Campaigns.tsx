@@ -25,7 +25,7 @@ import { HighlightSettingsDialog } from "@/components/HighlightSettingsDialog";
 import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DEPT_LIST, DeptKey } from "@/lib/departments";
-import { POTUS_PRESETS, ERA_YEARS, type PotusPreset } from "@/lib/eras";
+import { POTUS_PRESETS, ERA_YEARS, UK_PM_PRESETS, UK_ERA_YEARS, UK_SCENARIOS, type PotusPreset, type UKPMPreset } from "@/lib/eras";
 import { PARTY_COLORS } from "@/lib/parties";
 
 const FREE_CAMPAIGN_CAP = 3;
@@ -53,7 +53,7 @@ type ModFlags = {
   congress_support?: number; // 0 = no presence, 50 = neutral split, 100 = supermajority
 };
 
-const ISSUES: { key: string; label: string; agree: string; disagree: string }[] = [
+const ISSUES_US: { key: string; label: string; agree: string; disagree: string }[] = [
   { key: "abortion", label: "Abortion rights", agree: "Pro-choice", disagree: "Pro-life" },
   { key: "guns", label: "Stricter gun control", agree: "Stricter laws", disagree: "Protect 2A" },
   { key: "healthcare", label: "Universal healthcare", agree: "Single-payer", disagree: "Private market" },
@@ -65,6 +65,22 @@ const ISSUES: { key: string; label: string; agree: string; disagree: string }[] 
   { key: "lgbtq", label: "Expand LGBTQ+ rights", agree: "Expand", disagree: "Roll back" },
   { key: "deathpenalty", label: "Death penalty", agree: "Support", disagree: "Abolish" },
 ];
+
+const ISSUES_UK: { key: string; label: string; agree: string; disagree: string }[] = [
+  { key: "nhs", label: "NHS funding & structure", agree: "Fund & protect", disagree: "Reform & marketise" },
+  { key: "immigration", label: "Immigration policy", agree: "Openness", disagree: "Cap & control" },
+  { key: "brexit_eu", label: "Relationship with the EU", agree: "Rejoin / align", disagree: "Full sovereignty" },
+  { key: "monarchy", label: "The monarchy", agree: "Reform / abolish", disagree: "Defend the Crown" },
+  { key: "tax_rich", label: "Tax the wealthy more", agree: "Soak the rich", disagree: "Lower taxes" },
+  { key: "climate", label: "Net Zero by 2050", agree: "Accelerate", disagree: "Slow down" },
+  { key: "unions", label: "Trade union rights", agree: "Strengthen", disagree: "Restrict strikes" },
+  { key: "defence", label: "Defence & Trident", agree: "Full modernisation", disagree: "Cut / abolish" },
+  { key: "scotland", label: "Scottish independence", agree: "Allow IndyRef2", disagree: "Never" },
+  { key: "housing", label: "House-building & planning", agree: "Build baby build", disagree: "Protect the greenbelt" },
+];
+
+// Default alias; UK campaigns will override at runtime.
+const ISSUES = ISSUES_US;
 
 const CABINET_ARCHETYPES: { key: string; label: string; desc: string; emoji: string }[] = [
   { key: "experienced", label: "Experienced Veterans", desc: "Seasoned hands. Competent, low drama, sometimes boring.", emoji: "🎖️" },
@@ -260,7 +276,18 @@ export default function Campaigns() {
     load();
   };
 
-  const reset = () => { setStep("list"); setMode("potus"); setDeptKey(null); setName(""); setArchetype("mixed"); setScenarioKey("peacetime"); setStartYear(2026); setPresetKey(null); setMods({ election_minigame: true }); setValues(Object.fromEntries(ISSUES.map(i => [i.key, "neutral" as Stance]))); };
+  const isUK = mode === "uk";
+  const PARTIES = isUK ? PARTIES_UK : PARTIES_US;
+  const REGIONS = isUK ? UK_REGIONS : STATES;
+  const activeIssues = isUK ? ISSUES_UK : ISSUES_US;
+  const activeEraYears = isUK ? UK_ERA_YEARS : ERA_YEARS;
+  const activeScenarios = isUK
+    ? UK_SCENARIOS.map(s => ({ ...s, events: s.events || [] })) as unknown as Scenario[]
+    : SCENARIOS;
+  const activePresets = isUK ? UK_PM_PRESETS : POTUS_PRESETS;
+  const defaultScenarioKey = isUK ? "uk_peacetime" : "peacetime";
+
+  const reset = () => { setStep("list"); setMode("potus"); setDeptKey(null); setName(""); setArchetype("mixed"); setScenarioKey("peacetime"); setStartYear(2026); setPresetKey(null); setMods({ election_minigame: true }); setValues(Object.fromEntries(ISSUES_US.map(i => [i.key, "neutral" as Stance]))); };
 
   const applyPreset = (p: PotusPreset) => {
     setPresetKey(p.key);
@@ -272,9 +299,15 @@ export default function Campaigns() {
     setScenarioKey(p.scenarioKey);
   };
 
-  const isUK = mode === "uk";
-  const PARTIES = isUK ? PARTIES_UK : PARTIES_US;
-  const REGIONS = isUK ? UK_REGIONS : STATES;
+  const applyUKPreset = (p: UKPMPreset) => {
+    setPresetKey(p.key);
+    setName(p.name);
+    setParty(p.party);
+    setState(p.region);
+    setStartYear(p.year);
+    setArchetype(p.cabinetArchetype);
+    setScenarioKey(p.scenarioKey);
+  };
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -283,9 +316,10 @@ export default function Campaigns() {
     setBusy(true);
     try {
       const isCustom = scenarioKey === "__custom__";
+      const scenarioPool = activeScenarios;
       const scenario = isCustom
         ? { key: "custom", label: "Custom (Ultimate)", emoji: "✦", desc: customScenario, events: [], approval: 50 } as Scenario
-        : (SCENARIOS.find(s => s.key === scenarioKey) || SCENARIOS[0]);
+        : (scenarioPool.find(s => s.key === scenarioKey) || scenarioPool[0]);
       const baseStatsUS = {
         gdp_growth: 2.1, unemployment: 4.0, inflation: 3.0,
         national_debt_trillion: 34.5, consumer_confidence: 65,
@@ -310,12 +344,20 @@ export default function Campaigns() {
         home_state: state,
         country,
         approval: isPlayerHead ? (scenario.approval ?? 52) : 52,
-        stats: { ...baseStats, ...(isPlayerHead && !isUK ? (scenario.statOverrides || {}) : {}) },
-        foreign_relations: { ...baseRelations, ...(isPlayerHead && !isUK ? (scenario.relationOverrides || {}) : {}) },
+        stats: { ...baseStats, ...(isPlayerHead ? (scenario.statOverrides || {}) : {}) },
+        foreign_relations: { ...baseRelations, ...(isPlayerHead ? (scenario.relationOverrides || {}) : {}) },
         congress: (() => {
           // Translate congress_support (0–100) into seat counts. 50 = baseline.
+          // UK: Commons has 650 seats; Lords ≈ 800 (upper).
           const s = Math.max(0, Math.min(100, Number(mods.congress_support ?? 50)));
-          const ownShare = s / 100; // 0..1 share of seats for the player's party
+          const ownShare = s / 100;
+          if (isUK) {
+            const totalCommons = 650, totalLords = 800;
+            const ownC = Math.round(totalCommons * ownShare);
+            const ownL = Math.round(totalLords * ownShare);
+            // Reuse the dem/rep columns as "own party" / "opposition" for UK.
+            return { house_dem: ownC, house_rep: totalCommons - ownC, senate_dem: ownL, senate_rep: totalLords - ownL };
+          }
           const totalHouse = 435, totalSenate = 100;
           const ownHouse = Math.round(totalHouse * ownShare);
           const ownSenate = Math.round(totalSenate * ownShare);
@@ -326,15 +368,19 @@ export default function Campaigns() {
         })(),
         polling: {},
         state_approval: {},
-        active_events: isPlayerHead && !isUK ? scenario.events : [],
+        active_events: isPlayerHead ? (scenario.events || []) : [],
         mode: stableMode,
         values_positions: isPlayerHead ? values : {},
         cabinet_archetype: isPlayerHead ? archetype : "mixed",
         start_year: startYear,
         mods: isPlayerHead ? {
           ...mods,
-          ...(mods.social_stats ? { social: {
-            // Seed reasonable starting social stats; the AI may drift them weekly.
+          ...(mods.social_stats ? { social: isUK ? {
+            homelessness_per_10k: 12, poverty_rate_pct: 22, violent_crime_per_100k: 220,
+            literacy_rate_pct: 99, life_expectancy: 81.3, median_income_k: 34.5,
+            population_m: 67.6, pop_growth_pct: 0.5,
+            demographics: { white: 82, asian: 9, black: 4, mixed: 3, other: 2 },
+          } : {
             homelessness_per_10k: 18, poverty_rate_pct: 11.5, violent_crime_per_100k: 380,
             literacy_rate_pct: 99, life_expectancy: 78.4, median_income_k: 74.6,
             population_m: 333, pop_growth_pct: 0.4,
@@ -354,13 +400,18 @@ export default function Campaigns() {
       const { data, error } = await supabase.from("campaigns").insert(baseInsert).select().single();
       if (error) throw error;
       if (stableMode === "potus") {
-        const preset = POTUS_PRESETS.find(p => p.key === presetKey) || null;
-        const historicalContext = preset
-          ? `HISTORICAL CAMPAIGN — accuracy critical. The player is ${preset.name} (${preset.shortName}), ${preset.party}, taking office in ${preset.year} (${preset.era}). Cabinet picks, world leaders, foreign relations, military posture, and active crises MUST match ${preset.year} reality. Use the actual people who served under ${preset.name} (real VP, SecState, SecDef, Chief of Staff, etc.) and the actual heads of state who governed other nations in ${preset.year}. Nuclear posture, tech level, and economic numbers should reflect ${preset.year}, not present day.`
+        const usPreset = !isUK ? POTUS_PRESETS.find(p => p.key === presetKey) : null;
+        const ukPreset = isUK ? UK_PM_PRESETS.find(p => p.key === presetKey) : null;
+        const historicalContext = ukPreset
+          ? `HISTORICAL UK CAMPAIGN — accuracy critical. The player is ${ukPreset.name} (${ukPreset.shortName}), ${ukPreset.party}, taking office as Prime Minister of the United Kingdom in ${ukPreset.year} (${ukPreset.era}). Cabinet picks, world leaders, foreign relations, military posture, and active crises MUST match ${ukPreset.year} reality. Use the actual people who served in ${ukPreset.name}'s Cabinet (real Chancellor of the Exchequer, Foreign Secretary, Home Secretary, Defence Secretary, Chief Whip, etc.) and the actual heads of state who governed other nations in ${ukPreset.year}. Sterling, tech level, empire/decolonisation status, and economic numbers should reflect ${ukPreset.year}, not present day.`
+          : usPreset
+          ? `HISTORICAL CAMPAIGN — accuracy critical. The player is ${usPreset.name} (${usPreset.shortName}), ${usPreset.party}, taking office in ${usPreset.year} (${usPreset.era}). Cabinet picks, world leaders, foreign relations, military posture, and active crises MUST match ${usPreset.year} reality. Use the actual people who served under ${usPreset.name} (real VP, SecState, SecDef, Chief of Staff, etc.) and the actual heads of state who governed other nations in ${usPreset.year}. Nuclear posture, tech level, and economic numbers should reflect ${usPreset.year}, not present day.`
+          : isUK
+          ? `UK campaign starting in ${startYear}. The player is the Prime Minister of the United Kingdom. World leaders, cabinet pool, relations, military tech and economic baseline MUST match ${startYear} reality (British perspective) — not present day.`
           : `Custom campaign starting in ${startYear}. World leaders, cabinet pool, relations, military tech and economic baseline MUST match ${startYear} reality — not present day.`;
-        supabase.functions.invoke("potus-ai", { body: { action: "seed_cabinet", campaign_id: data.id, archetype, values_positions: values, historical_context: historicalContext, start_year: startYear, preset_key: presetKey } });
-        supabase.functions.invoke("potus-ai", { body: { action: "seed_world", campaign_id: data.id, scenario: scenario.key, scenario_label: scenario.label, custom_scenario_prompt: isCustom ? customScenario : undefined, historical_context: historicalContext, start_year: startYear, preset_key: presetKey } });
-        toast.success(isUK ? `${name} takes office as Prime Minister` : `${name} sworn in as President`);
+        supabase.functions.invoke("potus-ai", { body: { action: "seed_cabinet", campaign_id: data.id, archetype, values_positions: values, historical_context: historicalContext, start_year: startYear, preset_key: presetKey, country } });
+        supabase.functions.invoke("potus-ai", { body: { action: "seed_world", campaign_id: data.id, scenario: scenario.key, scenario_label: scenario.label, custom_scenario_prompt: isCustom ? customScenario : undefined, historical_context: historicalContext, start_year: startYear, preset_key: presetKey, country } });
+        toast.success(isUK ? `${name} kisses hands at the Palace` : `${name} sworn in as President`);
       } else {
         await supabase.functions.invoke("potus-ai", {
           body: { action: "seed_secretary_mode", campaign_id: data.id, department: deptKey, player_name: name },
@@ -611,7 +662,7 @@ export default function Campaigns() {
               { key: "uk", icon: Crown, title: "Prime Minister", subtitle: "of the United Kingdom", desc: "Lead His Majesty's Government from No. 10. Cabinet, Commons, Crown.", flag: flagUK, ring: "ring-rose-700/40", badge: !realAdmin ? "🔒 ADMIN" : "BETA",
                 onClick: () => {
                   if (!realAdmin) { toast.error("Prime Minister mode is admin-only", { description: "UK career creation is currently restricted to admins while it's in beta." }); return; }
-                  setMode("uk"); setParty("Labour"); setState("London"); setStep("form");
+                  setMode("uk"); setParty("Labour"); setState("London"); setStep("preset");
                 } },
             ].map((opt, i) => (
               <button
@@ -778,7 +829,7 @@ export default function Campaigns() {
               <Button type="submit" disabled={busy} className="bg-gradient-presidential text-primary-foreground rounded-full px-6">
                 {busy ? "Confirming…" : mode === "potus" ? "Next: Your values →" : "Accept the appointment"}
               </Button>
-              <Button type="button" variant="ghost" onClick={() => setStep(mode === "secretary" ? "dept" : mode === "potus" ? "preset" : "mode")}>← Back</Button>
+              <Button type="button" variant="ghost" onClick={() => setStep(mode === "secretary" ? "dept" : "preset")}>← Back</Button>
               <Button type="button" variant="ghost" onClick={reset}>Cancel</Button>
             </div>
           </form>
@@ -795,7 +846,7 @@ export default function Campaigns() {
             <p className="text-sm text-muted-foreground mt-2 italic max-w-xl mx-auto">Your positions shape how voters, states, and groups see you. Going against your party is allowed — but costly.</p>
           </div>
           <div className="space-y-2 max-w-3xl mx-auto">
-            {ISSUES.map((iss, i) => (
+            {activeIssues.map((iss, i) => (
               <div key={iss.key} style={{ animationDelay: `${i * 30}ms` }} className="flex items-center justify-between gap-3 paper p-3 rounded-lg border border-border/60 hover:border-accent/40 transition-all animate-fade-in">
                 <div className="text-sm font-semibold flex-1 min-w-0">{iss.label}</div>
                 <div className="flex gap-1 shrink-0">
@@ -870,7 +921,7 @@ export default function Campaigns() {
           <h2 className="serif text-2xl font-bold mb-1">The State of the Union</h2>
           <p className="text-sm text-muted-foreground mb-6">Choose the world you inherit on day one. Each starting scenario changes opening stats, foreign relations, and the crises already on your desk.</p>
           <div className="grid sm:grid-cols-2 gap-3">
-            {SCENARIOS.map(s => {
+            {activeScenarios.map(s => {
               const yearLocked = !!(s.years && !s.years.includes(startYear));
               const premLocked = !!s.premium && !isPremium;
               const locked = premLocked || yearLocked;
@@ -950,7 +1001,7 @@ export default function Campaigns() {
             <h2 className="serif text-4xl sm:text-5xl font-black bg-[linear-gradient(90deg,hsl(var(--foreground)),hsl(var(--accent)),hsl(var(--foreground)))] bg-[length:200%_100%] bg-clip-text text-transparent animate-shimmer">
               Build Your Own — or Step Into History
             </h2>
-            <p className="text-sm text-muted-foreground mt-3 italic">Forge an original POTUS, or take command as one of history's giants.</p>
+            <p className="text-sm text-muted-foreground mt-3 italic">{isUK ? "Forge an original Prime Minister, or take office as one of Britain's giants." : "Forge an original POTUS, or take command as one of history's giants."}</p>
           </div>
 
           <div className="grid md:grid-cols-2 gap-4 relative">
@@ -970,7 +1021,7 @@ export default function Campaigns() {
               <div className="absolute inset-0 bg-gradient-to-br from-[hsl(220_85%_20%)]/5 via-transparent to-[hsl(0_75%_45%)]/5 pointer-events-none" />
               <div className="flex items-center gap-2 mb-3 relative">
                 <Star className="w-6 h-6 text-accent" />
-                <h3 className="serif text-2xl font-bold">Real President</h3>
+                <h3 className="serif text-2xl font-bold">{isUK ? "Real Prime Minister" : "Real President"}</h3>
                 {!isPremium && (
                   <span className="ml-auto text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-gradient-to-r from-[hsl(220_85%_30%)] via-white to-[hsl(0_75%_45%)] text-[hsl(220_85%_15%)] shadow border border-white/40">
                     🔒 Premium
@@ -979,20 +1030,21 @@ export default function Campaigns() {
               </div>
               <p className="text-xs text-muted-foreground mb-3 relative">Pre-wired era, stats, opening crises. Take office as a giant.</p>
               <div className="grid grid-cols-2 gap-1.5 relative">
-                {POTUS_PRESETS.map(p => (
+                {activePresets.map((p: any) => (
                   <button
                     key={p.key}
                     type="button"
                     onClick={() => {
                       if (!isPremium) { setPremiumLock({ feature: `${p.shortName} Preset` }); return; }
-                      applyPreset(p);
+                      if (isUK) applyUKPreset(p as UKPMPreset);
+                      else applyPreset(p as PotusPreset);
                       setStep("mods");
                     }}
                     className="group relative flex items-center gap-2 text-left p-2 rounded-md border border-border hover:border-accent hover:bg-accent/5 transition-all overflow-hidden"
                   >
                     {/* Flag thumbnail */}
                     <div className="w-9 h-7 rounded-sm overflow-hidden ring-1 ring-border shrink-0 bg-white shadow-sm group-hover:scale-110 transition-transform">
-                      <img src={flagUS} alt="US flag" loading="lazy" width={1024} height={1024} className="w-full h-full object-cover" />
+                      <img src={isUK ? flagUK : flagUS} alt={isUK ? "UK flag" : "US flag"} loading="lazy" width={1024} height={1024} className="w-full h-full object-cover" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
@@ -1025,7 +1077,7 @@ export default function Campaigns() {
             <p className="text-sm text-muted-foreground mt-3 italic">What year do you take the oath?</p>
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 relative">
-            {ERA_YEARS.map(y => {
+            {activeEraYears.map(y => {
               const locked = y.premium && !isPremium;
               const sel = startYear === y.year;
               return (
@@ -1074,7 +1126,7 @@ export default function Campaigns() {
           </div>
           <div className="mb-5 paper rounded-xl p-4 border border-border/60 relative">
             <div className="flex items-baseline justify-between mb-1">
-              <span className="serif font-bold text-sm">Congressional Support for Your Party</span>
+              <span className="serif font-bold text-sm">{isUK ? "Commons Support for Your Party" : "Congressional Support for Your Party"}</span>
               <span className="text-xs font-mono text-accent">
                 {(() => {
                   const v = mods.congress_support ?? 50;
@@ -1088,7 +1140,7 @@ export default function Campaigns() {
                 })()} · {mods.congress_support ?? 50}%
               </span>
             </div>
-            <p className="text-[11px] text-muted-foreground mb-2">Determines how many House &amp; Senate seats your party starts with. Affects passing bills, confirming nominees, impeachment risk, and war powers cooperation.</p>
+            <p className="text-[11px] text-muted-foreground mb-2">{isUK ? "Determines how many Commons & Lords seats your party starts with. Affects passing bills, confidence votes, whip discipline, and coalition risk." : "Determines how many House & Senate seats your party starts with. Affects passing bills, confirming nominees, impeachment risk, and war powers cooperation."}</p>
             <input
               type="range"
               min={0}
@@ -1099,8 +1151,8 @@ export default function Campaigns() {
               className="w-full accent-accent"
             />
             <div className="flex justify-between text-[10px] uppercase tracking-widest text-muted-foreground mt-1">
-              <span>Opposition runs both chambers</span>
-              <span>Supermajority</span>
+              <span>{isUK ? "Opposition runs both Houses" : "Opposition runs both chambers"}</span>
+              <span>{isUK ? "Landslide majority" : "Supermajority"}</span>
             </div>
           </div>
           <div className="grid sm:grid-cols-2 gap-3 relative">
