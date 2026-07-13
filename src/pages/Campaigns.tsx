@@ -921,7 +921,7 @@ export default function Campaigns() {
           <h2 className="serif text-2xl font-bold mb-1">The State of the Union</h2>
           <p className="text-sm text-muted-foreground mb-6">Choose the world you inherit on day one. Each starting scenario changes opening stats, foreign relations, and the crises already on your desk.</p>
           <div className="grid sm:grid-cols-2 gap-3">
-            {SCENARIOS.map(s => {
+            {activeScenarios.map(s => {
               const yearLocked = !!(s.years && !s.years.includes(startYear));
               const premLocked = !!s.premium && !isPremium;
               const locked = premLocked || yearLocked;
