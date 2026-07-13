@@ -1125,7 +1125,7 @@ export default function Campaigns() {
           </div>
           <div className="mb-5 paper rounded-xl p-4 border border-border/60 relative">
             <div className="flex items-baseline justify-between mb-1">
-              <span className="serif font-bold text-sm">Congressional Support for Your Party</span>
+              <span className="serif font-bold text-sm">{isUK ? "Commons Support for Your Party" : "Congressional Support for Your Party"}</span>
               <span className="text-xs font-mono text-accent">
                 {(() => {
                   const v = mods.congress_support ?? 50;
