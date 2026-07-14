@@ -376,24 +376,31 @@ function VoteRow({ label, yea, nay, threshold }: { label: string; yea: number; n
   );
 }
 
-function ChamberCard({ name, majority, dem, rep, totalSeats, potusParty }: any) {
+function ChamberCard({ name, majority, dem, rep, totalSeats, potusParty, country }: any) {
   const total = dem + rep;
-  const demPct = (dem / total) * 100;
-  const potusInControl =
-    (potusParty === "Democratic" && dem >= majority) ||
-    (potusParty === "Republican" && rep >= majority);
+  const demPct = total > 0 ? (dem / total) * 100 : 0;
+  const isUK = country === "UK";
+  // "dem" holds the player's caucus for UK/non-Dem players — treat it as
+  // player seats. See PartyWhipPanel logic below.
+  const p = String(potusParty || "");
+  const playerIsDemSlot = /dem|labour/i.test(p) && !/republic/i.test(p);
+  const playerSeats = playerIsDemSlot ? dem : rep;
+  const oppSeats = playerIsDemSlot ? rep : dem;
+  const inControl = playerSeats >= majority;
+  const leftLabel = isUK ? (playerIsDemSlot ? "Govt" : "Opp.") : "Dem";
+  const rightLabel = isUK ? (playerIsDemSlot ? "Opp." : "Govt") : "Rep";
 
   return (
     <div className="bg-card border border-border rounded-md p-4">
       <div className="flex items-center justify-between mb-2">
         <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">{name}</div>
-        {potusInControl
-          ? <span className="text-[10px] bg-success text-success-foreground px-1.5 py-0.5 rounded font-semibold">YOUR PARTY</span>
+        {inControl
+          ? <span className="text-[10px] bg-success text-success-foreground px-1.5 py-0.5 rounded font-semibold">{isUK ? "GOVERNMENT" : "YOUR PARTY"}</span>
           : <span className="text-[10px] bg-destructive text-destructive-foreground px-1.5 py-0.5 rounded font-semibold">OPPOSITION</span>}
       </div>
       <div className="flex items-end justify-between mb-1">
-        <div><span className="text-2xl serif font-bold text-primary">{dem}</span><span className="text-xs text-muted-foreground"> Dem</span></div>
-        <div className="text-right"><span className="text-2xl serif font-bold text-destructive">{rep}</span><span className="text-xs text-muted-foreground"> Rep</span></div>
+        <div><span className="text-2xl serif font-bold text-primary">{dem}</span><span className="text-xs text-muted-foreground"> {leftLabel}</span></div>
+        <div className="text-right"><span className="text-2xl serif font-bold text-destructive">{rep}</span><span className="text-xs text-muted-foreground"> {rightLabel}</span></div>
       </div>
 
       <Hemicycle totalSeats={totalSeats} demSeats={dem} repSeats={rep} />
@@ -582,7 +589,7 @@ export function PartyWhipPanel({ campaign, onChange }: { campaign: any; onChange
         {hasPresence && (
           <>
             <p className="text-muted-foreground">
-              Your party · <b className="text-foreground">{partyHouse}/{houseTotal}</b> House · <b className="text-foreground">{partySenate}/{senateTotal}</b> Senate
+              Your party · <b className="text-foreground">{partyHouse}/{houseTotal}</b> {getLocale(campaign.country).lowerShort} · <b className="text-foreground">{partySenate}/{senateTotal}</b> {getLocale(campaign.country).upperShort}
               {supermajority && <span className="ml-2 text-success font-bold">SUPERMAJORITY</span>}
             </p>
             <div className="flex flex-wrap gap-2 pt-1">
