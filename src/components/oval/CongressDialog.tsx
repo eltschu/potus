@@ -44,9 +44,12 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
   };
 
   useEffect(() => {
+    const roles = isUK
+      ? ["Speaker of the House of Commons", "Leader of the Opposition", "Leader of the House of Commons", "Leader of the House of Lords", "Chief Whip"]
+      : ["Speaker of the House", "Senate Majority Leader", "Senate Minority Leader"];
     supabase.from("cabinet_members").select("name, role, persona, approval")
       .eq("campaign_id", campaign.id)
-      .in("role", ["Speaker of the House","Senate Majority Leader","Senate Minority Leader"])
+      .in("role", roles)
       .then(({ data }) => setLeaders(data || []));
     loadBills();
   }, [campaign.id]);
@@ -141,8 +144,8 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
         <div className="p-5 space-y-4">
           {/* Chambers — hemicycle SVG */}
           <div className="grid sm:grid-cols-2 gap-3">
-            <ChamberCard name={L.lowerHouse} majority={Math.floor(L.lowerSeats / 2) + 1} dem={houseDem} rep={houseRep} totalSeats={L.lowerSeats} potusParty={campaign.party} />
-            <ChamberCard name={L.upperHouse} majority={Math.floor(L.upperSeats / 2) + 1} dem={senateDem} rep={senateRep} totalSeats={L.upperSeats} potusParty={campaign.party} />
+            <ChamberCard name={L.lowerHouse} majority={Math.floor(L.lowerSeats / 2) + 1} dem={houseDem} rep={houseRep} totalSeats={L.lowerSeats} potusParty={campaign.party} country={L.code} />
+            <ChamberCard name={L.upperHouse} majority={Math.floor(L.upperSeats / 2) + 1} dem={senateDem} rep={senateRep} totalSeats={L.upperSeats} potusParty={campaign.party} country={L.code} />
           </div>
 
 
@@ -219,8 +222,8 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
                         </div>
                         <p className="text-xs text-muted-foreground leading-snug mb-2">{b.summary}</p>
                         <div className="grid grid-cols-2 gap-2 mb-2 text-[11px]">
-                          <VoteRow label="House" yea={b.house_yea} nay={b.house_nay} threshold={houseMaj} />
-                          <VoteRow label="Senate" yea={b.senate_yea} nay={b.senate_nay} threshold={senateMaj} />
+                          <VoteRow label={L.lowerShort} yea={b.house_yea} nay={b.house_nay} threshold={houseMaj} />
+                          <VoteRow label={L.upperShort} yea={b.senate_yea} nay={b.senate_nay} threshold={senateMaj} />
                         </div>
                         {Object.keys(fx).length > 0 && (
                           <div className="flex flex-wrap gap-1.5 mb-2">
@@ -274,12 +277,12 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
             <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
               <div>
                 <div className="serif text-xl font-bold flex items-center gap-2">
-                  <Mic className="w-4 h-4 text-accent" /> State of the Union
+                  <Mic className="w-4 h-4 text-accent" /> {isUK ? "Address to Parliament" : "State of the Union"}
                   {!sotuAvailable && <Lock className="w-3.5 h-3.5 text-muted-foreground" />}
                 </div>
                 <div className="text-xs text-muted-foreground">
                   {sotuAvailable
-                    ? "Available now — annual address before a joint session"
+                    ? (isUK ? "Available now — annual address before both Houses" : "Available now — annual address before a joint session")
                     : `Locked. Unavailable for ${52 - weeksSince} more weeks (until week ${(lastSotuWeek ?? 0) + 52}).`}
                 </div>
               </div>
@@ -289,7 +292,7 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
                     <span tabIndex={0}>
                       <Button onClick={() => setOpen(true)} disabled={!sotuAvailable} className="bg-gradient-gold text-accent-foreground">
                         {sotuAvailable ? <Mic className="w-4 h-4 mr-2" /> : <Lock className="w-4 h-4 mr-2" />}
-                        Deliver SOTU
+                        {isUK ? "Deliver Address" : "Deliver SOTU"}
                       </Button>
                     </span>
                   </TooltipTrigger>
@@ -376,24 +379,31 @@ function VoteRow({ label, yea, nay, threshold }: { label: string; yea: number; n
   );
 }
 
-function ChamberCard({ name, majority, dem, rep, totalSeats, potusParty }: any) {
+function ChamberCard({ name, majority, dem, rep, totalSeats, potusParty, country }: any) {
   const total = dem + rep;
-  const demPct = (dem / total) * 100;
-  const potusInControl =
-    (potusParty === "Democratic" && dem >= majority) ||
-    (potusParty === "Republican" && rep >= majority);
+  const demPct = total > 0 ? (dem / total) * 100 : 0;
+  const isUK = country === "UK";
+  // "dem" holds the player's caucus for UK/non-Dem players — treat it as
+  // player seats. See PartyWhipPanel logic below.
+  const p = String(potusParty || "");
+  const playerIsDemSlot = /dem|labour/i.test(p) && !/republic/i.test(p);
+  const playerSeats = playerIsDemSlot ? dem : rep;
+  const oppSeats = playerIsDemSlot ? rep : dem;
+  const inControl = playerSeats >= majority;
+  const leftLabel = isUK ? (playerIsDemSlot ? "Govt" : "Opp.") : "Dem";
+  const rightLabel = isUK ? (playerIsDemSlot ? "Opp." : "Govt") : "Rep";
 
   return (
     <div className="bg-card border border-border rounded-md p-4">
       <div className="flex items-center justify-between mb-2">
         <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">{name}</div>
-        {potusInControl
-          ? <span className="text-[10px] bg-success text-success-foreground px-1.5 py-0.5 rounded font-semibold">YOUR PARTY</span>
+        {inControl
+          ? <span className="text-[10px] bg-success text-success-foreground px-1.5 py-0.5 rounded font-semibold">{isUK ? "GOVERNMENT" : "YOUR PARTY"}</span>
           : <span className="text-[10px] bg-destructive text-destructive-foreground px-1.5 py-0.5 rounded font-semibold">OPPOSITION</span>}
       </div>
       <div className="flex items-end justify-between mb-1">
-        <div><span className="text-2xl serif font-bold text-primary">{dem}</span><span className="text-xs text-muted-foreground"> Dem</span></div>
-        <div className="text-right"><span className="text-2xl serif font-bold text-destructive">{rep}</span><span className="text-xs text-muted-foreground"> Rep</span></div>
+        <div><span className="text-2xl serif font-bold text-primary">{dem}</span><span className="text-xs text-muted-foreground"> {leftLabel}</span></div>
+        <div className="text-right"><span className="text-2xl serif font-bold text-destructive">{rep}</span><span className="text-xs text-muted-foreground"> {rightLabel}</span></div>
       </div>
 
       <Hemicycle totalSeats={totalSeats} demSeats={dem} repSeats={rep} />
@@ -582,7 +592,7 @@ export function PartyWhipPanel({ campaign, onChange }: { campaign: any; onChange
         {hasPresence && (
           <>
             <p className="text-muted-foreground">
-              Your party · <b className="text-foreground">{partyHouse}/{houseTotal}</b> House · <b className="text-foreground">{partySenate}/{senateTotal}</b> Senate
+              Your party · <b className="text-foreground">{partyHouse}/{houseTotal}</b> {getLocale(campaign.country).lowerShort} · <b className="text-foreground">{partySenate}/{senateTotal}</b> {getLocale(campaign.country).upperShort}
               {supermajority && <span className="ml-2 text-success font-bold">SUPERMAJORITY</span>}
             </p>
             <div className="flex flex-wrap gap-2 pt-1">

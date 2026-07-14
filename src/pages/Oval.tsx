@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { PresidentialSeal } from "@/components/PresidentialSeal";
+import { NationalSeal } from "@/components/NationalSeal";
 import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2, Sparkles, Rocket, Shield, Radio as RadioIcon, Tv as TvIcon, Handshake, Users2 } from "lucide-react";
 import { LobbiesDialog } from "@/components/oval/LobbiesDialog";
 import { applyLobbyWeek, lobbiesActiveInEra } from "@/lib/lobbies";
@@ -211,10 +211,10 @@ export default function Oval() {
             <button onClick={() => navigate("/campaigns")} className="text-primary-foreground/70 hover:text-primary-foreground shrink-0">
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <PresidentialSeal className="w-10 h-10 shrink-0" />
+            <NationalSeal country={campaign.country} className="w-10 h-10 shrink-0" />
             <div className="min-w-0">
               <h1 className="serif text-lg sm:text-xl font-bold text-primary-foreground truncate">{L.leaderTitle} {campaign.president_name}</h1>
-              <p className="text-xs text-primary-foreground/60 truncate">{campaign.party} · {campaign.home_state} · Term {campaign.term_number} · Week {campaign.current_week}, {displayYear}{isPremium && <span className="ml-2 px-1 py-0.5 rounded bg-accent/20 text-accent text-[9px] font-bold uppercase tracking-wider">Premium</span>}</p>
+              <p className="text-xs text-primary-foreground/60 truncate">{campaign.party} · {campaign.home_state} · {L.code === "UK" ? "" : `Term ${campaign.term_number} · `}Week {campaign.current_week}, {displayYear}{isPremium && <span className="ml-2 px-1 py-0.5 rounded bg-accent/20 text-accent text-[9px] font-bold uppercase tracking-wider">Premium</span>}</p>
             </div>
           </div>
           <div className="flex items-center gap-3 shrink-0">
