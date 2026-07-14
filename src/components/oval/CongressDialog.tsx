@@ -44,9 +44,12 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
   };
 
   useEffect(() => {
+    const roles = isUK
+      ? ["Speaker of the House of Commons", "Leader of the Opposition", "Leader of the House of Commons", "Leader of the House of Lords", "Chief Whip"]
+      : ["Speaker of the House", "Senate Majority Leader", "Senate Minority Leader"];
     supabase.from("cabinet_members").select("name, role, persona, approval")
       .eq("campaign_id", campaign.id)
-      .in("role", ["Speaker of the House","Senate Majority Leader","Senate Minority Leader"])
+      .in("role", roles)
       .then(({ data }) => setLeaders(data || []));
     loadBills();
   }, [campaign.id]);
