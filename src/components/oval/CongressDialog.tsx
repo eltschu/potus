@@ -141,8 +141,8 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
         <div className="p-5 space-y-4">
           {/* Chambers — hemicycle SVG */}
           <div className="grid sm:grid-cols-2 gap-3">
-            <ChamberCard name={L.lowerHouse} majority={Math.floor(L.lowerSeats / 2) + 1} dem={houseDem} rep={houseRep} totalSeats={L.lowerSeats} potusParty={campaign.party} />
-            <ChamberCard name={L.upperHouse} majority={Math.floor(L.upperSeats / 2) + 1} dem={senateDem} rep={senateRep} totalSeats={L.upperSeats} potusParty={campaign.party} />
+            <ChamberCard name={L.lowerHouse} majority={Math.floor(L.lowerSeats / 2) + 1} dem={houseDem} rep={houseRep} totalSeats={L.lowerSeats} potusParty={campaign.party} country={L.code} />
+            <ChamberCard name={L.upperHouse} majority={Math.floor(L.upperSeats / 2) + 1} dem={senateDem} rep={senateRep} totalSeats={L.upperSeats} potusParty={campaign.party} country={L.code} />
           </div>
 
 
@@ -219,8 +219,8 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
                         </div>
                         <p className="text-xs text-muted-foreground leading-snug mb-2">{b.summary}</p>
                         <div className="grid grid-cols-2 gap-2 mb-2 text-[11px]">
-                          <VoteRow label="House" yea={b.house_yea} nay={b.house_nay} threshold={houseMaj} />
-                          <VoteRow label="Senate" yea={b.senate_yea} nay={b.senate_nay} threshold={senateMaj} />
+                          <VoteRow label={L.lowerShort} yea={b.house_yea} nay={b.house_nay} threshold={houseMaj} />
+                          <VoteRow label={L.upperShort} yea={b.senate_yea} nay={b.senate_nay} threshold={senateMaj} />
                         </div>
                         {Object.keys(fx).length > 0 && (
                           <div className="flex flex-wrap gap-1.5 mb-2">
@@ -274,12 +274,12 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
             <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
               <div>
                 <div className="serif text-xl font-bold flex items-center gap-2">
-                  <Mic className="w-4 h-4 text-accent" /> State of the Union
+                  <Mic className="w-4 h-4 text-accent" /> {isUK ? "Address to Parliament" : "State of the Union"}
                   {!sotuAvailable && <Lock className="w-3.5 h-3.5 text-muted-foreground" />}
                 </div>
                 <div className="text-xs text-muted-foreground">
                   {sotuAvailable
-                    ? "Available now — annual address before a joint session"
+                    ? (isUK ? "Available now — annual address before both Houses" : "Available now — annual address before a joint session")
                     : `Locked. Unavailable for ${52 - weeksSince} more weeks (until week ${(lastSotuWeek ?? 0) + 52}).`}
                 </div>
               </div>
@@ -289,7 +289,7 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
                     <span tabIndex={0}>
                       <Button onClick={() => setOpen(true)} disabled={!sotuAvailable} className="bg-gradient-gold text-accent-foreground">
                         {sotuAvailable ? <Mic className="w-4 h-4 mr-2" /> : <Lock className="w-4 h-4 mr-2" />}
-                        Deliver SOTU
+                        {isUK ? "Deliver Address" : "Deliver SOTU"}
                       </Button>
                     </span>
                   </TooltipTrigger>
