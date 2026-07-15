@@ -273,6 +273,17 @@ export default function Oval() {
               })()}
               <ActionTile icon={Users} label={`${L.cabinetWord} & ${L.staffWord}`} desc={L.code === "UK" ? "Chat with Deputy PM, Chancellor, Foreign Secretary, CDS, more." : "Chat with VP, Sec. of State, Joint Chiefs, more."} onClick={lock(() => setOpenDialog("cabinet"))} />
               <ActionTile icon={Landmark} label={L.legislature} desc={L.code === "UK" ? `Seats, approval, deliver an address to ${L.legislature}.` : "Seats, approval, deliver State of the Union."} onClick={() => setOpenDialog("congress")} />
+              {L.code === "UK" && (
+                <button
+                  onClick={lock(() => setOpenDialog("pmqs"))}
+                  className="relative text-left p-4 rounded-md transition-all hover:-translate-y-0.5 overflow-hidden bg-gradient-to-br from-[hsl(0_60%_22%)] via-[hsl(15_55%_30%)] to-[hsl(40_65%_35%)] text-white shadow-lg border-2 border-amber-300/60 hover:shadow-[0_0_28px_-6px_hsl(35_80%_55%/0.7)]"
+                >
+                  <span className="absolute top-2 right-2 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-amber-300 text-[hsl(0_60%_22%)] shadow">UK EXCLUSIVE</span>
+                  <Landmark className="w-5 h-5 mb-2" />
+                  <div className="font-black serif text-base drop-shadow-sm">Prime Minister's Questions</div>
+                  <div className="text-xs text-white/85 mt-1">Face the Opposition across the dispatch box. Every answer moves Commons.</div>
+                </button>
+              )}
               <ActionTile icon={BarChart3} label="Economy & Stats" desc={`GDP, debt, inflation, polling, ${L.legislature.toLowerCase()}.`} onClick={() => setOpenDialog("stats")} />
               <ActionTile icon={Globe} label="Foreign Relations" desc="Chat with world heads of state — every nation." onClick={() => setOpenDialog("foreign")} />
               <ActionTile icon={Globe2} label="United Nations" desc="Sponsor resolutions, vote, brief your UN Ambassador." onClick={() => setOpenDialog("un")} />
