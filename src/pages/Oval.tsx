@@ -38,6 +38,7 @@ import { SpaceAgencyDialog } from "@/components/oval/SpaceAgencyDialog";
 import { GroupChatsDialog } from "@/components/oval/GroupChatsDialog";
 import { Af1MeetingDialog } from "@/components/oval/Af1MeetingDialog";
 import { loadAf1, saveAf1, hasAf1Mod } from "@/lib/af1";
+import { PMQsDialog } from "@/components/oval/PMQsDialog";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { PremiumLockDialog } from "@/components/PremiumLockDialog";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
