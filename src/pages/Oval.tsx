@@ -444,6 +444,7 @@ export default function Oval() {
       {openDialog === "campaign" && <CampaignDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} />}
       {openDialog === "un" && <UNDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} />}
       {openDialog === "lobbies" && <LobbiesDialog campaign={campaign} onClose={() => setOpenDialog(null)} />}
+      {openDialog === "pmqs" && <PMQsDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} />}
       {openDialog === "inbox" && <InboxDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} onOpenSender={(m: any) => { setAutoOpenSender(m); setOpenDialog(m.sender_kind === "cabinet" ? "cabinet" : "foreign"); }} />}
       {respondEvent && <EventResponseDialog campaign={campaign} event={respondEvent} onClose={() => { setRespondEvent(null); load(); }} />}
 
