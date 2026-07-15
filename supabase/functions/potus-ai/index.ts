@@ -571,6 +571,8 @@ Deno.serve(async (req) => {
       if (action === "congress_repeal_term_limits") return json(await congressRepealTermLimits(supabase, payload));
       if (action === "party_suggest_bill") return json(await partySuggestBill(supabase, payload));
       if (action === "federal_state_action") return json(await federalStateAction(supabase, payload));
+      if (action === "uk_pmqs") return json(await ukPMQs(supabase, payload));
+      if (action === "uk_pmqs_answer") return json(await ukPMQsAnswer(supabase, payload));
 
       return json({ error: "Unknown action" }, 400);
     });
@@ -2040,7 +2042,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
             headline: { type: "string" },
             body: { type: "string", description: "1-3 sentence article body in news-article style, focused on this week's actions." },
           }, required: ["slant","headline","body"] } },
-          state_approval: { type: "object", description: "Only states whose approval changed >=3pts this week. Omit unchanged states.", additionalProperties: { type: "integer" } },
+          state_approval: { type: "object", description: "Only regions whose approval changed >=3pts this week. For US campaigns use full state names; for UK campaigns use these region names ONLY: London, South East, South West, East of England, East Midlands, West Midlands, Yorkshire & Humber, North East, North West, Scotland, Wales, Northern Ireland. Omit unchanged regions.", additionalProperties: { type: "integer" } },
           key_leader_reactions: { type: "array", description: "4-6 reactions. Always include any country named in events or active conflicts. Use relation_delta -15..+15.", items: { type: "object", properties: {
             actor: { type: "string" }, country_or_org: { type: "string" },
             stance: { type: "string", enum: ["supportive","critical","neutral","alarmed","hostile"] },
@@ -2198,9 +2200,11 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
 
   const result = await callAI([{ role: "system", content: sys }, { role: "user", content: userMsg }], { tool });
 
-  // Backstop: every week must have headlines + state_approval. State approval is sparse from the AI now
-  // (only changed states); merge into previous values + tiny jitter for the rest.
-  const STATE_LIST = STATES;
+  // Backstop: every week must have headlines + state_approval. Approval is sparse from the AI now
+  // (only changed regions); merge into previous values + tiny jitter for the rest.
+  const isUK = String((c as any).country || "US") === "UK";
+  const UK_REGIONS = ["London","South East","South West","East of England","East Midlands","West Midlands","Yorkshire & Humber","North East","North West","Scotland","Wales","Northern Ireland"];
+  const STATE_LIST = isUK ? UK_REGIONS : STATES;
   const prevStateBase: Record<string, number> = (c.state_approval && Object.keys(c.state_approval).length)
     ? { ...(c.state_approval as Record<string, number>) }
     : {};
@@ -2214,17 +2218,22 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
       mergedStateApproval[s] = clamp(prev + Math.round((Math.random() - 0.5) * 2), 0, 100);
     }
   }
+  const leaderLabel = isUK ? "Prime Minister" : "President";
+  const buildingLabel = isUK ? "No. 10" : "White House";
+  const pressLabel = isUK ? "Fleet Street" : "Wire";
+  const legisLabel = isUK ? "MPs" : "lawmakers";
+  const deskLabel = isUK ? "Cabinet Room" : "Oval Office";
   const ensuredHeadlines = (Array.isArray(result.headlines) && result.headlines.length >= 4)
     ? result.headlines
     : [
-        `Week ${week}: ${String(result.summary || "President weighs major decisions").slice(0, 120)}`,
-        `White House briefing: stats shift as nation reacts to week ${week}`,
-        `Opinion: a presidency at the crossroads of week ${week}`,
-        `Wire: lawmakers, voters, and markets weigh in on the latest from ${c.president_name}'s desk`,
+        `Week ${week}: ${String(result.summary || `${leaderLabel} weighs major decisions`).slice(0, 120)}`,
+        `${buildingLabel} briefing: stats shift as ${isUK ? "Britain" : "the nation"} reacts to week ${week}`,
+        `Opinion: a ${isUK ? "premiership" : "presidency"} at the crossroads of week ${week}`,
+        `${pressLabel}: ${legisLabel}, voters, and markets weigh in on the latest from ${c.president_name}'s ${deskLabel}`,
       ];
   const ensuredStateApproval = mergedStateApproval;
-  // State stability can recover when the country approves of the administration
-  // and the week's policies land well; persistently collapsed states may erupt.
+  // Regional stability can recover when approval trends up; persistently
+  // collapsed regions may erupt into civil unrest.
   const weekApprovalDelta = Number(result.stat_deltas?.approval || 0);
   const approvalBoost = Number(c.approval || 50) >= 58 ? 1 : Number(c.approval || 50) <= 35 ? -1 : 0;
   for (const st of STATE_LIST) {
@@ -2237,17 +2246,45 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
     const { data: civil } = await supabase.from("conflicts").select("id").eq("campaign_id", campaignId).eq("enemy_kind", "civil_unrest").in("status", ["active","escalated"]).limit(1);
     if (danger.length && !(civil || []).length && Math.random() < Math.min(0.45, danger.length * 0.08)) {
       const st = danger[Math.floor(Math.random() * danger.length)];
+      const enemyLabel = isUK ? `Civil unrest across ${st}` : `Insurrection in ${st}`;
+      const objective = isUK ? "Restore public order and constitutional government in the region" : "Restore constitutional order and state stability";
+      const summary = isUK
+        ? `Regional stability in ${st} collapsed below emergency thresholds. Riots, strike waves and militant organising are spreading.`
+        : `State stability in ${st} collapsed below emergency thresholds. Armed unrest and secessionist organizing are spreading.`;
       await supabase.from("conflicts").insert({
-        campaign_id: campaignId, enemy: `Insurrection in ${st}`, theater: st,
+        campaign_id: campaignId, enemy: enemyLabel, theater: st,
         started_week: week, status: "active", enemy_kind: "civil_unrest", escalation: 35,
-        objective: "Restore constitutional order and state stability",
+        objective,
         us_deployed: {}, enemy_forces: { irregulars: 1200 + Math.floor(Math.random() * 3500) },
         public_support: Math.max(10, Math.round(c.approval || 50) - 15),
-        summary: `State stability in ${st} collapsed below emergency thresholds. Armed unrest and secessionist organizing are spreading.`,
+        summary,
       });
-      result.events = [...(result.events || []), { title: `Domestic unrest erupts in ${st}`, description: "Low state stability has escalated into an armed internal security crisis.", category: "national", severity: "major" }];
+      result.events = [...(result.events || []), {
+        title: isUK ? `Civil unrest erupts in ${st}` : `Domestic unrest erupts in ${st}`,
+        description: isUK
+          ? "Regional approval has collapsed and public order is breaking down. The Home Office is bracing for a full-scale security crisis."
+          : "Low state stability has escalated into an armed internal security crisis.",
+        category: "national", severity: "major",
+      }];
     }
-  } catch (e) { console.error("state stability unrest check:", e); }
+  } catch (e) { console.error("regional stability unrest check:", e); }
+
+  // UK-EXCLUSIVE: parliamentary confidence pressure. Thin Commons + poor
+  // approval → Opposition tables a motion of no confidence.
+  if (isUK) {
+    try {
+      const commons = Number(c.house_support ?? 320);
+      const appr = Number(c.approval || 50);
+      const hasExisting = ((c.active_events || []) as any[]).some((e: any) => String(e?.title || "").toLowerCase().includes("confidence"));
+      if (!hasExisting && commons < 320 && appr < 42 && Math.random() < 0.35) {
+        result.events = [...(result.events || []), {
+          title: `Motion of No Confidence tabled in the Commons`,
+          description: `The Leader of the Opposition has tabled a motion of no confidence in HM Government. With only ${commons} MPs reliably on-side and approval at ${Math.round(appr)}%, the whips warn the vote will be extraordinarily tight. Losing triggers a general election.`,
+          category: "national", severity: "crisis",
+        }];
+      }
+    } catch (e) { console.error("uk no-confidence check:", e); }
+  }
   result.headlines = ensuredHeadlines;
   result.state_approval = ensuredStateApproval;
 
@@ -6215,3 +6252,89 @@ async function federalStateAction(supabase: any, payload: any) {
   }).eq("id", campaign_id);
   return { ok: true, state, kind, note: unrestNote, new_state_value: sa[state] };
 }
+
+// ============= UK-EXCLUSIVE: Prime Minister's Questions =============
+// Generate a fresh PMQs session — 3 punchy questions from real Opposition
+// leaders + backbenchers, each with 3 response options (statesman / attack /
+// deflect) and effects. The player picks answers in the UI and the
+// `uk_pmqs_answer` action applies stat/commons/approval deltas.
+async function ukPMQs(supabase: any, payload: any) {
+  const { campaign_id } = payload || {};
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  if (!c) return { error: "campaign not found" };
+  if (c.country !== "UK") return { error: "PMQs is UK-only" };
+  const year = Number(c.start_year || 2026) + Math.floor(((c.current_week || 1) - 1) / 52);
+  const commons = Number(c.house_support ?? 320);
+  const approval = Number(c.approval || 50);
+  const activeEvents = ((c.active_events || []) as any[]).slice(0, 4).map((e: any) => `${e.title} — ${e.description || ""}`).join("\n");
+  const sys = `${localeDirective("UK")}
+You are scripting a live PRIME MINISTER'S QUESTIONS session in the House of Commons.
+The PM is ${c.president_name} (${c.party}), year ${year}.
+Commons friendly MPs: ${commons} of 650. Approval: ${Math.round(approval)}%.
+Active issues:\n${activeEvents || "(none — quiet week)"}
+
+Generate a session of 3 questions. Mix voices: the Leader of the Opposition (LOTO), an aggressive backbencher, and one from the PM's own side (loyalist softball OR a rebel MP challenging their own front bench). Each question is:
+- 1–3 sentences, sharp, in Commons register ("Will the Prime Minister confirm…", "Is the Right Honourable Member aware…", "Order! Order!"). Reference REAL current issues from the active_events list where relevant.
+- Followed by 3 response options: a STATESMAN answer (measured, dignified), an ATTACK answer (partisan, aggressive), and a DEFLECT answer (evasive / joke / pivot). Each option gets small integer deltas (approval −4..+4, commons_support −6..+6, party_stability −5..+5).
+Make it feel like real PMQs — hecklers, jeers, dispatch box theatrics.`;
+  const tool = {
+    type: "function",
+    function: {
+      name: "pmqs_session",
+      parameters: {
+        type: "object",
+        properties: {
+          questions: {
+            type: "array", minItems: 3, maxItems: 3,
+            items: { type: "object", required: ["asker","role","question","options"], properties: {
+              asker: { type: "string" },
+              role: { type: "string", description: "e.g. Leader of the Opposition, MP for X (Con), MP for Y (Lab), Father of the House" },
+              question: { type: "string" },
+              options: {
+                type: "array", minItems: 3, maxItems: 3,
+                items: { type: "object", required: ["kind","text","approval_delta","commons_support_delta","party_stability_delta"], properties: {
+                  kind: { type: "string", enum: ["statesman","attack","deflect"] },
+                  text: { type: "string" },
+                  approval_delta: { type: "integer" },
+                  commons_support_delta: { type: "integer" },
+                  party_stability_delta: { type: "integer" },
+                } },
+              },
+            } },
+          },
+        },
+        required: ["questions"],
+      },
+    },
+  };
+  const out = await callAI([{ role: "system", content: sys }, { role: "user", content: "Compose today's PMQs session." }], { tool, country: "UK" });
+  return { ok: true, session: out };
+}
+
+async function ukPMQsAnswer(supabase: any, payload: any) {
+  const { campaign_id, answers } = payload || {};
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  if (!c) return { error: "campaign not found" };
+  if (c.country !== "UK") return { error: "PMQs is UK-only" };
+  let dApr = 0, dCommons = 0, dParty = 0;
+  for (const a of (answers || [])) {
+    dApr += Number(a?.approval_delta || 0);
+    dCommons += Number(a?.commons_support_delta || 0);
+    dParty += Number(a?.party_stability_delta || 0);
+  }
+  // Clamp effect
+  dApr = Math.max(-12, Math.min(12, dApr));
+  dCommons = Math.max(-18, Math.min(18, dCommons));
+  dParty = Math.max(-15, Math.min(15, dParty));
+  const stats = { ...(c.stats || {}) };
+  if (typeof stats.party_stability === "number") stats.party_stability = Math.max(0, Math.min(100, stats.party_stability + dParty));
+  const newApproval = Math.max(0, Math.min(100, Math.round((Number(c.approval) || 50) + dApr)));
+  const newHouse = Math.max(0, Math.min(650, Math.round((Number(c.house_support) || 320) + dCommons)));
+  await supabase.from("campaigns").update({
+    approval: newApproval,
+    house_support: newHouse,
+    stats,
+  }).eq("id", campaign_id);
+  return { ok: true, approval_delta: dApr, commons_delta: dCommons, party_delta: dParty, new_approval: newApproval, new_house_support: newHouse };
+}
+
