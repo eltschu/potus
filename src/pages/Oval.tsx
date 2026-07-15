@@ -65,7 +65,7 @@ export default function Oval() {
   const [latestResult, setLatestResult] = useState<any>(null);
   const [latestElection, setLatestElection] = useState<any>(null);
   const [showResult, setShowResult] = useState(false);
-  const [openDialog, setOpenDialog] = useState<null | "twitter" | "address" | "cabinet" | "stats" | "foreign" | "history" | "situation" | "congress" | "campaign" | "un" | "inbox" | "orgs" | "lobbies">(null);
+  const [openDialog, setOpenDialog] = useState<null | "twitter" | "address" | "cabinet" | "stats" | "foreign" | "history" | "situation" | "congress" | "campaign" | "un" | "inbox" | "orgs" | "lobbies" | "pmqs">(null);
   const [autoOpenSender, setAutoOpenSender] = useState<any | null>(null);
   const [respondEvent, setRespondEvent] = useState<any | null>(null);
   const [unreadInbox, setUnreadInbox] = useState(0);
