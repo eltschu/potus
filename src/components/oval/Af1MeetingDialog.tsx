@@ -51,6 +51,7 @@ export const Af1MeetingDialog = ({ campaign, actorId, mode, onClose }: any) => {
     onClose();
   };
 
+  if (!actor) return null;
   const isUK = campaign.country === "UK";
   const Icon = mode === "visit" ? Plane : Building2;
   const venue = mode === "visit"
