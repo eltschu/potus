@@ -157,7 +157,7 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
         await supabase.from("chat_messages").insert({
           campaign_id: campaign.id, scope: "un_rep", role: "user", content: text,
         });
-        const reply = `Mr./Madam President, the Mission has registered your guidance. ${ambassador?.name || "Your Ambassador"} will press the chamber accordingly. — Sent from USUN, Turtle Bay.`;
+        const reply = `${leaderAddress}, the Mission has registered your guidance. ${ambassador?.name || "Your Ambassador"} will press the chamber accordingly. — Sent from ${missionLabel}.`;
         await supabase.from("chat_messages").insert({
           campaign_id: campaign.id, scope: "un_rep", role: "assistant", content: reply,
         });
