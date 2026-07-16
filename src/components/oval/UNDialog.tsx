@@ -26,6 +26,10 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
   const year = yearOf(campaign.start_year || 2026, campaign.current_week || 1);
   const P5 = unscP5(year);
   const E10 = unscE10(year);
+  const isUK = campaign.country === "UK";
+  const selfCountry = isUK ? "United Kingdom" : "United States";
+  const leaderAddress = isUK ? "Prime Minister" : "Mr./Madam President";
+  const missionLabel = isUK ? "UKMIS New York" : "USUN, Turtle Bay";
   const [sg, setSg] = useState<any>(null);
   const [resolutions, setResolutions] = useState<any[]>([]);
   const [activeRes, setActiveRes] = useState<any | null>(null);
