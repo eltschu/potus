@@ -29,7 +29,11 @@ export const Af1MeetingDialog = ({ campaign, actorId, mode, onClose }: any) => {
     const text = input; setInput(""); setBusy(true);
     setMsgs(m => [...m, { id: crypto.randomUUID(), role: "user", content: text }]);
     try {
-      const prefix = mode === "visit" ? "[AF1 BILATERAL — POTUS visiting your country] " : "[AF1 BILATERAL — meeting at the White House] ";
+      const isUK = campaign.country === "UK";
+      const leader = isUK ? "the UK Prime Minister" : "POTUS";
+      const homeVenue = isUK ? "10 Downing Street" : "the White House";
+      const aircraft = isUK ? "RAF Voyager" : "AF1";
+      const prefix = mode === "visit" ? `[${aircraft} BILATERAL — ${leader} visiting your country] ` : `[${aircraft} BILATERAL — meeting at ${homeVenue}] `;
       const { data, error } = await supabase.functions.invoke("potus-ai", {
         body: { action: "world_chat", campaign_id: campaign.id, actor_id: actorId, message: prefix + text },
       });
