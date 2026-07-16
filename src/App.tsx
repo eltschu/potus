@@ -27,6 +27,8 @@ const App = () => (
           <Routes>
 
             <Route path="/" element={<Landing />} />
+            <Route path="/index" element={<Navigate to="/" replace />} />
+            <Route path="/home" element={<Navigate to="/" replace />} />
             <Route path="/demo" element={<Demo />} />
             <Route path="/auth" element={<Auth />} />
             <Route path="/campaigns" element={<ProtectedRoute><Campaigns /></ProtectedRoute>} />
