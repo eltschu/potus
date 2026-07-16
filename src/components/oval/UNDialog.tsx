@@ -26,6 +26,10 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
   const year = yearOf(campaign.start_year || 2026, campaign.current_week || 1);
   const P5 = unscP5(year);
   const E10 = unscE10(year);
+  const isUK = campaign.country === "UK";
+  const selfCountry = isUK ? "United Kingdom" : "United States";
+  const leaderAddress = isUK ? "Prime Minister" : "Mr./Madam President";
+  const missionLabel = isUK ? "UKMIS New York" : "USUN, Turtle Bay";
   const [sg, setSg] = useState<any>(null);
   const [resolutions, setResolutions] = useState<any[]>([]);
   const [activeRes, setActiveRes] = useState<any | null>(null);
@@ -153,7 +157,7 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
         await supabase.from("chat_messages").insert({
           campaign_id: campaign.id, scope: "un_rep", role: "user", content: text,
         });
-        const reply = `Mr./Madam President, the Mission has registered your guidance. ${ambassador?.name || "Your Ambassador"} will press the chamber accordingly. — Sent from USUN, Turtle Bay.`;
+        const reply = `${leaderAddress}, the Mission has registered your guidance. ${ambassador?.name || "Your Ambassador"} will press the chamber accordingly. — Sent from ${missionLabel}.`;
         await supabase.from("chat_messages").insert({
           campaign_id: campaign.id, scope: "un_rep", role: "assistant", content: reply,
         });
@@ -428,7 +432,7 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
                     <div key={c} className="group relative bg-white rounded-xl p-3 border border-[hsl(207,30%,85%)] hover:border-[hsl(207,85%,42%)] hover:shadow-md transition-all text-center animate-fade-in" style={{ animationDelay: `${i * 60}ms` }}>
                       <div className="text-2xl mb-1">🛑</div>
                       <div className="text-xs font-bold leading-tight">{c}</div>
-                      {c === "United States" && <div className="text-[9px] uppercase tracking-wider text-[hsl(0_75%_45%)] font-black mt-0.5">YOU</div>}
+                      {c === selfCountry && <div className="text-[9px] uppercase tracking-wider text-[hsl(0_75%_45%)] font-black mt-0.5">YOU</div>}
                     </div>
                   ))}
                 </div>
