@@ -85,6 +85,9 @@ export default function Oval() {
   const [skipWeeks, setSkipWeeks] = useState<number>(1);
   const { isPremium } = useIsPremium();
   const { isUltimate } = useIsUltimate();
+  const [assassination, setAssassination] = useState<AssassinationRoll | null>(null);
+  const [scandal, setScandal] = useState<ScandalTrigger | null>(null);
+  const [legacyOpen, setLegacyOpen] = useState(false);
 
   const load = async () => {
     if (!id) return;
