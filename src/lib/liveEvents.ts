@@ -183,7 +183,8 @@ function clamp(n: number, lo: number, hi: number) { return Math.max(lo, Math.min
 
 export async function persistStats(campaignId: string, statsPatch: Record<string, any>, extra?: Record<string, any>) {
   const { data: c } = await supabase.from("campaigns").select("stats").eq("id", campaignId).maybeSingle();
-  const merged = { ...(c?.stats || {}), ...statsPatch };
+  const prev = (c?.stats && typeof c.stats === "object" && !Array.isArray(c.stats)) ? (c.stats as Record<string, any>) : {};
+  const merged = { ...prev, ...statsPatch };
   const upd: any = { stats: merged, ...(extra || {}) };
   await supabase.from("campaigns").update(upd).eq("id", campaignId);
 }
