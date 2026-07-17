@@ -171,6 +171,22 @@ export default function Oval() {
       } catch { /* non-fatal */ }
       await load();
 
+      // Live events: assassination + scandal rolls on the fresh campaign.
+      try {
+        const { data: fresh } = await supabase.from("campaigns").select("*").eq("id", id).maybeSingle();
+        if (fresh && fresh.game_status === "active") {
+          const aRoll = rollAssassination(fresh);
+          if (aRoll.triggered) {
+            setAssassination(aRoll);
+          } else {
+            const sRoll = rollScandal(fresh, decisions.length, 0);
+            // Always persist meter drift so it's visible in the ribbon.
+            await persistStats(fresh.id, { scandal_meter: sRoll.meter });
+            if (sRoll.triggered) setScandal(sRoll);
+          }
+        }
+      } catch { /* non-fatal */ }
+
       // AF1: if a meeting was scheduled, promote pending → in_session so the meeting dialog opens after recap.
       if (campaign && hasAf1Mod(campaign)) {
         const s = loadAf1(id!);
