@@ -39,6 +39,10 @@ import { GroupChatsDialog } from "@/components/oval/GroupChatsDialog";
 import { Af1MeetingDialog } from "@/components/oval/Af1MeetingDialog";
 import { loadAf1, saveAf1, hasAf1Mod } from "@/lib/af1";
 import { PMQsDialog } from "@/components/oval/PMQsDialog";
+import { AssassinationDialog } from "@/components/oval/AssassinationDialog";
+import { ScandalDialog } from "@/components/oval/ScandalDialog";
+import { LegacyDialog } from "@/components/oval/LegacyDialog";
+import { rollAssassination, rollScandal, type AssassinationRoll, type ScandalTrigger, persistStats } from "@/lib/liveEvents";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { PremiumLockDialog } from "@/components/PremiumLockDialog";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -81,6 +85,9 @@ export default function Oval() {
   const [skipWeeks, setSkipWeeks] = useState<number>(1);
   const { isPremium } = useIsPremium();
   const { isUltimate } = useIsUltimate();
+  const [assassination, setAssassination] = useState<AssassinationRoll | null>(null);
+  const [scandal, setScandal] = useState<ScandalTrigger | null>(null);
+  const [legacyOpen, setLegacyOpen] = useState(false);
 
   const load = async () => {
     if (!id) return;
@@ -163,6 +170,22 @@ export default function Oval() {
         }
       } catch { /* non-fatal */ }
       await load();
+
+      // Live events: assassination + scandal rolls on the fresh campaign.
+      try {
+        const { data: fresh } = await supabase.from("campaigns").select("*").eq("id", id).maybeSingle();
+        if (fresh && fresh.game_status === "active") {
+          const aRoll = rollAssassination(fresh);
+          if (aRoll.triggered) {
+            setAssassination(aRoll);
+          } else {
+            const sRoll = rollScandal(fresh, decisions.length, 0);
+            // Always persist meter drift so it's visible in the ribbon.
+            await persistStats(fresh.id, { scandal_meter: sRoll.meter });
+            if (sRoll.triggered) setScandal(sRoll);
+          }
+        }
+      } catch { /* non-fatal */ }
 
       // AF1: if a meeting was scheduled, promote pending → in_session so the meeting dialog opens after recap.
       if (campaign && hasAf1Mod(campaign)) {
@@ -449,6 +472,17 @@ export default function Oval() {
       {respondEvent && <EventResponseDialog campaign={campaign} event={respondEvent} onClose={() => { setRespondEvent(null); load(); }} />}
 
       {gameOver && !showResult && <GameOverDialog status={campaign.game_status} election={latestElection} />}
+      {gameOver && !showResult && !legacyOpen && (
+        <button
+          onClick={() => setLegacyOpen(true)}
+          className="fixed bottom-6 right-6 z-50 px-4 py-3 rounded-full shadow-gold font-bold text-sm text-[hsl(220_60%_18%)] bg-gradient-to-r from-[hsl(42_90%_55%)] to-[hsl(38_95%_65%)]"
+        >
+          📖 Open Presidential Library
+        </button>
+      )}
+      {legacyOpen && <LegacyDialog campaign={campaign} onClose={() => setLegacyOpen(false)} />}
+      {assassination && <AssassinationDialog campaign={campaign} roll={assassination} onClose={() => setAssassination(null)} onChange={load} />}
+      {scandal && <ScandalDialog campaign={campaign} trigger={scandal} onClose={() => setScandal(null)} onChange={load} />}
       {premiumLock && <PremiumLockDialog feature={premiumLock.feature} tier={premiumLock.tier} onClose={() => setPremiumLock(null)} />}
       {electionGame && <ElectionMinigame campaign={campaign} onClose={() => setElectionGame(false)} onChange={load} />}
       {cheatOpen && <CheatConsole campaign={campaign} isAdmin={!!mods.admin_mode} onClose={() => setCheatOpen(false)} onChange={load} />}
