@@ -15,6 +15,8 @@ export const StatsRibbon = ({ campaign }: { campaign: any }) => {
     { label: "Markets", value: `${(s.market_index ?? 0) >= 0 ? "+" : ""}${(s.market_index ?? 0).toFixed(1)}%`, good: (s.market_index ?? 0) >= 0 },
     { label: "Confidence", value: `${Math.round(s.consumer_confidence ?? 65)}`, good: (s.consumer_confidence ?? 65) > 60 },
     { label: "Party loyalty", value: `${Math.round(campaign.party_stability ?? 70)}`, good: (campaign.party_stability ?? 70) > 60 },
+    { label: "Scandal", value: `${Math.round(s.scandal_meter ?? 0)}`, good: (s.scandal_meter ?? 0) < 40, neutral: (s.scandal_meter ?? 0) < 15 },
+    { label: "Security detail", value: `${Math.round(s.security_detail ?? 55)}`, good: (s.security_detail ?? 55) > 60, neutral: true },
   ];
   return (
     <div className="bg-primary/95 border-t border-accent/20">
