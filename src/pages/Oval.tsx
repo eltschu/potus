@@ -472,6 +472,17 @@ export default function Oval() {
       {respondEvent && <EventResponseDialog campaign={campaign} event={respondEvent} onClose={() => { setRespondEvent(null); load(); }} />}
 
       {gameOver && !showResult && <GameOverDialog status={campaign.game_status} election={latestElection} />}
+      {gameOver && !showResult && !legacyOpen && (
+        <button
+          onClick={() => setLegacyOpen(true)}
+          className="fixed bottom-6 right-6 z-50 px-4 py-3 rounded-full shadow-gold font-bold text-sm text-[hsl(220_60%_18%)] bg-gradient-to-r from-[hsl(42_90%_55%)] to-[hsl(38_95%_65%)]"
+        >
+          📖 Open Presidential Library
+        </button>
+      )}
+      {legacyOpen && <LegacyDialog campaign={campaign} onClose={() => setLegacyOpen(false)} />}
+      {assassination && <AssassinationDialog campaign={campaign} roll={assassination} onClose={() => setAssassination(null)} onChange={load} />}
+      {scandal && <ScandalDialog campaign={campaign} trigger={scandal} onClose={() => setScandal(null)} onChange={load} />}
       {premiumLock && <PremiumLockDialog feature={premiumLock.feature} tier={premiumLock.tier} onClose={() => setPremiumLock(null)} />}
       {electionGame && <ElectionMinigame campaign={campaign} onClose={() => setElectionGame(false)} onChange={load} />}
       {cheatOpen && <CheatConsole campaign={campaign} isAdmin={!!mods.admin_mode} onClose={() => setCheatOpen(false)} onChange={load} />}
