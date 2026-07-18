@@ -550,11 +550,12 @@ Deno.serve(async (req) => {
     // AsyncLocalStorage scope so every callAI() inside picks up the right
     // locale directive automatically. Falls back to US if we can't determine.
     let country = "US";
+    let mods: Record<string, any> = {};
     if (payload.campaign_id) {
-      try { country = await loadCountry(supabase, payload.campaign_id); } catch { /* ignore */ }
+      try { const cm = await loadCountryAndMods(supabase, payload.campaign_id); country = cm.country; mods = cm.mods; } catch { /* ignore */ }
     }
 
-    return await localeStore.run({ country }, async () => {
+    return await localeStore.run({ country, mods }, async () => {
       if (action === "seed_cabinet") return json(await seedCabinet(supabase, payload.campaign_id, payload.archetype, payload.values_positions, payload.historical_context, payload.preset_key));
       if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id, payload.historical_context, payload.preset_key, payload.custom_scenario_prompt, payload.start_year));
       if (action === "advance_week") return json(await advanceWeek(supabase, payload.campaign_id, payload.extra_context));
