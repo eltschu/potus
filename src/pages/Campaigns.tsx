@@ -1170,6 +1170,10 @@ export default function Campaigns() {
               { key: "god_mode", label: "God Mode", desc: "Cheat console in the Oval — edit your own stats live. Ultimate only.", emoji: "✨", premium: false, ultimate: true },
               { key: "space_agency", label: "Space Agency", desc: "Unlock NASA-style command: launch satellites, build a Moon base, run deep-space ops (era-gated). Ultimate only.", emoji: "🚀", premium: false, ultimate: true },
               { key: "air_force_one", label: "Air Force One", desc: "Talk to foreign leaders only in person — fly there on AF1, or invite them over. One leader per week.", emoji: "✈️", premium: true, ultimate: false },
+              { key: "chaos_mode", label: "Chaos Mode", desc: "One wild, unpredictable curveball event injected every single week. Nothing is off the table.", emoji: "🌪️", premium: true, ultimate: false },
+              { key: "alt_history", label: "Alt-History", desc: "Unhinged what-if branches: aliens land, Napoleon returns, the internet in 1920. History is a suggestion.", emoji: "🕰️", premium: false, ultimate: true },
+              { key: "paranormal", label: "Paranormal", desc: "UFOs, cryptids, occult briefings from Area 51. Weekly weird intel drops. Ultimate only.", emoji: "👽", premium: false, ultimate: true },
+              { key: "nsfw_mode", label: "NSFW Mode", desc: "Adult filter off: crude language, sex scandals, drug references, mature humor in news & events. 18+. Ultimate only.", emoji: "🔞", premium: false, ultimate: true },
               ...(isAdmin ? [{ key: "admin_mode" as const, label: "Admin Mode", desc: "Full god mode plus skip-weeks. Admins only.", emoji: "🛠️", premium: false, ultimate: false }] : []),
             ] as { key: keyof ModFlags; label: string; desc: string; emoji: string; premium: boolean; ultimate: boolean }[]).map(m => {
               const lockedUlt = m.ultimate && !isUltimate;
