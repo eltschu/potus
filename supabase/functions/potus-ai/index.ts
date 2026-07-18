@@ -6,8 +6,26 @@ import { cabinetForPreset, headsOfStateForYear } from "./historical.ts";
 // Per-request locale context — set once in the dispatcher (when we know which
 // campaign is being acted on) and read inside callAI so every AI call in this
 // request automatically gets the right LOCALE_OVERRIDE preamble.
-const localeStore = new AsyncLocalStorage<{ country: string }>();
+const localeStore = new AsyncLocalStorage<{ country: string; mods?: Record<string, any> }>();
 function currentCountry(): string { return localeStore.getStore()?.country || "US"; }
+function currentMods(): Record<string, any> { return localeStore.getStore()?.mods || {}; }
+
+function modsDirective(mods: Record<string, any>): string {
+  const parts: string[] = [];
+  if (mods?.nsfw_mode) {
+    parts.push("NSFW MODE ENABLED (18+ campaign). The player has opted in to mature content. You MAY use crude language, profanity, explicit sex scandals, drug references, graphic violence descriptions, and adult humor in news headlines, tweets, event descriptions, and pundit reactions. Lean into tabloid-style salaciousness where realistic. Still no illegal content involving minors or non-consensual acts — keep it adult, not evil.");
+  }
+  if (mods?.chaos_mode) {
+    parts.push("CHAOS MODE: Every week, inject at least ONE completely unpredictable, wild curveball event unrelated to current storylines (freak natural disaster, celebrity political stunt, viral cult, bizarre foreign incident, rogue AI, mass UFO sighting, etc.). Escalate weirdness weekly.");
+  }
+  if (mods?.alt_history) {
+    parts.push("ALT-HISTORY MODE: History is a suggestion. Feel free to introduce anachronistic tech, resurrected historical figures, alternate outcomes, and fantastical geopolitical twists (Napoleon returns, USSR never fell, moon colony 1965). Have fun with it while keeping the political simulation coherent.");
+  }
+  if (mods?.paranormal) {
+    parts.push("PARANORMAL MODE: Weekly weird intel — UFO encounters, cryptid sightings, occult briefings, Area 51 leaks, MKULTRA-style black projects. Treat them as real intelligence items the President must react to.");
+  }
+  return parts.join(" ");
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -180,15 +198,23 @@ function localeDirective(country?: string | null): string {
   ].join(" ");
 }
 
-function injectLocale(messages: any[], country?: string | null) {
+function injectLocale(messages: any[], country?: string | null, mods?: Record<string, any>) {
   const dir = localeDirective(country);
-  if (!dir) return messages;
-  return [{ role: "system", content: dir }, ...messages];
+  const mDir = modsDirective(mods ?? currentMods());
+  const preambles: any[] = [];
+  if (dir) preambles.push({ role: "system", content: dir });
+  if (mDir) preambles.push({ role: "system", content: mDir });
+  if (!preambles.length) return messages;
+  return [...preambles, ...messages];
 }
 
+async function loadCountryAndMods(supabase: any, campaignId: string): Promise<{ country: string; mods: Record<string, any> }> {
+  const { data } = await supabase.from("campaigns").select("country, mods").eq("id", campaignId).maybeSingle();
+  return { country: data?.country || "US", mods: (data?.mods as any) || {} };
+}
 async function loadCountry(supabase: any, campaignId: string): Promise<string> {
-  const { data } = await supabase.from("campaigns").select("country").eq("id", campaignId).maybeSingle();
-  return data?.country || "US";
+  const { country } = await loadCountryAndMods(supabase, campaignId);
+  return country;
 }
 
 const CAMPAIGN_STAFF_DEFS = [
@@ -312,7 +338,9 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
   // US-flavoured wording downstream prompts may still contain. Falls back to
   // the AsyncLocalStorage context set by the action dispatcher.
   const country = opts.country ?? currentCountry();
-  const localized = country && country !== "US" ? injectLocale(messages, country) : messages;
+  const mods = currentMods();
+  const needsInject = (country && country !== "US") || modsDirective(mods).length > 0;
+  const localized = needsInject ? injectLocale(messages, country, mods) : messages;
 
   const chatMessages = localized.map((m: any) => ({
     role: m.role === "model" ? "assistant" : m.role,
@@ -522,11 +550,12 @@ Deno.serve(async (req) => {
     // AsyncLocalStorage scope so every callAI() inside picks up the right
     // locale directive automatically. Falls back to US if we can't determine.
     let country = "US";
+    let mods: Record<string, any> = {};
     if (payload.campaign_id) {
-      try { country = await loadCountry(supabase, payload.campaign_id); } catch { /* ignore */ }
+      try { const cm = await loadCountryAndMods(supabase, payload.campaign_id); country = cm.country; mods = cm.mods; } catch { /* ignore */ }
     }
 
-    return await localeStore.run({ country }, async () => {
+    return await localeStore.run({ country, mods }, async () => {
       if (action === "seed_cabinet") return json(await seedCabinet(supabase, payload.campaign_id, payload.archetype, payload.values_positions, payload.historical_context, payload.preset_key));
       if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id, payload.historical_context, payload.preset_key, payload.custom_scenario_prompt, payload.start_year));
       if (action === "advance_week") return json(await advanceWeek(supabase, payload.campaign_id, payload.extra_context));
