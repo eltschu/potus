@@ -198,15 +198,23 @@ function localeDirective(country?: string | null): string {
   ].join(" ");
 }
 
-function injectLocale(messages: any[], country?: string | null) {
+function injectLocale(messages: any[], country?: string | null, mods?: Record<string, any>) {
   const dir = localeDirective(country);
-  if (!dir) return messages;
-  return [{ role: "system", content: dir }, ...messages];
+  const mDir = modsDirective(mods ?? currentMods());
+  const preambles: any[] = [];
+  if (dir) preambles.push({ role: "system", content: dir });
+  if (mDir) preambles.push({ role: "system", content: mDir });
+  if (!preambles.length) return messages;
+  return [...preambles, ...messages];
 }
 
+async function loadCountryAndMods(supabase: any, campaignId: string): Promise<{ country: string; mods: Record<string, any> }> {
+  const { data } = await supabase.from("campaigns").select("country, mods").eq("id", campaignId).maybeSingle();
+  return { country: data?.country || "US", mods: (data?.mods as any) || {} };
+}
 async function loadCountry(supabase: any, campaignId: string): Promise<string> {
-  const { data } = await supabase.from("campaigns").select("country").eq("id", campaignId).maybeSingle();
-  return data?.country || "US";
+  const { country } = await loadCountryAndMods(supabase, campaignId);
+  return country;
 }
 
 const CAMPAIGN_STAFF_DEFS = [
