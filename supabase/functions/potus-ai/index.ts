@@ -6,8 +6,26 @@ import { cabinetForPreset, headsOfStateForYear } from "./historical.ts";
 // Per-request locale context — set once in the dispatcher (when we know which
 // campaign is being acted on) and read inside callAI so every AI call in this
 // request automatically gets the right LOCALE_OVERRIDE preamble.
-const localeStore = new AsyncLocalStorage<{ country: string }>();
+const localeStore = new AsyncLocalStorage<{ country: string; mods?: Record<string, any> }>();
 function currentCountry(): string { return localeStore.getStore()?.country || "US"; }
+function currentMods(): Record<string, any> { return localeStore.getStore()?.mods || {}; }
+
+function modsDirective(mods: Record<string, any>): string {
+  const parts: string[] = [];
+  if (mods?.nsfw_mode) {
+    parts.push("NSFW MODE ENABLED (18+ campaign). The player has opted in to mature content. You MAY use crude language, profanity, explicit sex scandals, drug references, graphic violence descriptions, and adult humor in news headlines, tweets, event descriptions, and pundit reactions. Lean into tabloid-style salaciousness where realistic. Still no illegal content involving minors or non-consensual acts — keep it adult, not evil.");
+  }
+  if (mods?.chaos_mode) {
+    parts.push("CHAOS MODE: Every week, inject at least ONE completely unpredictable, wild curveball event unrelated to current storylines (freak natural disaster, celebrity political stunt, viral cult, bizarre foreign incident, rogue AI, mass UFO sighting, etc.). Escalate weirdness weekly.");
+  }
+  if (mods?.alt_history) {
+    parts.push("ALT-HISTORY MODE: History is a suggestion. Feel free to introduce anachronistic tech, resurrected historical figures, alternate outcomes, and fantastical geopolitical twists (Napoleon returns, USSR never fell, moon colony 1965). Have fun with it while keeping the political simulation coherent.");
+  }
+  if (mods?.paranormal) {
+    parts.push("PARANORMAL MODE: Weekly weird intel — UFO encounters, cryptid sightings, occult briefings, Area 51 leaks, MKULTRA-style black projects. Treat them as real intelligence items the President must react to.");
+  }
+  return parts.join(" ");
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
