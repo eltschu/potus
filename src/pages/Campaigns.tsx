@@ -50,6 +50,10 @@ type ModFlags = {
   hardcore?: boolean;
   social_stats?: boolean;
   space_agency?: boolean;
+  nsfw_mode?: boolean;
+  chaos_mode?: boolean;
+  alt_history?: boolean;
+  paranormal?: boolean;
   congress_support?: number; // 0 = no presence, 50 = neutral split, 100 = supermajority
 };
 
