@@ -338,7 +338,9 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
   // US-flavoured wording downstream prompts may still contain. Falls back to
   // the AsyncLocalStorage context set by the action dispatcher.
   const country = opts.country ?? currentCountry();
-  const localized = country && country !== "US" ? injectLocale(messages, country) : messages;
+  const mods = currentMods();
+  const needsInject = (country && country !== "US") || modsDirective(mods).length > 0;
+  const localized = needsInject ? injectLocale(messages, country, mods) : messages;
 
   const chatMessages = localized.map((m: any) => ({
     role: m.role === "model" ? "assistant" : m.role,
