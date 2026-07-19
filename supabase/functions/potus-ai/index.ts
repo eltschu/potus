@@ -526,7 +526,21 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
     if (a !== -1 && b > a) {
       try { return JSON.parse(content.slice(a, b + 1)); } catch {}
     }
-    throw new Error(`Groq returned no usable tool call: ${JSON.stringify(data).slice(0, 300)}`);
+    // Gemini sometimes returns finish_reason=error with MALFORMED_FUNCTION_CALL
+    // and no content. Retry in JSON mode without the tool schema.
+    console.log(`No usable tool call (finish=${choice?.finish_reason}/${choice?.native_finish_reason}); retrying in JSON mode`);
+    try {
+      const txt = await callAI(
+        [...messages, { role: "system", content: `Respond ONLY with a valid JSON object matching this schema (no prose, no markdown, no code fences): ${JSON.stringify(opts.tool.function.parameters)}` }],
+        { json: true, max_tokens: opts.max_tokens, country: opts.country },
+      );
+      const s = String(txt);
+      const ai = s.indexOf("{"); const bi = s.lastIndexOf("}");
+      if (ai !== -1 && bi > ai) return JSON.parse(s.slice(ai, bi + 1));
+    } catch (e) {
+      console.log(`JSON-mode fallback failed: ${e}`);
+    }
+    throw new Error(`AI returned no usable tool call: ${JSON.stringify(data).slice(0, 300)}`);
   }
   return message?.content || "";
 }
