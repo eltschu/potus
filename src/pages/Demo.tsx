@@ -378,6 +378,18 @@ export default function Demo() {
           <LockedFooter />
         </DialogContent>
       </Dialog>
+      <footer className="max-w-7xl mx-auto px-6 pt-10 pb-6 text-center text-xs text-muted-foreground">
+        <div className="border-t pt-6 flex flex-wrap items-center justify-center gap-4">
+          <Link to="/" className="hover:text-foreground">Home</Link>
+          <span>·</span>
+          <Link to="/auth" className="hover:text-foreground">Sign in</Link>
+          <span>·</span>
+          <Link to="/terms" className="hover:text-foreground">Terms</Link>
+          <span>·</span>
+          <Link to="/privacy" className="hover:text-foreground">Privacy</Link>
+        </div>
+        <p className="mt-3 max-w-xl mx-auto">A work of fiction and satire. Not affiliated with any government, agency, or public official. All AI-generated content is fictional.</p>
+      </footer>
     </main>
   );
 }
