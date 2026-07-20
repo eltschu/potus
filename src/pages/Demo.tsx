@@ -210,9 +210,10 @@ export default function Demo() {
                 </Card>
               ))}
             </div>
-
+          </section>
 
           <aside className="space-y-4">
+
             <Card className="paper p-5">
               <div className="text-sm font-semibold mb-2">Week {DEMO.current_week}, {DEMO.year}</div>
               <Button onClick={noop} className="w-full bg-gradient-gold text-accent-foreground shadow-gold">
