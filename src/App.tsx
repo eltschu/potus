@@ -8,6 +8,8 @@ import { ProtectedRoute } from "@/components/ProtectedRoute";
 import Auth from "./pages/Auth";
 import Landing from "./pages/Landing";
 import Demo from "./pages/Demo";
+import Terms from "./pages/Terms";
+import Privacy from "./pages/Privacy";
 import Campaigns from "./pages/Campaigns";
 import CampaignRouter from "./pages/CampaignRouter";
 import NotFound from "./pages/NotFound.tsx";
@@ -30,6 +32,8 @@ const App = () => (
             <Route path="/index" element={<Navigate to="/" replace />} />
             <Route path="/home" element={<Navigate to="/" replace />} />
             <Route path="/demo" element={<Demo />} />
+            <Route path="/terms" element={<Terms />} />
+            <Route path="/privacy" element={<Privacy />} />
             <Route path="/auth" element={<Auth />} />
             <Route path="/campaigns" element={<ProtectedRoute><Campaigns /></ProtectedRoute>} />
             <Route path="/oval/:id" element={<ProtectedRoute><CampaignRouter /></ProtectedRoute>} />

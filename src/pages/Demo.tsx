@@ -158,9 +158,62 @@ export default function Demo() {
                 ))}
               </ul>
             </Card>
+
+            {/* Congress */}
+            <Card className="paper p-5">
+              <h3 className="serif text-lg font-bold mb-3 flex items-center gap-2"><Landmark className="w-4 h-4 text-accent" /> The 119th Congress</h3>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="p-3 rounded-md bg-muted/30">
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground">House</div>
+                  <div className="flex items-center gap-2 mt-1">
+                    <div className="flex-1 h-2 rounded-full overflow-hidden flex">
+                      <div className="bg-[hsl(0_75%_50%)]" style={{ width: "51%" }} />
+                      <div className="bg-[hsl(220_85%_45%)]" style={{ width: "49%" }} />
+                    </div>
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-1"><b className="text-[hsl(0_75%_45%)]">R 220</b> · <b className="text-[hsl(220_85%_40%)]">D 215</b></div>
+                </div>
+                <div className="p-3 rounded-md bg-muted/30">
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Senate</div>
+                  <div className="flex items-center gap-2 mt-1">
+                    <div className="flex-1 h-2 rounded-full overflow-hidden flex">
+                      <div className="bg-[hsl(0_75%_50%)]" style={{ width: "53%" }} />
+                      <div className="bg-[hsl(220_85%_45%)]" style={{ width: "47%" }} />
+                    </div>
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-1"><b className="text-[hsl(0_75%_45%)]">R 53</b> · <b className="text-[hsl(220_85%_40%)]">D 47</b></div>
+                </div>
+              </div>
+              <div className="mt-3 p-3 rounded-md border border-dashed">
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Bill on the desk</div>
+                <div className="font-semibold text-sm">H.R. 2810 — American Energy Independence Act</div>
+                <div className="text-xs text-muted-foreground">Passed both chambers along party lines. Awaiting signature.</div>
+                <div className="flex gap-2 mt-2">
+                  <Button disabled size="sm" className="bg-gradient-gold text-accent-foreground opacity-60 cursor-not-allowed"><Lock className="w-3 h-3 mr-1" /> Sign</Button>
+                  <Button disabled size="sm" variant="outline" className="opacity-60 cursor-not-allowed"><Lock className="w-3 h-3 mr-1" /> Veto</Button>
+                </div>
+              </div>
+            </Card>
+
+            {/* Partisan press preview */}
+            <div className="grid sm:grid-cols-3 gap-3">
+              {[
+                { name: "Liberty Tribune", lean: "Progressive", tone: "text-[hsl(220_85%_35%)]", bg: "bg-[hsl(220_85%_45%/0.08)]", border: "border-[hsl(220_85%_45%/0.3)]", head: "Trump's Tariff Gamble Punishes Working Families", sub: "Economists warn of a self-inflicted recession as reciprocal duties bite consumers hardest." },
+                { name: "National Register", lean: "Non-partisan", tone: "text-foreground", bg: "bg-muted/40", border: "border-border", head: "Week in Washington: Tariffs, Talks, and a Border Push", sub: "The administration escalated on trade while quietly opening backchannels to Kyiv." },
+                { name: "Patriot Post", lean: "Conservative", tone: "text-[hsl(0_75%_40%)]", bg: "bg-[hsl(0_75%_50%/0.08)]", border: "border-[hsl(0_75%_50%/0.3)]", head: "President Trump Delivers America First — Again", sub: "Foreign freeloaders are finally paying their share while the border sees historic lows." },
+              ].map(p => (
+                <Card key={p.name} className={`p-4 ${p.bg} ${p.border} border-2`}>
+                  <div className={`text-[10px] uppercase tracking-widest font-bold ${p.tone}`}>{p.name}</div>
+                  <div className="text-[9px] uppercase tracking-wider text-muted-foreground mb-2">{p.lean}</div>
+                  <div className="serif font-bold text-sm leading-snug">{p.head}</div>
+                  <p className="text-xs text-muted-foreground mt-1">{p.sub}</p>
+                </Card>
+              ))}
+            </div>
           </section>
 
           <aside className="space-y-4">
+
             <Card className="paper p-5">
               <div className="text-sm font-semibold mb-2">Week {DEMO.current_week}, {DEMO.year}</div>
               <Button onClick={noop} className="w-full bg-gradient-gold text-accent-foreground shadow-gold">
@@ -325,6 +378,18 @@ export default function Demo() {
           <LockedFooter />
         </DialogContent>
       </Dialog>
+      <footer className="max-w-7xl mx-auto px-6 pt-10 pb-6 text-center text-xs text-muted-foreground">
+        <div className="border-t pt-6 flex flex-wrap items-center justify-center gap-4">
+          <Link to="/" className="hover:text-foreground">Home</Link>
+          <span>·</span>
+          <Link to="/auth" className="hover:text-foreground">Sign in</Link>
+          <span>·</span>
+          <Link to="/terms" className="hover:text-foreground">Terms</Link>
+          <span>·</span>
+          <Link to="/privacy" className="hover:text-foreground">Privacy</Link>
+        </div>
+        <p className="mt-3 max-w-xl mx-auto">A work of fiction and satire. Not affiliated with any government, agency, or public official. All AI-generated content is fictional.</p>
+      </footer>
     </main>
   );
 }
