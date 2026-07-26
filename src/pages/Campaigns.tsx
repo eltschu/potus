@@ -1225,7 +1225,10 @@ export default function Campaigns() {
           </div>
         </Card>
       )}
-      </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
 
 
 
