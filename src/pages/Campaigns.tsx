@@ -629,6 +629,12 @@ export default function Campaigns() {
         </>
       )}
 
+      <Dialog open={step !== "list"} onOpenChange={(o) => { if (!o) reset(); }}>
+        <DialogContent className="max-w-5xl w-[95vw] max-h-[90vh] overflow-y-auto p-6 sm:p-8">
+          <div key={step} className="animate-scale-in">
+
+
+
       {step === "mode" && (
         <div className="mb-8 animate-fade-in">
           <div className="text-center mb-12 relative">
