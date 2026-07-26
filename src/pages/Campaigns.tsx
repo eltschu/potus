@@ -586,7 +586,12 @@ export default function Campaigns() {
       })()}
 
       {/* Card-stack transition wrapper — each step animates in from the deck */}
-      <div key={step} className={step !== "list" ? "animate-scale-in" : ""}>
+      <Dialog open={step !== "list" && step !== "mode" ? false : false} onOpenChange={() => {}}><DialogContent className="hidden" /></Dialog>
+      {step === "list" ? null : (
+        <Dialog open={true} onOpenChange={(o) => { if (!o) reset(); }}>
+          <DialogContent className="max-w-5xl w-[95vw] max-h-[90vh] overflow-y-auto p-6 sm:p-8">
+            <div key={step} className="animate-scale-in">
+
 
 
       {step === "list" && (
