@@ -471,16 +471,8 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
           const a = failed.indexOf("{"); const b = failed.lastIndexOf("}");
           if (a !== -1 && b > a) { try { return JSON.parse(failed.slice(a, b + 1)); } catch {} }
         } catch { /* fall through */ }
-        console.log("Groq tool_use_failed, retrying in JSON mode");
-        return await callAI(
-          [...messages, { role: "system", content: `Respond ONLY with a valid JSON object matching this schema (no prose, no markdown): ${JSON.stringify(opts.tool.function.parameters)}` }],
-          { json: true },
-        ).then((txt: string) => {
-          const s = String(txt);
-          const a = s.indexOf("{"); const b = s.lastIndexOf("}");
-          if (a !== -1 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch {} }
-          throw new Error(`Fallback JSON parse failed: ${s.slice(0, 200)}`);
-        });
+        console.log("Groq tool_use_failed; switching directly to Lovable JSON fallback");
+        break outer;
       }
       throw new Error(`AI error ${res.status}: ${lastErrText}`);
     }
