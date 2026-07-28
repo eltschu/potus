@@ -8,7 +8,19 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
 import { PresidentialSeal } from "@/components/PresidentialSeal";
-import { Sparkles } from "lucide-react";
+import { Sparkles, AlertTriangle, X } from "lucide-react";
+
+function friendlyAuthError(msg: string): { title: string; detail: string } {
+  const m = (msg || "").toLowerCase();
+  if (m.includes("invalid login") || m.includes("invalid credentials")) return { title: "Wrong email or password", detail: "Double-check your credentials and try again." };
+  if (m.includes("email not confirmed")) return { title: "Confirm your email first", detail: "Check your inbox for a confirmation link, then sign in." };
+  if (m.includes("already registered") || m.includes("already been registered") || m.includes("user already")) return { title: "Account already exists", detail: "Try signing in instead, or reset your password." };
+  if (m.includes("access code")) return { title: "Access code problem", detail: msg };
+  if (m.includes("password")) return { title: "Password issue", detail: msg };
+  if (m.includes("rate") || m.includes("too many")) return { title: "Too many attempts", detail: "Wait a moment before trying again." };
+  if (m.includes("network") || m.includes("fetch")) return { title: "Network error", detail: "Check your connection and try again." };
+  return { title: "Authentication failed", detail: msg || "Something went wrong. Please try again." };
+}
 
 const QUOTES: { text: string; author: string }[] = [
   { text: "The buck stops here.", author: "Harry S. Truman" },
