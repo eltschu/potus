@@ -318,14 +318,24 @@ function cleanSchema(s: any): any {
   return s;
 }
 
-function compactAiMessages(messages: any[], maxChars = 52000) {
+function compactAiMessages(messages: any[], maxChars = 36000) {
   const normalized = messages.map((m: any) => ({
     role: m.role === "model" ? "assistant" : m.role,
     content: typeof m.content === "string" ? m.content : JSON.stringify(m.content),
   }));
-  let remaining = maxChars;
+  const firstSystemIndex = normalized.findIndex((message: any) => message.role === "system");
+  const firstSystem = firstSystemIndex >= 0 ? normalized[firstSystemIndex] : null;
+  const systemBudget = firstSystem ? Math.min(22000, Math.floor(maxChars * 0.62)) : 0;
+  const preservedSystem = firstSystem ? {
+    ...firstSystem,
+    content: firstSystem.content.length > systemBudget
+      ? `${firstSystem.content.slice(0, Math.max(0, systemBudget - 32))}\n[system context trimmed]`
+      : firstSystem.content,
+  } : null;
+  let remaining = maxChars - (preservedSystem?.content.length ?? 0);
   const kept: any[] = [];
   for (let i = normalized.length - 1; i >= 0; i--) {
+    if (i === firstSystemIndex) continue;
     const message = normalized[i];
     if (remaining <= 0) break;
     const content = message.content.length > remaining
@@ -334,7 +344,7 @@ function compactAiMessages(messages: any[], maxChars = 52000) {
     kept.unshift({ ...message, content });
     remaining -= content.length;
   }
-  return kept;
+  return preservedSystem ? [preservedSystem, ...kept] : kept;
 }
 
 function parseJsonContent(value: unknown) {
