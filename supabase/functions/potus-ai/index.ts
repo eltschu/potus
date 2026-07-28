@@ -1,6 +1,7 @@
 // POTUS Simulator AI brain.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { jsonrepair } from "npm:jsonrepair@3.13.1";
 import { cabinetForPreset, headsOfStateForYear } from "./historical.ts";
 
 // Per-request locale context — set once in the dispatcher (when we know which
@@ -352,7 +353,9 @@ function parseJsonContent(value: unknown) {
   try { return JSON.parse(text); } catch { /* try extracting the outer object */ }
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
-  if (start !== -1 && end > start) return JSON.parse(text.slice(start, end + 1));
+  const candidate = start !== -1 && end > start ? text.slice(start, end + 1) : text;
+  try { return JSON.parse(candidate); } catch { /* repair common model JSON mistakes */ }
+  try { return JSON.parse(jsonrepair(candidate)); } catch { /* report a clean structured-output failure */ }
   throw new Error("AI response did not contain valid JSON");
 }
 
@@ -542,9 +545,8 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
     }
     // Some models put JSON in content instead of tool_calls
     const content = message?.content || "";
-    const a = content.indexOf("{"); const b = content.lastIndexOf("}");
-    if (a !== -1 && b > a) {
-      try { return JSON.parse(content.slice(a, b + 1)); } catch {}
+    if (content) {
+      try { return parseJsonContent(content); } catch { /* retry below only when repair cannot recover it */ }
     }
     // Gemini sometimes returns finish_reason=error with MALFORMED_FUNCTION_CALL
     // and no content. Retry in JSON mode without the tool schema.
@@ -1739,7 +1741,12 @@ Voters and their stance toward US:
 ${voters.map((v: any) => `- ${v.country} (${v.name}, relation ${v.relation}): ${v.persona}`).join("\n")}
 ${includePlayer && r.player_vote ? `\nPlayer (United States) voted: ${r.player_vote}` : ""}`;
 
-  const result = await callAI([{ role: "system", content: sys }, { role: "user", content: userMsg }], { tool });
+  // Weekly simulation is the largest structured response in the game. A 3k cap
+  // regularly cut JSON off mid-array, producing a 500 despite a successful model call.
+  const result = await callAI(
+    [{ role: "system", content: sys }, { role: "user", content: userMsg }],
+    { tool, max_tokens: 8000 },
+  );
 
   // Wipe old votes
   await supabase.from("un_votes").delete().eq("resolution_id", resolutionId);
