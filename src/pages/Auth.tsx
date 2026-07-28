@@ -270,6 +270,15 @@ export default function Auth() {
                 </p>
               </div>
             )}
+            <label className="flex items-center gap-2 cursor-pointer select-none text-[11px] uppercase tracking-widest font-bold text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={remember}
+                onChange={e => setRemember(e.target.checked)}
+                className="h-4 w-4 rounded border-border accent-[hsl(var(--accent))] cursor-pointer"
+              />
+              Keep me signed in
+            </label>
             <Button type="submit" disabled={busy} className="w-full h-11 bg-gradient-presidential text-primary-foreground shadow-presidential hover:shadow-gold transition-all hover:-translate-y-0.5 rounded-lg font-bold text-sm tracking-wide">
               {busy ? (
                 <span className="flex items-center gap-2"><span className="w-4 h-4 rounded-full border-2 border-primary-foreground/40 border-t-primary-foreground animate-spin" />Working…</span>
