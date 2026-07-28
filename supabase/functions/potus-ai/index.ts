@@ -318,6 +318,34 @@ function cleanSchema(s: any): any {
   return s;
 }
 
+function compactAiMessages(messages: any[], maxChars = 52000) {
+  const normalized = messages.map((m: any) => ({
+    role: m.role === "model" ? "assistant" : m.role,
+    content: typeof m.content === "string" ? m.content : JSON.stringify(m.content),
+  }));
+  let remaining = maxChars;
+  const kept: any[] = [];
+  for (let i = normalized.length - 1; i >= 0; i--) {
+    const message = normalized[i];
+    if (remaining <= 0) break;
+    const content = message.content.length > remaining
+      ? `${message.content.slice(0, Math.max(0, remaining - 32))}\n[context trimmed]`
+      : message.content;
+    kept.unshift({ ...message, content });
+    remaining -= content.length;
+  }
+  return kept;
+}
+
+function parseJsonContent(value: unknown) {
+  const text = String(value ?? "").trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  try { return JSON.parse(text); } catch { /* try extracting the outer object */ }
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start !== -1 && end > start) return JSON.parse(text.slice(start, end + 1));
+  throw new Error("AI response did not contain valid JSON");
+}
+
 // Collect all available Groq keys. Rotate on 429 / quota / auth errors.
 function getGroqKeys(): string[] {
   const names = ["NEW_API_KEY", "GROQ_API_KEY", "GROQ_API_KEY_2", "GROQ_API_KEY_3", "GROQ_API_KEY_4", "GROQ_API_KEY_5", "GROQ_API_KEY_6"];
@@ -332,7 +360,6 @@ function getGroqKeys(): string[] {
 
 async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?: boolean; max_tokens?: number; country?: string | null } = {}) {
   const keys = getGroqKeys();
-  if (keys.length === 0) throw new Error("No Groq API key configured (set NEW_API_KEY or GROQ_API_KEY[_2..6])");
 
   // Prepend locale directive when the campaign is non-US. This overrides any
   // US-flavoured wording downstream prompts may still contain. Falls back to
@@ -342,10 +369,7 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
   const needsInject = (country && country !== "US") || modsDirective(mods).length > 0;
   const localized = needsInject ? injectLocale(messages, country, mods) : messages;
 
-  const chatMessages = localized.map((m: any) => ({
-    role: m.role === "model" ? "assistant" : m.role,
-    content: typeof m.content === "string" ? m.content : JSON.stringify(m.content),
-  }));
+  const chatMessages = compactAiMessages(localized);
 
   // Tool calls want deterministic structure; plain chat wants warmth.
   const temperature = opts.tool ? 0.4 : 0.8;
@@ -443,45 +467,49 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
     }
   }
 
-  // All Groq keys exhausted — try Lovable AI Gateway as fallback before backing off.
+  // All Groq keys exhausted — use Lovable AI Gateway. For structured calls use
+  // JSON mode instead of function tools; this avoids Gemini MALFORMED_FUNCTION_CALL.
   if (!res || !res.ok) {
     const isRateLike = lastStatus === 429 || lastStatus === 402 || /rate.?limit|quota|tokens? per|tpm|rpm|tpd/i.test(lastErrText);
-    if (isRateLike) {
-      const lovableKey = Deno.env.get("LOVABLE_API_KEY");
-      if (lovableKey) {
-        try {
-          console.log("All Groq keys exhausted, falling back to Lovable AI Gateway");
-          const lovModel = opts.fast ? "google/gemini-2.5-flash-lite" : "google/gemini-2.5-flash";
-          const lovBody: any = { model: lovModel, messages: chatMessages, temperature };
-          if (opts.max_tokens) lovBody.max_tokens = opts.max_tokens; else lovBody.max_tokens = opts.tool ? 3000 : 1200;
-          if (opts.tool) {
-            lovBody.tools = body.tools;
-            lovBody.tool_choice = body.tool_choice;
-          } else if (opts.json) {
-            lovBody.response_format = { type: "json_object" };
-          }
-          const lovRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${lovableKey}` },
-            body: JSON.stringify(lovBody),
-          });
-          if (lovRes.ok) {
-            res = lovRes;
-            lastStatus = 200;
-          } else {
-            const t = await lovRes.text();
-            console.log(`Lovable AI fallback failed: ${lovRes.status} ${t.slice(0, 200)}`);
-            lastErrText = t;
-            lastStatus = lovRes.status;
-          }
-        } catch (e) {
-          console.log(`Lovable AI fallback threw: ${e}`);
+    const lovableKey = Deno.env.get("LOVABLE_API_KEY");
+    if (lovableKey) {
+      try {
+        console.log("Groq unavailable, falling back to Lovable AI Gateway");
+        const lovMessages = opts.tool
+          ? compactAiMessages([...chatMessages, { role: "system", content: `Return only one valid JSON object matching this schema: ${JSON.stringify(cleanSchema(opts.tool.function.parameters))}` }])
+          : chatMessages;
+        const lovBody: any = {
+          model: opts.fast ? "google/gemini-3.1-flash-lite" : "google/gemini-3.6-flash",
+          messages: lovMessages,
+          temperature,
+          max_tokens: opts.max_tokens ?? (opts.tool ? 3000 : 1200),
+        };
+        if (opts.tool || opts.json) lovBody.response_format = { type: "json_object" };
+        const lovRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Lovable-API-Key": lovableKey,
+            "X-Lovable-AIG-SDK": "vercel-ai-sdk",
+          },
+          body: JSON.stringify(lovBody),
+        });
+        if (lovRes.ok) {
+          res = lovRes;
+          lastStatus = 200;
+        } else {
+          const t = await lovRes.text();
+          console.log(`Lovable AI fallback failed: ${lovRes.status} ${t.slice(0, 200)}`);
+          lastErrText = t;
+          lastStatus = lovRes.status;
         }
+      } catch (e) {
+        console.log(`Lovable AI fallback threw: ${e}`);
       }
     }
 
     if (!res || !res.ok) {
-      if (isRateLike) {
+      if (isRateLike && keys.length > 0) {
         const backoffRounds = [1500, 3500, 7000];
         for (let round = 0; round < backoffRounds.length; round++) {
           const jitter = Math.floor(Math.random() * 600);
@@ -502,7 +530,7 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
         }
       }
       if (!res || !res.ok) {
-        throw new Error(`Rate limited across all ${keys.length} key(s) after extended backoff. Try again in a minute. ${lastErrText.slice(0, 200)}`);
+        throw new Error(`AI providers unavailable after ${keys.length} Groq key(s). ${lastErrText.slice(0, 200)}`);
       }
     }
   }
@@ -536,14 +564,12 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
       try {
         const lovRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
           method: "POST",
-          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${lovableKey}` },
-          body: JSON.stringify({ model: "google/gemini-2.5-flash", messages: jsonRetryMsgs, temperature, max_tokens: opts.max_tokens ?? 3000, response_format: { type: "json_object" } }),
+          headers: { "Content-Type": "application/json", "Lovable-API-Key": lovableKey, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
+          body: JSON.stringify({ model: "google/gemini-3.6-flash", messages: compactAiMessages(jsonRetryMsgs), temperature, max_tokens: opts.max_tokens ?? 3000, response_format: { type: "json_object" } }),
         });
         if (lovRes.ok) {
           const ld = await lovRes.json();
-          const s = String(ld.choices?.[0]?.message?.content || "");
-          const ai = s.indexOf("{"); const bi = s.lastIndexOf("}");
-          if (ai !== -1 && bi > ai) { try { return JSON.parse(s.slice(ai, bi + 1)); } catch {} }
+          return parseJsonContent(ld.choices?.[0]?.message?.content);
         }
       } catch (e) { console.log(`Lovable JSON-mode retry threw: ${e}`); }
     }
