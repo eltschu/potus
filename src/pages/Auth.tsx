@@ -58,7 +58,23 @@ export default function Auth() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
+    setErrBanner(null);
     try {
+      // Honor "remember me" — sessionStorage clears on tab close, localStorage persists.
+      try {
+        const target = remember ? window.localStorage : window.sessionStorage;
+        const other = remember ? window.sessionStorage : window.localStorage;
+        // Migrate any existing token to the chosen store so persistence sticks.
+        for (let i = 0; i < other.length; i++) {
+          const k = other.key(i);
+          if (k && k.startsWith("sb-") && k.endsWith("-auth-token")) {
+            const v = other.getItem(k);
+            if (v) target.setItem(k, v);
+            other.removeItem(k);
+          }
+        }
+      } catch {}
+
       if (mode === "signup") {
         const code = accessCode.trim().toUpperCase();
         if (!code) throw new Error("Access code required.");
@@ -82,7 +98,7 @@ export default function Auth() {
       }
       navigate("/campaigns");
     } catch (e: any) {
-      toast.error(e.message ?? "Authentication failed");
+      setErrBanner(friendlyAuthError(e?.message ?? ""));
     } finally {
       setBusy(false);
     }
