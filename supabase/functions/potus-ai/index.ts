@@ -529,6 +529,25 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
     // Gemini sometimes returns finish_reason=error with MALFORMED_FUNCTION_CALL
     // and no content. Retry in JSON mode without the tool schema.
     console.log(`No usable tool call (finish=${choice?.finish_reason}/${choice?.native_finish_reason}); retrying in JSON mode`);
+    const jsonRetryMsgs = [...chatMessages, { role: "system", content: `Respond ONLY with a valid JSON object matching this schema (no prose, no markdown, no code fences): ${JSON.stringify(opts.tool.function.parameters)}` }];
+    // 1) Try Lovable gateway directly first — it's what just answered us and avoids re-running dead Groq keys.
+    const lovableKey = Deno.env.get("LOVABLE_API_KEY");
+    if (lovableKey) {
+      try {
+        const lovRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${lovableKey}` },
+          body: JSON.stringify({ model: "google/gemini-2.5-flash", messages: jsonRetryMsgs, temperature, max_tokens: opts.max_tokens ?? 3000, response_format: { type: "json_object" } }),
+        });
+        if (lovRes.ok) {
+          const ld = await lovRes.json();
+          const s = String(ld.choices?.[0]?.message?.content || "");
+          const ai = s.indexOf("{"); const bi = s.lastIndexOf("}");
+          if (ai !== -1 && bi > ai) { try { return JSON.parse(s.slice(ai, bi + 1)); } catch {} }
+        }
+      } catch (e) { console.log(`Lovable JSON-mode retry threw: ${e}`); }
+    }
+    // 2) Fall back to a full callAI JSON pass (may re-hit Groq).
     try {
       const txt = await callAI(
         [...messages, { role: "system", content: `Respond ONLY with a valid JSON object matching this schema (no prose, no markdown, no code fences): ${JSON.stringify(opts.tool.function.parameters)}` }],
