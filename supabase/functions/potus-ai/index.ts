@@ -356,6 +356,15 @@ function parseJsonContent(value: unknown) {
   throw new Error("AI response did not contain valid JSON");
 }
 
+class HttpError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "HttpError";
+    this.status = status;
+  }
+}
+
 // Collect all available Groq keys. Rotate on 429 / quota / auth errors.
 function getGroqKeys(): string[] {
   const names = ["NEW_API_KEY", "GROQ_API_KEY", "GROQ_API_KEY_2", "GROQ_API_KEY_3", "GROQ_API_KEY_4", "GROQ_API_KEY_5", "GROQ_API_KEY_6"];
@@ -519,28 +528,9 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
     }
 
     if (!res || !res.ok) {
-      if (isRateLike && keys.length > 0) {
-        const backoffRounds = [1500, 3500, 7000];
-        for (let round = 0; round < backoffRounds.length; round++) {
-          const jitter = Math.floor(Math.random() * 600);
-          const wait = backoffRounds[round] + jitter;
-          console.log(`All ${keys.length} Groq keys rate-limited; backoff round ${round + 1}/${backoffRounds.length} waiting ${wait}ms`);
-          await new Promise(r => setTimeout(r, wait));
-          for (let k = 0; k < keys.length; k++) {
-            res = await fetch(GROQ_URL, {
-              method: "POST",
-              headers: { "Content-Type": "application/json", "Authorization": `Bearer ${keys[k]}` },
-              body: bodyStr,
-            });
-            if (res.ok) { lastStatus = 200; break; }
-            lastStatus = res.status;
-            lastErrText = await res.text();
-          }
-          if (res && res.ok) break;
-        }
-      }
       if (!res || !res.ok) {
-        throw new Error(`AI providers unavailable after ${keys.length} Groq key(s). ${lastErrText.slice(0, 200)}`);
+        const status = isRateLike || lastStatus === 429 ? 429 : 503;
+        throw new HttpError(`AI is temporarily unavailable. Please retry shortly. ${lastErrText.slice(0, 160)}`, status);
       }
     }
   }
@@ -583,19 +573,7 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
         }
       } catch (e) { console.log(`Lovable JSON-mode retry threw: ${e}`); }
     }
-    // 2) Fall back to a full callAI JSON pass (may re-hit Groq).
-    try {
-      const txt = await callAI(
-        [...messages, { role: "system", content: `Respond ONLY with a valid JSON object matching this schema (no prose, no markdown, no code fences): ${JSON.stringify(opts.tool.function.parameters)}` }],
-        { json: true, max_tokens: opts.max_tokens, country: opts.country },
-      );
-      const s = String(txt);
-      const ai = s.indexOf("{"); const bi = s.lastIndexOf("}");
-      if (ai !== -1 && bi > ai) return JSON.parse(s.slice(ai, bi + 1));
-    } catch (e) {
-      console.log(`JSON-mode fallback failed: ${e}`);
-    }
-    throw new Error(`AI returned no usable tool call: ${JSON.stringify(data).slice(0, 300)}`);
+    throw new HttpError("AI returned an invalid structured response. Please retry.", 503);
   }
   return message?.content || "";
 }
