@@ -221,6 +221,30 @@ export default function Auth() {
             {mode === "signup" ? "Create your presidential account." : "Sign in to continue your administration."}
           </p>
 
+          {errBanner && (
+            <div
+              role="alert"
+              className="mb-4 relative overflow-hidden rounded-lg border border-destructive/40 bg-destructive/10 text-destructive shadow-[0_0_0_1px_hsl(var(--destructive)/0.15),0_8px_24px_-12px_hsl(var(--destructive)/0.5)] animate-scale-in"
+            >
+              <div className="absolute inset-y-0 left-0 w-1 bg-destructive" />
+              <button
+                type="button"
+                onClick={() => setErrBanner(null)}
+                aria-label="Dismiss"
+                className="absolute top-2 right-2 opacity-60 hover:opacity-100 transition"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+              <div className="flex items-start gap-3 p-3 pl-4 pr-8">
+                <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-widest leading-none">{errBanner.title}</p>
+                  <p className="text-xs mt-1 leading-snug text-destructive/90">{errBanner.detail}</p>
+                </div>
+              </div>
+            </div>
+          )}
+
           <form onSubmit={submit} className="space-y-4">
             <div>
               <Label htmlFor="email" className="text-[11px] uppercase tracking-widest font-bold text-muted-foreground">Email</Label>
