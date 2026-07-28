@@ -8,7 +8,19 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
 import { PresidentialSeal } from "@/components/PresidentialSeal";
-import { Sparkles } from "lucide-react";
+import { Sparkles, AlertTriangle, X } from "lucide-react";
+
+function friendlyAuthError(msg: string): { title: string; detail: string } {
+  const m = (msg || "").toLowerCase();
+  if (m.includes("invalid login") || m.includes("invalid credentials")) return { title: "Wrong email or password", detail: "Double-check your credentials and try again." };
+  if (m.includes("email not confirmed")) return { title: "Confirm your email first", detail: "Check your inbox for a confirmation link, then sign in." };
+  if (m.includes("already registered") || m.includes("already been registered") || m.includes("user already")) return { title: "Account already exists", detail: "Try signing in instead, or reset your password." };
+  if (m.includes("access code")) return { title: "Access code problem", detail: msg };
+  if (m.includes("password")) return { title: "Password issue", detail: msg };
+  if (m.includes("rate") || m.includes("too many")) return { title: "Too many attempts", detail: "Wait a moment before trying again." };
+  if (m.includes("network") || m.includes("fetch")) return { title: "Network error", detail: "Check your connection and try again." };
+  return { title: "Authentication failed", detail: msg || "Something went wrong. Please try again." };
+}
 
 const QUOTES: { text: string; author: string }[] = [
   { text: "The buck stops here.", author: "Harry S. Truman" },
@@ -30,7 +42,9 @@ export default function Auth() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [accessCode, setAccessCode] = useState("");
+  const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [errBanner, setErrBanner] = useState<{ title: string; detail: string } | null>(null);
   const [quoteIdx, setQuoteIdx] = useState(() => Math.floor(Math.random() * QUOTES.length));
 
   useEffect(() => {
@@ -44,7 +58,23 @@ export default function Auth() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
+    setErrBanner(null);
     try {
+      // Honor "remember me" — sessionStorage clears on tab close, localStorage persists.
+      try {
+        const target = remember ? window.localStorage : window.sessionStorage;
+        const other = remember ? window.sessionStorage : window.localStorage;
+        // Migrate any existing token to the chosen store so persistence sticks.
+        for (let i = 0; i < other.length; i++) {
+          const k = other.key(i);
+          if (k && k.startsWith("sb-") && k.endsWith("-auth-token")) {
+            const v = other.getItem(k);
+            if (v) target.setItem(k, v);
+            other.removeItem(k);
+          }
+        }
+      } catch {}
+
       if (mode === "signup") {
         const code = accessCode.trim().toUpperCase();
         if (!code) throw new Error("Access code required.");
@@ -68,7 +98,7 @@ export default function Auth() {
       }
       navigate("/campaigns");
     } catch (e: any) {
-      toast.error(e.message ?? "Authentication failed");
+      setErrBanner(friendlyAuthError(e?.message ?? ""));
     } finally {
       setBusy(false);
     }
@@ -191,6 +221,30 @@ export default function Auth() {
             {mode === "signup" ? "Create your presidential account." : "Sign in to continue your administration."}
           </p>
 
+          {errBanner && (
+            <div
+              role="alert"
+              className="mb-4 relative overflow-hidden rounded-lg border border-destructive/40 bg-destructive/10 text-destructive shadow-[0_0_0_1px_hsl(var(--destructive)/0.15),0_8px_24px_-12px_hsl(var(--destructive)/0.5)] animate-scale-in"
+            >
+              <div className="absolute inset-y-0 left-0 w-1 bg-destructive" />
+              <button
+                type="button"
+                onClick={() => setErrBanner(null)}
+                aria-label="Dismiss"
+                className="absolute top-2 right-2 opacity-60 hover:opacity-100 transition"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+              <div className="flex items-start gap-3 p-3 pl-4 pr-8">
+                <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-widest leading-none">{errBanner.title}</p>
+                  <p className="text-xs mt-1 leading-snug text-destructive/90">{errBanner.detail}</p>
+                </div>
+              </div>
+            </div>
+          )}
+
           <form onSubmit={submit} className="space-y-4">
             <div>
               <Label htmlFor="email" className="text-[11px] uppercase tracking-widest font-bold text-muted-foreground">Email</Label>
@@ -216,6 +270,15 @@ export default function Auth() {
                 </p>
               </div>
             )}
+            <label className="flex items-center gap-2 cursor-pointer select-none text-[11px] uppercase tracking-widest font-bold text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={remember}
+                onChange={e => setRemember(e.target.checked)}
+                className="h-4 w-4 rounded border-border accent-[hsl(var(--accent))] cursor-pointer"
+              />
+              Keep me signed in
+            </label>
             <Button type="submit" disabled={busy} className="w-full h-11 bg-gradient-presidential text-primary-foreground shadow-presidential hover:shadow-gold transition-all hover:-translate-y-0.5 rounded-lg font-bold text-sm tracking-wide">
               {busy ? (
                 <span className="flex items-center gap-2"><span className="w-4 h-4 rounded-full border-2 border-primary-foreground/40 border-t-primary-foreground animate-spin" />Working…</span>
