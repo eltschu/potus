@@ -548,6 +548,9 @@ Deno.serve(async (req) => {
       if (action === "seed_secretary_mode") return json(await seedSecretaryMode(supabase, payload));
       if (action === "potus_chat") return json(await potusChat(supabase, payload));
       if (action === "dept_action_options") return json(await deptActionOptions(supabase, payload));
+      if (action === "minigame_brief") return json(await minigameBrief(supabase, payload));
+      if (action === "minigame_turn") return json(await minigameTurn(supabase, payload));
+      if (action === "minigame_resolve") return json(await minigameResolve(supabase, payload));
       if (action === "dept_action_execute") return json(await deptActionExecute(supabase, payload));
       if (action === "nuclear_strike") return json(await nuclearStrike(supabase, payload));
       if (action === "election_minigame_options") return json(await electionMinigameOptions(supabase, payload));
@@ -5537,6 +5540,75 @@ Generate 3 options for the ${menu} menu.`;
     } } } },
   );
   return { ok: true, options: r.options || [] };
+}
+
+// ============ CABINET MINIGAMES (Defense / State / Treasury) ============
+const MINIGAME_SPECS: Record<string, string> = {
+  crisis_clock: `A live military incident. Return {title, situation (2 sentences), theater, threat (1-10), options: [{id, label, assets (e.g. "2 destroyers"), escalation (0-10), effectiveness (0-10)}] x5, correct_ids: string[] (the 2 best)}`,
+  hearing: `A hostile Senate Armed Services procurement hearing. Return {title, program (weapon program name), budget_b (number), senators: [{name, party, stance}] x3, opening_question}`,
+  negotiation: `A bilateral negotiation with a foreign minister. Return {title, counterpart_name, country, goal (what the US wants), red_lines: string[] x2 (hidden from player, what makes them walk away), starting_trust (30-60), opening_line}`,
+  embassy: `An embassy crisis desk. Return {title, cables: [{id, from (embassy city), subject, body (1 sentence), severity (1-5), best_action ("escalate"|"handle"|"ignore")}] x6}`,
+  market_panic: `A sudden market crash. Return {title, trigger (1 sentence), rounds: [{headline, drop_pct (0.5-6), best ("intervene"|"calm"|"wait")}] x5}`,
+  sanctions: `A sanctions design. Return {title, target_country, targets: [{id, label, pressure (1-10), blowback (1-10), ally_support (1-10)}] x7}`,
+};
+
+async function minigameBrief(supabase: any, payload: any) {
+  const { campaign_id, kind } = payload;
+  const spec = MINIGAME_SPECS[kind]; if (!spec) throw new HttpError("Unknown minigame", 400);
+  const { data: c } = await supabase.from("campaigns").select("current_week, start_year, stats, foreign_relations, president_name, player_name, secretary_role").eq("id", campaign_id).single();
+  return await callAI([
+    { role: "system", content: `You design a short, tense, era-accurate challenge for the ${c?.secretary_role} in a US government sim set in ${(c?.start_year || 2025)} (week ${c?.current_week}). President: ${c?.president_name}. Use real countries and plausible current events. ${spec}. Return JSON only.` },
+    { role: "user", content: `Key stats: ${JSON.stringify(c?.stats || {}).slice(0, 800)}. Relations: ${JSON.stringify(c?.foreign_relations || {}).slice(0, 600)}` },
+  ], { json: true, max_tokens: 1500 });
+}
+
+async function minigameTurn(supabase: any, payload: any) {
+  const { kind, brief, history, message } = payload;
+  const sys = kind === "negotiation"
+    ? `You are ${brief?.counterpart_name}, foreign minister of ${brief?.country}. The US wants: ${brief?.goal}. Your secret red lines: ${JSON.stringify(brief?.red_lines)}. Negotiate in character, 1-3 sentences. Respond JSON {reply, trust_delta (-20..15), deal_reached (bool), walked_out (bool)}. Walk out if a red line is crossed twice or trust < 5. Reach a deal only if the offer is reasonable and trust > 60.`
+    : `You chair a hostile Senate hearing on ${brief?.program} ($${brief?.budget_b}B). Senators: ${JSON.stringify(brief?.senators)}. React to the Secretary's answer, then ask the next sharp question as a named senator. Respond JSON {reply (who speaks + what), score_delta (-15..15), budget_cut_pct (0-30 cumulative suggestion)}.`;
+  return await callAI([
+    { role: "system", content: sys },
+    ...(Array.isArray(history) ? history.slice(-10) : []).map((h: any) => ({ role: h.role === "me" ? "user" : "assistant", content: String(h.text || "").slice(0, 600) })),
+    { role: "user", content: String(message || "").slice(0, 800) },
+  ], { json: true, max_tokens: 500 });
+}
+
+async function minigameResolve(supabase: any, payload: any) {
+  const { campaign_id, kind, title, score, summary } = payload;
+  const s = clamp(Number(score) || 0, 0, 100);
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  if (!c) throw new HttpError("Campaign not found", 404);
+  const q = (s - 50) / 50; // -1..1
+  const impact: Record<string, number> = {};
+  if (["crisis_clock", "hearing"].includes(kind)) { impact.readiness = Math.round(q * 3); impact.morale = Math.round(q * 3); }
+  if (["negotiation", "embassy", "sanctions"].includes(kind)) impact.approval = Number((q * 1.5).toFixed(2));
+  if (["market_panic", "budget"].includes(kind)) { impact.market_index = Number((q * 2).toFixed(2)); impact.consumer_confidence = Number((q * 1.5).toFixed(2)); }
+  if (kind === "budget") impact.national_debt_trillion = Number((-q * 0.05).toFixed(3));
+  const presDelta = Math.round(q * 6);
+  const stats = { ...(c.stats || {}) }; const mil = { ...(c.military_stats || {}) };
+  let appr = 0;
+  for (const [k, v] of Object.entries(impact)) {
+    if (k === "approval") appr += v;
+    else if (["readiness", "morale"].includes(k)) mil[k] = clamp((Number(mil[k]) || 70) + v, 0, 100);
+    else stats[k] = (Number(stats[k]) || defaultStat(k)) + v;
+  }
+  const newPres = clamp(Number(c.presidential_approval || 60) + presDelta, 0, 100);
+  const updates: any = { stats, military_stats: mil, approval: clamp(Number(c.approval || 50) + appr, 0, 100), presidential_approval: newPres };
+  if (newPres < 18) { updates.game_status = "sacked"; updates.weekly_agenda = { ...(c.weekly_agenda || {}), firing_reason: "Your handling of a crisis cost the President's trust." }; }
+  await supabase.from("campaigns").update(updates).eq("id", campaign_id);
+  await supabase.from("dept_actions").insert({
+    campaign_id, week: c.current_week, department: c.secretary_role, action_type: `minigame:${kind}`,
+    title: String(title || kind).slice(0, 200), details: String(summary || "").slice(0, 1000),
+    outcome: `Score ${s}/100`, payload: { kind, score: s }, stat_impact: impact, presidential_delta: presDelta, approval_delta: appr,
+  });
+  await supabase.from("inbox_messages").insert({
+    campaign_id, week: c.current_week, sender_kind: "cabinet", sender_id: campaign_id,
+    sender_name: c.player_name || "Secretary", sender_role: c.secretary_role || "Secretary",
+    urgency: s < 35 ? "high" : "normal", subject: `After-action: ${String(title || kind).slice(0, 120)}`,
+    body: `Result: ${s}/100.\n\n${String(summary || "").slice(0, 1500)}`,
+  });
+  return { ok: true, score: s, stat_impact: impact, presidential_delta: presDelta, sacked: updates.game_status === "sacked" };
 }
 
 async function deptActionExecute(supabase: any, payload: any) {
