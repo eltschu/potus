@@ -240,6 +240,38 @@ export type Database = {
         }
         Relationships: []
       }
+      campaign_memory: {
+        Row: {
+          campaign_id: string
+          facts: Json
+          summary: string
+          updated_at: string
+          updated_week: number
+        }
+        Insert: {
+          campaign_id: string
+          facts?: Json
+          summary?: string
+          updated_at?: string
+          updated_week?: number
+        }
+        Update: {
+          campaign_id?: string
+          facts?: Json
+          summary?: string
+          updated_at?: string
+          updated_week?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_memory_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: true
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_staff: {
         Row: {
           appointed: boolean

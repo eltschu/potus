@@ -7,7 +7,7 @@ import { cabinetForPreset, headsOfStateForYear } from "./historical.ts";
 // Per-request locale context — set once in the dispatcher (when we know which
 // campaign is being acted on) and read inside callAI so every AI call in this
 // request automatically gets the right LOCALE_OVERRIDE preamble.
-const localeStore = new AsyncLocalStorage<{ country: string; mods?: Record<string, any> }>();
+const localeStore = new AsyncLocalStorage<{ country: string; mods?: Record<string, any>; memory?: string }>();
 function currentCountry(): string { return localeStore.getStore()?.country || "US"; }
 function currentMods(): Record<string, any> { return localeStore.getStore()?.mods || {}; }
 
@@ -81,9 +81,6 @@ function scriptedHistoricalBeat(year: number, week: number): string | null {
 // llama-3.1-8b-instant for lightweight conversational replies — ~5x faster, far cheaper
 // gpt-oss-120b on Groq has ~5x higher TPD limits than llama-3.3-70b with comparable quality,
 // drastically reducing rate-limit stalls without degrading output.
-const GROQ_MODEL = "openai/gpt-oss-120b";
-const GROQ_FAST_MODEL = "llama-3.1-8b-instant";
-const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 
 // ===== Game timing constants (4-yr term) =====
 const TERM_WEEKS = 208;
@@ -368,208 +365,118 @@ class HttpError extends Error {
   }
 }
 
-// Collect all available Groq keys. Rotate on 429 / quota / auth errors.
-function getGroqKeys(): string[] {
-  const names = ["NEW_API_KEY", "GROQ_API_KEY", "GROQ_API_KEY_2", "GROQ_API_KEY_3", "GROQ_API_KEY_4", "GROQ_API_KEY_5", "GROQ_API_KEY_6"];
-  const out: string[] = [];
-  const seen = new Set<string>();
-  for (const n of names) {
-    const v = Deno.env.get(n);
-    if (v && !seen.has(v)) { out.push(v); seen.add(v); }
+const LOVABLE_MODEL = "openai/gpt-6-astra";
+const LOVABLE_RESPONSES_URL = "https://ai.gateway.lovable.dev/v1/responses";
+
+// Per-request memory block injected into every AI call (set by dispatcher).
+function currentMemory(): string { return (localeStore.getStore() as any)?.memory || ""; }
+
+async function streamResponses(body: any): Promise<string> {
+  const key = Deno.env.get("LOVABLE_API_KEY");
+  if (!key) throw new HttpError("AI is not configured.", 500);
+  let runId: string | undefined;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const headers: Record<string, string> = { "Content-Type": "application/json", "Lovable-API-Key": key, "X-Lovable-AIG-SDK": "fetch" };
+    if (runId) headers["X-Lovable-AIG-Run-ID"] = runId;
+    const res = await fetch(LOVABLE_RESPONSES_URL, { method: "POST", headers, body: JSON.stringify(body) });
+    runId ??= res.headers.get("X-Lovable-AIG-Run-ID") || undefined;
+    if (!res.ok) {
+      const t = await res.text();
+      console.log(`Lovable AI ${res.status}: ${t.slice(0, 300)}`);
+      if (res.status === 402) throw new HttpError("Out of AI credits — add credits in workspace billing to keep playing.", 402);
+      if (res.status === 403) throw new HttpError(`AI access blocked: ${t.slice(0, 160)}`, 403);
+      if ((res.status === 429 || res.status >= 500) && attempt < 2) {
+        const ra = Number(res.headers.get("Retry-After")) || 0;
+        await new Promise(r => setTimeout(r, ra ? ra * 1000 : 1500 * 2 ** attempt + Math.random() * 500));
+        continue;
+      }
+      if (res.status === 429) throw new HttpError("The AI is busy right now. Try again in a moment.", 429);
+      throw new HttpError(`AI error ${res.status}: ${t.slice(0, 160)}`, res.status >= 500 ? 503 : res.status);
+    }
+    const reader = res.body!.getReader();
+    const dec = new TextDecoder();
+    let buf = "", out = "", done = "";
+    while (true) {
+      const { value, done: d } = await reader.read();
+      if (d) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) !== -1) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line.startsWith("data:")) continue;
+        const p = line.slice(5).trim();
+        if (!p || p === "[DONE]") continue;
+        try {
+          const ev = JSON.parse(p);
+          if (ev.type === "response.output_text.delta") out += ev.delta || "";
+          else if (ev.type === "response.output_text.done" && ev.text) done = ev.text;
+          else if (ev.type === "response.failed" || ev.type === "error") throw new HttpError(ev.response?.error?.message || ev.message || "AI stream failed", 503);
+        } catch (e) { if (e instanceof HttpError) throw e; }
+      }
+    }
+    const text = out || done;
+    if (!text.trim()) throw new HttpError("The AI returned an empty answer. Please try again.", 503);
+    return text;
   }
-  return out;
+  throw new HttpError("The AI is busy right now. Try again in a moment.", 429);
 }
 
 async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?: boolean; max_tokens?: number; country?: string | null } = {}) {
-  const keys = getGroqKeys();
-
-  // Prepend locale directive when the campaign is non-US. This overrides any
-  // US-flavoured wording downstream prompts may still contain. Falls back to
-  // the AsyncLocalStorage context set by the action dispatcher.
   const country = opts.country ?? currentCountry();
   const mods = currentMods();
   const needsInject = (country && country !== "US") || modsDirective(mods).length > 0;
-  const localized = needsInject ? injectLocale(messages, country, mods) : messages;
+  let localized = needsInject ? injectLocale(messages, country, mods) : messages;
+  const mem = currentMemory();
+  if (mem) localized = [...localized.slice(0, 1), { role: "system", content: `CAMPAIGN MEMORY (stay consistent with this history):\n${mem}` }, ...localized.slice(1)];
 
-  const chatMessages = compactAiMessages(localized);
-
-  // Tool calls want deterministic structure; plain chat wants warmth.
-  const temperature = opts.tool ? 0.4 : 0.8;
-  const model = opts.fast ? GROQ_FAST_MODEL : GROQ_MODEL;
-  const body: any = { model, messages: chatMessages, temperature };
-  // Default cap to bound latency & cost. Callers that need large/structured output pass explicit max_tokens.
-  body.max_tokens = opts.max_tokens ?? (opts.tool ? 3000 : 1200);
-
+  let chatMessages = compactAiMessages(localized, 40000);
+  const structured = !!(opts.tool || opts.json);
   if (opts.tool) {
-    body.tools = [{
-      type: "function",
-      function: {
-        name: opts.tool.function.name,
-        description: opts.tool.function.description,
-        parameters: cleanSchema(opts.tool.function.parameters),
-      },
-    }];
-    body.tool_choice = { type: "function", function: { name: opts.tool.function.name } };
-  } else if (opts.json) {
-    body.response_format = { type: "json_object" };
-    if (!chatMessages.some(m => /json/i.test(m.content))) {
-      chatMessages.unshift({ role: "system", content: "Respond ONLY with valid JSON." });
-    }
+    chatMessages = [...chatMessages, { role: "system", content: `Return ONLY one valid JSON object (no prose, no markdown) matching this schema: ${JSON.stringify(cleanSchema(opts.tool.function.parameters))}` }];
+  } else if (opts.json && !chatMessages.some((m: any) => /json/i.test(m.content))) {
+    chatMessages.unshift({ role: "system", content: "Respond ONLY with valid JSON." });
   }
+  const limit = opts.max_tokens ?? (opts.tool ? 3000 : 1200);
+  chatMessages.push({ role: "system", content: `Keep the answer under roughly ${Math.round(limit * 0.7)} words.` });
 
-  let bodyStr = JSON.stringify(body);
-  let res: Response | null = null;
-  let lastErrText = "";
-  let lastStatus = 0;
-  let didSwapForSize = false;
+  const body: any = {
+    model: LOVABLE_MODEL,
+    input: chatMessages.map((m: any) => ({ role: m.role === "system" ? "developer" : m.role, content: m.content })),
+    stream: true,
+    store: false,
+    reasoning: { effort: "low", summary: "auto" },
+    include: ["reasoning.encrypted_content"],
+  };
+  if (structured) body.text = { format: { type: "json_object" } };
 
-  // Try each key. On 429/quota/auth → rotate. On 5xx → small backoff + retry SAME key once.
-  let rateLikeFailures = 0;
-  // Try each key. On 429/quota/auth → rotate. On 5xx → small backoff + retry SAME key once.
-  // Bail to Lovable fallback after 2 rate-like failures so we don't burn 10s+ rotating through dead keys.
-  outer: for (let k = 0; k < keys.length; k++) {
-    const apiKey = keys[k];
-    for (let attempt = 0; attempt < 2; attempt++) {
-      res = await fetch(GROQ_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${apiKey}` },
-        body: bodyStr,
-      });
-      if (res.ok) break outer;
-      lastErrText = await res.text();
-      lastStatus = res.status;
-
-      // Single request bigger than the per-minute token cap → no key rotation will help.
-      // Swap to a model with a larger TPM cap and restart the loop once.
-      const isTooLarge = res.status === 413
-        || /request too large|too many tokens|context length|maximum context/i.test(lastErrText);
-      if (isTooLarge && !didSwapForSize && !opts.fast) {
-        didSwapForSize = true;
-        body.model = "llama-3.3-70b-versatile";
-        bodyStr = JSON.stringify(body);
-        console.log(`Groq request too large for ${model}; swapping to llama-3.3-70b-versatile and restarting key rotation`);
-        k = -1; // outer for-loop will ++ to 0
-        continue outer;
-      }
-
-      const isRateOrQuota = res.status === 429 || res.status === 402
-        || /rate.?limit|quota|tokens? per|tpm|rpm|exceed/i.test(lastErrText);
-      const isAuth = res.status === 401 || res.status === 403;
-      if (isRateOrQuota || isAuth) {
-        console.log(`Groq key #${k + 1}/${keys.length} hit ${res.status} (${isAuth ? "auth" : "rate/quota"}), rotating`);
-        if (isRateOrQuota) rateLikeFailures++;
-        if (rateLikeFailures >= 2) { console.log("2+ rate-like Groq failures; bailing to Lovable fallback early"); break outer; }
-        continue outer;
-      }
-      if (res.status === 503 || res.status === 500) {
-        const wait = 1500 * (attempt + 1) + Math.floor(Math.random() * 400);
-        console.log(`Groq ${res.status} on key #${k + 1}, attempt ${attempt + 1}/2, waiting ${wait}ms`);
-        await new Promise(r => setTimeout(r, wait));
-        continue;
-      }
-      if (res.status === 400 && opts.tool && lastErrText.includes("tool_use_failed")) {
-        try {
-          const errObj = JSON.parse(lastErrText);
-          const failed: string = errObj?.error?.failed_generation || "";
-          const a = failed.indexOf("{"); const b = failed.lastIndexOf("}");
-          if (a !== -1 && b > a) { try { return JSON.parse(failed.slice(a, b + 1)); } catch {} }
-        } catch { /* fall through */ }
-        console.log("Groq tool_use_failed; switching directly to Lovable JSON fallback");
-        break outer;
-      }
-      throw new Error(`AI error ${res.status}: ${lastErrText}`);
-    }
+  const text = await streamResponses(body);
+  if (!structured) return text;
+  try { return parseJsonContent(text); }
+  catch {
+    console.log("Invalid JSON from AI; one repair retry");
+    body.input = [...body.input, { role: "assistant", content: text.slice(0, 4000) }, { role: "developer", content: "That was not valid JSON. Return the complete answer again as ONE valid JSON object only." }];
+    try { return parseJsonContent(await streamResponses(body)); }
+    catch { throw new HttpError("AI returned an invalid structured response. Please retry.", 503); }
   }
+}
 
-  // All Groq keys exhausted — use Lovable AI Gateway. For structured calls use
-  // JSON mode instead of function tools; this avoids Gemini MALFORMED_FUNCTION_CALL.
-  if (!res || !res.ok) {
-    const isRateLike = lastStatus === 429 || lastStatus === 402 || /rate.?limit|quota|tokens? per|tpm|rpm|tpd/i.test(lastErrText);
-    const lovableKey = Deno.env.get("LOVABLE_API_KEY");
-    if (lovableKey) {
-      try {
-        console.log("Groq unavailable, falling back to Lovable AI Gateway");
-        const lovMessages = opts.tool
-          ? compactAiMessages([...chatMessages, { role: "system", content: `Return only one valid JSON object matching this schema: ${JSON.stringify(cleanSchema(opts.tool.function.parameters))}` }])
-          : chatMessages;
-        const lovBody: any = {
-          model: opts.fast ? "google/gemini-3.1-flash-lite" : "google/gemini-3.6-flash",
-          messages: lovMessages,
-          temperature,
-          max_tokens: opts.max_tokens ?? (opts.tool ? 3000 : 1200),
-        };
-        if (opts.tool || opts.json) lovBody.response_format = { type: "json_object" };
-        const lovRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Lovable-API-Key": lovableKey,
-            "X-Lovable-AIG-SDK": "vercel-ai-sdk",
-          },
-          body: JSON.stringify(lovBody),
-        });
-        if (lovRes.ok) {
-          res = lovRes;
-          lastStatus = 200;
-        } else {
-          const t = await lovRes.text();
-          console.log(`Lovable AI fallback failed: ${lovRes.status} ${t.slice(0, 200)}`);
-          lastErrText = t;
-          lastStatus = lovRes.status;
-        }
-      } catch (e) {
-        console.log(`Lovable AI fallback threw: ${e}`);
-      }
-    }
-
-    if (!res || !res.ok) {
-      if (!res || !res.ok) {
-        const status = isRateLike || lastStatus === 429 ? 429 : 503;
-        throw new HttpError(`AI is temporarily unavailable. Please retry shortly. ${lastErrText.slice(0, 160)}`, status);
-      }
-    }
-  }
-
-
-
-  const data = await res.json();
-  const choice = data.choices?.[0];
-  const message = choice?.message;
-
-  if (opts.tool) {
-    const toolCall = message?.tool_calls?.[0];
-    const args = toolCall?.function?.arguments;
-    if (args) {
-      try { return typeof args === "string" ? JSON.parse(args) : args; }
-      catch { /* fall through to content parsing */ }
-    }
-    // Some models put JSON in content instead of tool_calls
-    const content = message?.content || "";
-    if (content) {
-      try { return parseJsonContent(content); } catch { /* retry below only when repair cannot recover it */ }
-    }
-    // Gemini sometimes returns finish_reason=error with MALFORMED_FUNCTION_CALL
-    // and no content. Retry in JSON mode without the tool schema.
-    console.log(`No usable tool call (finish=${choice?.finish_reason}/${choice?.native_finish_reason}); retrying in JSON mode`);
-    const jsonRetryMsgs = [...chatMessages, { role: "system", content: `Respond ONLY with a valid JSON object matching this schema (no prose, no markdown, no code fences): ${JSON.stringify(opts.tool.function.parameters)}` }];
-    // 1) Try Lovable gateway directly first — it's what just answered us and avoids re-running dead Groq keys.
-    const lovableKey = Deno.env.get("LOVABLE_API_KEY");
-    if (lovableKey) {
-      try {
-        const lovRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "Lovable-API-Key": lovableKey, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
-          body: JSON.stringify({ model: "google/gemini-3.6-flash", messages: compactAiMessages(jsonRetryMsgs), temperature, max_tokens: opts.max_tokens ?? 3000, response_format: { type: "json_object" } }),
-        });
-        if (lovRes.ok) {
-          const ld = await lovRes.json();
-          return parseJsonContent(ld.choices?.[0]?.message?.content);
-        }
-      } catch (e) { console.log(`Lovable JSON-mode retry threw: ${e}`); }
-    }
-    throw new HttpError("AI returned an invalid structured response. Please retry.", 503);
-  }
-  return message?.content || "";
+async function updateMemory(campaignId: string, result: any) {
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const [{ data: camp }, { data: mem }, { data: decs }, { data: bills }] = await Promise.all([
+    admin.from("campaigns").select("current_week, president_name, party, approval").eq("id", campaignId).maybeSingle(),
+    admin.from("campaign_memory").select("*").eq("campaign_id", campaignId).maybeSingle(),
+    admin.from("decisions").select("week, kind, title").eq("campaign_id", campaignId).order("created_at", { ascending: false }).limit(12),
+    admin.from("bills").select("week_resolved, title, status").eq("campaign_id", campaignId).not("status", "eq", "pending").order("created_at", { ascending: false }).limit(6),
+  ]);
+  if (!camp) return;
+  const week = camp.current_week;
+  const summaryText = JSON.stringify(result?.summary || result?.week_result?.summary || result?.narrative_recap || "").slice(0, 1200);
+  const out = await callAI([
+    { role: "system", content: "You maintain the long-term memory of a political simulation. Merge the old memory with this week's events. Keep durable facts only: key decisions, laws, wars, treaties, scandals, promises, and how specific leaders/parties/cabinet feel about the player. Return JSON {\"summary\": string (max 120 words), \"new_facts\": string[] (0-5 short facts, each tagged 'Wk N:')}." },
+    { role: "user", content: `OLD MEMORY: ${mem?.summary || "(none)"}\nWEEK ${week} RESULT: ${summaryText}\nRECENT DECISIONS: ${JSON.stringify(decs || [])}\nRECENT LAWS: ${JSON.stringify(bills || [])}\nApproval now ${camp.approval}.` },
+  ], { json: true, max_tokens: 700 });
+  const facts = [...(Array.isArray(mem?.facts) ? mem!.facts : []), ...((out?.new_facts as any[]) || [])].slice(-40);
+  await admin.from("campaign_memory").upsert({ campaign_id: campaignId, summary: String(out?.summary || mem?.summary || ""), facts, updated_week: week, updated_at: new Date().toISOString() });
 }
 
 Deno.serve(async (req) => {
@@ -596,10 +503,22 @@ Deno.serve(async (req) => {
       try { const cm = await loadCountryAndMods(supabase, payload.campaign_id); country = cm.country; mods = cm.mods; } catch { /* ignore */ }
     }
 
-    return await localeStore.run({ country, mods }, async () => {
+    let memory = "";
+    if (payload.campaign_id) {
+      try {
+        const { data: mem } = await supabase.from("campaign_memory").select("summary, facts").eq("campaign_id", payload.campaign_id).maybeSingle();
+        if (mem) memory = [mem.summary, ...(Array.isArray(mem.facts) ? mem.facts.slice(-25).map((f: any) => `- ${typeof f === "string" ? f : JSON.stringify(f)}`) : [])].filter(Boolean).join("\n").slice(0, 5000);
+      } catch { /* ignore */ }
+    }
+
+    return await localeStore.run({ country, mods, memory }, async () => {
       if (action === "seed_cabinet") return json(await seedCabinet(supabase, payload.campaign_id, payload.archetype, payload.values_positions, payload.historical_context, payload.preset_key));
       if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id, payload.historical_context, payload.preset_key, payload.custom_scenario_prompt, payload.start_year));
-      if (action === "advance_week") return json(await advanceWeek(supabase, payload.campaign_id, payload.extra_context));
+      if (action === "advance_week") {
+        const r = await advanceWeek(supabase, payload.campaign_id, payload.extra_context);
+        await updateMemory(payload.campaign_id, r).catch((e) => console.log("memory update failed", e));
+        return json(r);
+      }
       if (action === "tweet_reactions") return json(await tweetReactions(supabase, payload));
       if (action === "cabinet_chat") return json(await cabinetChat(supabase, payload));
       if (action === "cabinet_group_chat") return json(await cabinetGroupChat(supabase, payload));
@@ -629,6 +548,9 @@ Deno.serve(async (req) => {
       if (action === "seed_secretary_mode") return json(await seedSecretaryMode(supabase, payload));
       if (action === "potus_chat") return json(await potusChat(supabase, payload));
       if (action === "dept_action_options") return json(await deptActionOptions(supabase, payload));
+      if (action === "minigame_brief") return json(await minigameBrief(supabase, payload));
+      if (action === "minigame_turn") return json(await minigameTurn(supabase, payload));
+      if (action === "minigame_resolve") return json(await minigameResolve(supabase, payload));
       if (action === "dept_action_execute") return json(await deptActionExecute(supabase, payload));
       if (action === "nuclear_strike") return json(await nuclearStrike(supabase, payload));
       if (action === "election_minigame_options") return json(await electionMinigameOptions(supabase, payload));
@@ -5618,6 +5540,75 @@ Generate 3 options for the ${menu} menu.`;
     } } } },
   );
   return { ok: true, options: r.options || [] };
+}
+
+// ============ CABINET MINIGAMES (Defense / State / Treasury) ============
+const MINIGAME_SPECS: Record<string, string> = {
+  crisis_clock: `A live military incident. Return {title, situation (2 sentences), theater, threat (1-10), options: [{id, label, assets (e.g. "2 destroyers"), escalation (0-10), effectiveness (0-10)}] x5, correct_ids: string[] (the 2 best)}`,
+  hearing: `A hostile Senate Armed Services procurement hearing. Return {title, program (weapon program name), budget_b (number), senators: [{name, party, stance}] x3, opening_question}`,
+  negotiation: `A bilateral negotiation with a foreign minister. Return {title, counterpart_name, country, goal (what the US wants), red_lines: string[] x2 (hidden from player, what makes them walk away), starting_trust (30-60), opening_line}`,
+  embassy: `An embassy crisis desk. Return {title, cables: [{id, from (embassy city), subject, body (1 sentence), severity (1-5), best_action ("escalate"|"handle"|"ignore")}] x6}`,
+  market_panic: `A sudden market crash. Return {title, trigger (1 sentence), rounds: [{headline, drop_pct (0.5-6), best ("intervene"|"calm"|"wait")}] x5}`,
+  sanctions: `A sanctions design. Return {title, target_country, targets: [{id, label, pressure (1-10), blowback (1-10), ally_support (1-10)}] x7}`,
+};
+
+async function minigameBrief(supabase: any, payload: any) {
+  const { campaign_id, kind } = payload;
+  const spec = MINIGAME_SPECS[kind]; if (!spec) throw new HttpError("Unknown minigame", 400);
+  const { data: c } = await supabase.from("campaigns").select("current_week, start_year, stats, foreign_relations, president_name, player_name, secretary_role").eq("id", campaign_id).single();
+  return await callAI([
+    { role: "system", content: `You design a short, tense, era-accurate challenge for the ${c?.secretary_role} in a US government sim set in ${(c?.start_year || 2025)} (week ${c?.current_week}). President: ${c?.president_name}. Use real countries and plausible current events. ${spec}. Return JSON only.` },
+    { role: "user", content: `Key stats: ${JSON.stringify(c?.stats || {}).slice(0, 800)}. Relations: ${JSON.stringify(c?.foreign_relations || {}).slice(0, 600)}` },
+  ], { json: true, max_tokens: 1500 });
+}
+
+async function minigameTurn(supabase: any, payload: any) {
+  const { kind, brief, history, message } = payload;
+  const sys = kind === "negotiation"
+    ? `You are ${brief?.counterpart_name}, foreign minister of ${brief?.country}. The US wants: ${brief?.goal}. Your secret red lines: ${JSON.stringify(brief?.red_lines)}. Negotiate in character, 1-3 sentences. Respond JSON {reply, trust_delta (-20..15), deal_reached (bool), walked_out (bool)}. Walk out if a red line is crossed twice or trust < 5. Reach a deal only if the offer is reasonable and trust > 60.`
+    : `You chair a hostile Senate hearing on ${brief?.program} ($${brief?.budget_b}B). Senators: ${JSON.stringify(brief?.senators)}. React to the Secretary's answer, then ask the next sharp question as a named senator. Respond JSON {reply (who speaks + what), score_delta (-15..15), budget_cut_pct (0-30 cumulative suggestion)}.`;
+  return await callAI([
+    { role: "system", content: sys },
+    ...(Array.isArray(history) ? history.slice(-10) : []).map((h: any) => ({ role: h.role === "me" ? "user" : "assistant", content: String(h.text || "").slice(0, 600) })),
+    { role: "user", content: String(message || "").slice(0, 800) },
+  ], { json: true, max_tokens: 500 });
+}
+
+async function minigameResolve(supabase: any, payload: any) {
+  const { campaign_id, kind, title, score, summary } = payload;
+  const s = clamp(Number(score) || 0, 0, 100);
+  const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
+  if (!c) throw new HttpError("Campaign not found", 404);
+  const q = (s - 50) / 50; // -1..1
+  const impact: Record<string, number> = {};
+  if (["crisis_clock", "hearing"].includes(kind)) { impact.readiness = Math.round(q * 3); impact.morale = Math.round(q * 3); }
+  if (["negotiation", "embassy", "sanctions"].includes(kind)) impact.approval = Number((q * 1.5).toFixed(2));
+  if (["market_panic", "budget"].includes(kind)) { impact.market_index = Number((q * 2).toFixed(2)); impact.consumer_confidence = Number((q * 1.5).toFixed(2)); }
+  if (kind === "budget") impact.national_debt_trillion = Number((-q * 0.05).toFixed(3));
+  const presDelta = Math.round(q * 6);
+  const stats = { ...(c.stats || {}) }; const mil = { ...(c.military_stats || {}) };
+  let appr = 0;
+  for (const [k, v] of Object.entries(impact)) {
+    if (k === "approval") appr += v;
+    else if (["readiness", "morale"].includes(k)) mil[k] = clamp((Number(mil[k]) || 70) + v, 0, 100);
+    else stats[k] = (Number(stats[k]) || defaultStat(k)) + v;
+  }
+  const newPres = clamp(Number(c.presidential_approval || 60) + presDelta, 0, 100);
+  const updates: any = { stats, military_stats: mil, approval: clamp(Number(c.approval || 50) + appr, 0, 100), presidential_approval: newPres };
+  if (newPres < 18) { updates.game_status = "sacked"; updates.weekly_agenda = { ...(c.weekly_agenda || {}), firing_reason: "Your handling of a crisis cost the President's trust." }; }
+  await supabase.from("campaigns").update(updates).eq("id", campaign_id);
+  await supabase.from("dept_actions").insert({
+    campaign_id, week: c.current_week, department: c.secretary_role, action_type: `minigame:${kind}`,
+    title: String(title || kind).slice(0, 200), details: String(summary || "").slice(0, 1000),
+    outcome: `Score ${s}/100`, payload: { kind, score: s }, stat_impact: impact, presidential_delta: presDelta, approval_delta: appr,
+  });
+  await supabase.from("inbox_messages").insert({
+    campaign_id, week: c.current_week, sender_kind: "cabinet", sender_id: campaign_id,
+    sender_name: c.player_name || "Secretary", sender_role: c.secretary_role || "Secretary",
+    urgency: s < 35 ? "high" : "normal", subject: `After-action: ${String(title || kind).slice(0, 120)}`,
+    body: `Result: ${s}/100.\n\n${String(summary || "").slice(0, 1500)}`,
+  });
+  return { ok: true, score: s, stat_impact: impact, presidential_delta: presDelta, sacked: updates.game_status === "sacked" };
 }
 
 async function deptActionExecute(supabase: any, payload: any) {
