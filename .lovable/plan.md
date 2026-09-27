@@ -1,48 +1,48 @@
-# Roadmap: Phases 2-5
+# Plan: Lovable AI, memory, mobile, staff profiles, Cabinet Mode rework
 
-A lot remains from your earlier message. I'll ship it in 4 focused phases so each one lands working instead of half-done. Approve and I start Phase 2 immediately.
+## 1. Wire the game fully to Lovable AI
+- All AI calls (week pass, events, press, X, cabinet) go through Lovable AI only. Groq keys are removed, so no more broken-key failures.
+- Streamed requests, automatic JSON repair kept, clear error banners for "out of AI credits" and "busy, retrying".
 
-## Phase 2 — Foundation stats & senate confirmation
+## 2. Better AI memory
+- New per-career "memory" record: a rolling summary of key decisions, laws signed, wars, scandals, promises, and relationships (leaders, cabinet, parties).
+- After each week the AI updates this summary briefly (kept short so the week-pass stays fast).
+- Every AI request gets the memory summary plus the last 3 weeks of detail, so reactions stay consistent (no more "Putin concerned" style mistakes).
 
-- New stats stored on `campaigns.stats`: `military_loyalty` (0-100, starts 70), `democracy_health` (0-100, starts 90), `ideology_lean` (-100 communist … +100 fascist, starts 0).
-- AI prompt updated so it's aware of these and adjusts them based on actions (loyalist purges, attacking democracy, populist crackdowns, etc.).
-- Military actions: if `military_loyalty < 35`, missions get a failure-chance multiplier; below 15 a coup risk triggers a game-over event.
-- Senate confirmation for new staff appointments: when you nominate a cabinet pick, compute approval odds from party balance in `congress_detail`, nominee ideology distance, and your approval. Show a confirmation dialog: Confirmed / Rejected / Sent back. Rejection burns the slot for 2 weeks.
+## 3. Mobile fixes
+- Go through Oval Office, Situation Room, X, Congress, Election and all popups at phone width: full-screen popups, scrollable tabs, bigger tap targets, maps fit the screen, stats ribbon wraps.
 
-## Phase 3 — Social stats mod + more parties
+## 4. Staff profiles
+- Remove the "View X" button from staff profiles in all eras. Profiles show backstory and statements only.
 
-- New optional mod toggle "Social Stats" at game creation; when on, `stats` carries `homelessness`, `poverty_rate`, `crime_index`, `population_m`, `pop_growth_pct`, `birth_rate`, plus demographic breakdown.
-- Stats panel + AI gain awareness; weekly drift driven by economic stats and policy choices.
-- Add Libertarian, Green, Constitution, Reform, Working Families, DSA as playable parties with official colors; election map, congress chart, and state approval map use the party color.
-- Game setup adds slider: "Your party's congressional support" from `none` to `supermajority`, affecting bill pass odds, impeachment, war powers cooperation.
+## 5. Cabinet Mode rework (unhidden once done)
+Start with the Big Three. Each department gets its own look and real minigames instead of picking from options:
 
-## Phase 4 — Delayed consequential events + military loyalty UI
+**Defense (Pentagon)**
+- Force Allocation: drag units across a world theater map within a budget; outcome is simulated.
+- Crisis Clock: timed response to a live incident (pick assets, rules of engagement) before the timer runs out.
+- Procurement Hearing: defend a weapons budget against hostile senators' questions.
 
-- Event scheduler: AI can emit `followup_events[]` with `trigger_week_offset` (e.g. decision in week 4 spawns an event in week 7). Stored on a new `scheduled_events` table; `advance_week` drains due rows into `active_events`.
-- Surface `military_loyalty` and `democracy_health` in `StatsRibbon` with warning thresholds.
-- Realistic stockpile damage table per war action (already partially in place) — audit and finalize so airstrikes lose 0-2 aircraft, naval lose 0-1 ship, ground lose 0-3 armor depending on enemy strength.
+**State (Foggy Bottom)**
+- Negotiation Table: back-and-forth talks with an AI foreign minister, with a trust meter and red lines; reach a deal or walk away.
+- Embassy Crisis: triage several cables at once with limited attention.
+- Summit Seating: arrange a summit to keep rivals calm.
 
-## Phase 5 — Dictator path (hidden track)
+**Treasury**
+- Budget Balancer: sliders for taxes and spending with a live deficit, growth and approval readout.
+- Market Panic: react to a live ticker during a crash (intervene, calm markets, do nothing).
+- Sanctions Designer: pick targets and see the economic knock-on effects.
 
-This is the big one — gated behind ideology + loyalty progression so it's discoverable, not advertised.
+Shared across all three:
+- Weekly challenges ("cut the deficit 5% without losing approval") with scores.
+- The President's trust meter: good results get you praise and influence, failures risk being fired.
+- Results feed back into the national stats and the President's inbox.
 
-- Pursuing ideology raises hire pool of matching loyalists; raising `military_loyalty` unlocks the "civil deployment" menu (patrol streets / suppress dissidents).
-- Hidden action at `military_loyalty ≥ 70`: Storm Congress. Triggers `regime: "dictatorship"` flag, dissolves congress, non-loyalist staff resign, allies sever ties, severe approval cliff, civil-war risk roll.
-- New `National Security` tab in Situation Room (replaces nothing — sits beside it): US map of state control, news feed of protests/uprisings. Low control → civil war activates.
-- Civil war: map of US with factions (loyalist / rebel / regional), split stockpiles 30-70 random, click state to order assault. Lives in Wars menu.
-- Dictator-only Congress screen: rename party, pick chambers/seats, choose one-party or multiparty (and which parties allowed). Updates congress visuals.
-- New staff "Loyalty" trait shown in profiles; loyalists won't resign during regime transitions; non-loyalists do.
-- Reopen-congress action available to dictator at any time.
+Other departments stay on the current system for now and get minigames later.
 
 ## Technical details
-
-- New table `scheduled_events` (campaign_id, due_week, payload jsonb, source). RLS via campaign ownership; service_role for edge fn.
-- New table `regime_state` (campaign_id PK, regime, ideology, party_name, state_control jsonb, news jsonb).
-- Civil-war state stored on a new `civil_war` row inside `conflicts` with `kind = 'civil_war'` and a factions jsonb (reusing the table avoids a new wars surface).
-- All AI prompt edits land in `supabase/functions/potus-ai/index.ts` with the new schema fields and rules. Token budget watched — secret dictator instructions only injected when `regime != 'democracy'` or loyalty/ideology cross thresholds.
-
-Reply "go" and I start Phase 2 (foundation stats + senate confirmation) now. Or tell me to reorder/skip phases.
-
-&nbsp;
-
-note the loyalty shall be a military stat like all other all the time 
+- `potus-ai` edge function: remove the Groq path; use the Lovable AI gateway with the default model and streaming; add 402/429 handling.
+- New table `campaign_memory` (campaign_id PK, summary text, facts jsonb, updated_week), with grants and RLS via campaign ownership; updated inside `advance_week`.
+- New components under `src/components/secretary/minigames/` (Defense, State, Treasury); the `SecDeptBoard` action grid is replaced with minigame cards for these three departments.
+- New AI actions: `cabinet_minigame_setup`, `cabinet_minigame_resolve`, `negotiation_turn`.
+- `CabinetDialog.tsx`: remove the X button. Mobile work is mostly Tailwind breakpoint changes in the dialogs.
