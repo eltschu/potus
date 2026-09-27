@@ -7,7 +7,7 @@ import { cabinetForPreset, headsOfStateForYear } from "./historical.ts";
 // Per-request locale context — set once in the dispatcher (when we know which
 // campaign is being acted on) and read inside callAI so every AI call in this
 // request automatically gets the right LOCALE_OVERRIDE preamble.
-const localeStore = new AsyncLocalStorage<{ country: string; mods?: Record<string, any> }>();
+const localeStore = new AsyncLocalStorage<{ country: string; mods?: Record<string, any>; memory?: string }>();
 function currentCountry(): string { return localeStore.getStore()?.country || "US"; }
 function currentMods(): Record<string, any> { return localeStore.getStore()?.mods || {}; }
 
@@ -460,6 +460,25 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
   }
 }
 
+async function updateMemory(campaignId: string, result: any) {
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const [{ data: camp }, { data: mem }, { data: decs }, { data: bills }] = await Promise.all([
+    admin.from("campaigns").select("current_week, president_name, party, approval").eq("id", campaignId).maybeSingle(),
+    admin.from("campaign_memory").select("*").eq("campaign_id", campaignId).maybeSingle(),
+    admin.from("decisions").select("week, kind, title").eq("campaign_id", campaignId).order("created_at", { ascending: false }).limit(12),
+    admin.from("bills").select("week_resolved, title, status").eq("campaign_id", campaignId).not("status", "eq", "pending").order("created_at", { ascending: false }).limit(6),
+  ]);
+  if (!camp) return;
+  const week = camp.current_week;
+  const summaryText = JSON.stringify(result?.summary || result?.week_result?.summary || result?.narrative_recap || "").slice(0, 1200);
+  const out = await callAI([
+    { role: "system", content: "You maintain the long-term memory of a political simulation. Merge the old memory with this week's events. Keep durable facts only: key decisions, laws, wars, treaties, scandals, promises, and how specific leaders/parties/cabinet feel about the player. Return JSON {\"summary\": string (max 120 words), \"new_facts\": string[] (0-5 short facts, each tagged 'Wk N:')}." },
+    { role: "user", content: `OLD MEMORY: ${mem?.summary || "(none)"}\nWEEK ${week} RESULT: ${summaryText}\nRECENT DECISIONS: ${JSON.stringify(decs || [])}\nRECENT LAWS: ${JSON.stringify(bills || [])}\nApproval now ${camp.approval}.` },
+  ], { json: true, max_tokens: 700 });
+  const facts = [...(Array.isArray(mem?.facts) ? mem!.facts : []), ...((out?.new_facts as any[]) || [])].slice(-40);
+  await admin.from("campaign_memory").upsert({ campaign_id: campaignId, summary: String(out?.summary || mem?.summary || ""), facts, updated_week: week, updated_at: new Date().toISOString() });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   try {
@@ -484,10 +503,22 @@ Deno.serve(async (req) => {
       try { const cm = await loadCountryAndMods(supabase, payload.campaign_id); country = cm.country; mods = cm.mods; } catch { /* ignore */ }
     }
 
-    return await localeStore.run({ country, mods }, async () => {
+    let memory = "";
+    if (payload.campaign_id) {
+      try {
+        const { data: mem } = await supabase.from("campaign_memory").select("summary, facts").eq("campaign_id", payload.campaign_id).maybeSingle();
+        if (mem) memory = [mem.summary, ...(Array.isArray(mem.facts) ? mem.facts.slice(-25).map((f: any) => `- ${typeof f === "string" ? f : JSON.stringify(f)}`) : [])].filter(Boolean).join("\n").slice(0, 5000);
+      } catch { /* ignore */ }
+    }
+
+    return await localeStore.run({ country, mods, memory }, async () => {
       if (action === "seed_cabinet") return json(await seedCabinet(supabase, payload.campaign_id, payload.archetype, payload.values_positions, payload.historical_context, payload.preset_key));
       if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id, payload.historical_context, payload.preset_key, payload.custom_scenario_prompt, payload.start_year));
-      if (action === "advance_week") return json(await advanceWeek(supabase, payload.campaign_id, payload.extra_context));
+      if (action === "advance_week") {
+        const r = await advanceWeek(supabase, payload.campaign_id, payload.extra_context);
+        await updateMemory(payload.campaign_id, r).catch((e) => console.log("memory update failed", e));
+        return json(r);
+      }
       if (action === "tweet_reactions") return json(await tweetReactions(supabase, payload));
       if (action === "cabinet_chat") return json(await cabinetChat(supabase, payload));
       if (action === "cabinet_group_chat") return json(await cabinetGroupChat(supabase, payload));
