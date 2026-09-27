@@ -327,18 +327,6 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
             </Card>
 
             {(() => {
-              const year = yearOf(campaign.start_year || 2026, campaign.current_week);
-              const isXEra = mediumForYear(year) === "x";
-              if (isXEra) {
-                return (
-                  <Button
-                    onClick={() => setViewingTwitter(true)}
-                    className="w-full h-12 text-base font-bold bg-sky-500 hover:bg-sky-600 text-white shadow-md rounded-md"
-                  >
-                    <XIcon className="w-5 h-5 mr-2" /> View Twitter
-                  </Button>
-                );
-              }
               const statements = (active.member_tweets || []) as any[];
               return (
                 <Card className="paper p-4">
