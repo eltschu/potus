@@ -9,6 +9,8 @@ import { Loader2, Briefcase, AlertTriangle, ShieldAlert, Crown, ArrowRight, User
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import type { DeptConfig } from "@/lib/departments";
+import { Gamepad2 } from "lucide-react";
+import { DEPT_GAMES, MinigameDialog, type GameDef } from "./minigames/Minigames";
 
 const RISK_COLOR: Record<string, string> = {
   low: "bg-success/20 text-success-foreground border-success/40",
@@ -20,6 +22,8 @@ const RISK_COLOR: Record<string, string> = {
 export const SecDeptBoard = ({ campaign, dept, onChange }: { campaign: any; dept: DeptConfig; onChange?: () => void }) => {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [meetingOpen, setMeetingOpen] = useState(false);
+  const [game, setGame] = useState<GameDef | null>(null);
+  const games = DEPT_GAMES[dept.key];
 
   return (
     <>
@@ -32,6 +36,19 @@ export const SecDeptBoard = ({ campaign, dept, onChange }: { campaign: any; dept
           <Users className="w-4 h-4 mr-2" /> Cabinet Meeting
         </Button>
       </div>
+      {games ? (
+        <div className="grid sm:grid-cols-2 gap-3">
+          {games.map((g) => (
+            <button key={g.id} onClick={() => setGame(g)}
+              className="text-left paper p-4 rounded-md hover:shadow-presidential transition-all hover:-translate-y-0.5 border-l-4 border-accent">
+              <Gamepad2 className={`w-5 h-5 mb-2 ${dept.theme.accentText}`} />
+              <div className="font-semibold">{g.name}</div>
+              <div className="text-xs text-muted-foreground mt-1">{g.tagline}</div>
+              <div className="text-[10px] uppercase tracking-wider text-accent mt-2 font-semibold">Challenge: {g.challenge}</div>
+            </button>
+          ))}
+        </div>
+      ) : (
       <div className="grid sm:grid-cols-2 gap-3">
         {dept.actionMenus.map((m) => (
           <button
@@ -45,6 +62,8 @@ export const SecDeptBoard = ({ campaign, dept, onChange }: { campaign: any; dept
           </button>
         ))}
       </div>
+      )}
+      {game && <MinigameDialog campaign={campaign} dept={dept} game={game} onClose={() => { setGame(null); onChange?.(); }} />}
       {openMenu && (
         <ActionMenuDialog
           campaign={campaign}

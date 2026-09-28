@@ -1,0 +1,300 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Slider } from "@/components/ui/slider";
+import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
+import { Loader2, Trophy, Timer, Crown } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import type { DeptConfig } from "@/lib/departments";
+
+export type GameResult = { score: number; title: string; summary: string; stat_impact: Record<string, number> };
+export type GameDef = { id: string; name: string; tagline: string; challenge: string; Comp: (p: { onDone: (r: GameResult) => void }) => JSX.Element };
+
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+const clamp = (v: number, a = 0, b = 100) => Math.max(a, Math.min(b, v));
+
+/* ---------------- DEFENSE ---------------- */
+const THEATERS = [
+  { k: "Europe", threat: 0 }, { k: "Indo-Pacific", threat: 0 }, { k: "Middle East", threat: 0 }, { k: "Homeland", threat: 0 },
+];
+function ForceAllocation({ onDone }: { onDone: (r: GameResult) => void }) {
+  const threats = useMemo(() => THEATERS.map(t => ({ ...t, threat: Math.round(rand(10, 45)) })), []);
+  const [alloc, setAlloc] = useState<number[]>([25, 25, 25, 25]);
+  const BUDGET = 100;
+  const used = alloc.reduce((a, b) => a + b, 0);
+  const set = (i: number, v: number) => setAlloc(a => a.map((x, j) => (j === i ? v : x)));
+  const finish = () => {
+    const totalThreat = threats.reduce((a, t) => a + t.threat, 0);
+    let err = 0;
+    threats.forEach((t, i) => { err += Math.abs(alloc[i] / BUDGET - t.threat / totalThreat); });
+    const score = Math.round(clamp(100 - err * 120));
+    onDone({ score, title: "Global force posture set", summary: threats.map((t, i) => `${t.k}: ${alloc[i]} units vs threat ${t.threat}`).join("; "),
+      stat_impact: { readiness: Math.round((score - 50) / 8), morale: Math.round((score - 55) / 12) } });
+  };
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">Intel has scored the threat in each theater. Spread 100 brigades to match the danger. Over-commit anywhere and the other fronts are exposed.</p>
+      {threats.map((t, i) => (
+        <div key={t.k} className="paper p-3 rounded-md">
+          <div className="flex justify-between text-sm font-semibold mb-2"><span>{t.k}</span><span className="text-destructive">Threat {t.threat}</span></div>
+          <Slider value={[alloc[i]]} max={100} step={5} onValueChange={([v]) => set(i, v)} />
+          <div className="text-xs text-muted-foreground mt-1">{alloc[i]} brigades</div>
+        </div>
+      ))}
+      <div className={`text-sm font-bold ${used > BUDGET ? "text-destructive" : ""}`}>Committed: {used}/{BUDGET}</div>
+      <Button disabled={used > BUDGET} onClick={finish} className="w-full bg-gradient-gold text-accent-foreground">Issue deployment orders</Button>
+    </div>
+  );
+}
+
+const CRISES = [
+  { t: "Destroyer harassed by fast-attack boats in the Strait of Hormuz", best: ["Navy", "Defensive"], },
+  { t: "Drone swarm spotted over a NATO airbase in Poland", best: ["Air", "Defensive"] },
+  { t: "Hostages taken at a US embassy compound", best: ["Special Ops", "Proportional"] },
+  { t: "Ballistic missile launch detected toward Guam", best: ["Missile Defense", "Defensive"] },
+];
+function CrisisClock({ onDone }: { onDone: (r: GameResult) => void }) {
+  const crisis = useMemo(() => CRISES[Math.floor(Math.random() * CRISES.length)], []);
+  const [time, setTime] = useState(20);
+  const [asset, setAsset] = useState<string | null>(null);
+  const [roe, setRoe] = useState<string | null>(null);
+  const done = useRef(false);
+  const finish = (timeout = false) => {
+    if (done.current) return; done.current = true;
+    let score = timeout ? 10 : 20;
+    if (asset === crisis.best[0]) score += 45;
+    if (roe === crisis.best[1]) score += 25;
+    score += Math.round(time / 2);
+    score = clamp(score);
+    onDone({ score, title: `Crisis response: ${crisis.t}`, summary: timeout ? "Response was too slow." : `Sent ${asset} under ${roe} rules of engagement with ${time}s to spare.`,
+      stat_impact: { readiness: Math.round((score - 50) / 10), morale: Math.round((score - 50) / 10) } });
+  };
+  useEffect(() => {
+    const id = setInterval(() => setTime(t => { if (t <= 1) { clearInterval(id); setTimeout(() => finish(true)); return 0; } return t - 1; }), 1000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line
+  }, []);
+  return (
+    <div className="space-y-4">
+      <div className="paper p-3 rounded-md border-l-4 border-destructive">
+        <div className="text-[10px] uppercase tracking-widest text-destructive font-bold">Flash traffic</div>
+        <div className="font-semibold">{crisis.t}</div>
+      </div>
+      <div className="flex items-center gap-2"><Timer className="w-4 h-4" /><Progress value={time * 5} className="flex-1" /><span className="font-mono font-bold w-8">{time}s</span></div>
+      <div><div className="text-xs font-semibold mb-1">Asset</div><div className="grid grid-cols-2 gap-2">
+        {["Navy", "Air", "Special Ops", "Missile Defense"].map(a => <Button key={a} variant={asset === a ? "default" : "outline"} onClick={() => setAsset(a)}>{a}</Button>)}
+      </div></div>
+      <div><div className="text-xs font-semibold mb-1">Rules of engagement</div><div className="grid grid-cols-3 gap-2">
+        {["Defensive", "Proportional", "Overwhelming"].map(a => <Button key={a} size="sm" variant={roe === a ? "default" : "outline"} onClick={() => setRoe(a)}>{a}</Button>)}
+      </div></div>
+      <Button disabled={!asset || !roe} onClick={() => finish()} className="w-full bg-gradient-gold text-accent-foreground">Execute</Button>
+    </div>
+  );
+}
+
+/* ---------------- STATE ---------------- */
+const MOVES = [
+  { k: "Offer concession", trust: 12, gain: -8 },
+  { k: "Hold firm", trust: -4, gain: 6 },
+  { k: "Appeal to shared interest", trust: 8, gain: 2 },
+  { k: "Threaten sanctions", trust: -15, gain: 12 },
+];
+function NegotiationTable({ onDone }: { onDone: (r: GameResult) => void }) {
+  const counterpart = useMemo(() => ["Chinese Foreign Minister", "Russian Foreign Minister", "Indian External Affairs Minister", "Saudi Foreign Minister"][Math.floor(Math.random() * 4)], []);
+  const redLine = useMemo(() => Math.round(rand(25, 40)), []);
+  const [trust, setTrust] = useState(50);
+  const [deal, setDeal] = useState(50);
+  const [round, setRound] = useState(1);
+  const [log, setLog] = useState<string[]>([`${counterpart} takes a seat. "Let us see what America offers."`]);
+  const play = (m: typeof MOVES[number]) => {
+    const t = clamp(trust + m.trust + Math.round(rand(-4, 4)));
+    const d = clamp(deal + m.gain + Math.round(rand(-3, 3)));
+    setTrust(t); setDeal(d);
+    const reply = m.trust > 0 ? "nods slowly — the mood warms." : "stiffens. \"That is not helpful.\"";
+    setLog(l => [...l, `You: ${m.k}. They ${reply}`]);
+    if (t < redLine) return end(false, t, d, "They walked out — you crossed a red line.");
+    if (round >= 5) return end(true, t, d);
+    setRound(r => r + 1);
+  };
+  const end = (ok: boolean, t: number, d: number, why?: string) => {
+    const score = ok ? Math.round(clamp(d * 0.6 + t * 0.4)) : 15;
+    onDone({ score, title: ok ? `Agreement with the ${counterpart}` : `Talks collapsed with the ${counterpart}`, summary: why || `Deal value ${d}, trust ${t} after 5 rounds.`,
+      stat_impact: { soft_power: Math.round((score - 50) / 8), treaty_progress: ok ? Math.round(d / 10) : -3, alliance_cohesion: Math.round((t - 50) / 10) } });
+  };
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3 text-xs">
+        <div><div className="flex justify-between"><span>Trust</span><span>red line ~?</span></div><Progress value={trust} /></div>
+        <div><div className="flex justify-between"><span>Deal for the US</span><span>{deal}</span></div><Progress value={deal} /></div>
+      </div>
+      <div className="paper p-3 rounded-md h-40 overflow-y-auto text-sm space-y-1">{log.map((l, i) => <div key={i}>{l}</div>)}</div>
+      <div className="text-xs text-muted-foreground">Round {round}/5. Push too hard and they leave.</div>
+      <div className="grid grid-cols-2 gap-2">{MOVES.map(m => <Button key={m.k} variant="outline" onClick={() => play(m)} className="h-auto py-2 whitespace-normal">{m.k}</Button>)}</div>
+    </div>
+  );
+}
+
+const CABLES = ["Protest outside embassy in Cairo", "Journalist detained in Tehran", "Ally requests arms shipment", "Coup rumours in West Africa", "Trade envoy insulted at summit", "Refugee surge at Turkish border", "Consulate power outage in Lagos", "Leaked memo embarrasses ambassador"];
+function EmbassyCrisis({ onDone }: { onDone: (r: GameResult) => void }) {
+  const cables = useMemo(() => [...CABLES].sort(() => Math.random() - 0.5).slice(0, 6).map(t => ({ t, sev: Math.ceil(rand(0, 5)) })), []);
+  const [picked, setPicked] = useState<number[]>([]);
+  const toggle = (i: number) => setPicked(p => p.includes(i) ? p.filter(x => x !== i) : p.length < 3 ? [...p, i] : p);
+  const finish = () => {
+    const best = [...cables].map(c => c.sev).sort((a, b) => b - a).slice(0, 3).reduce((a, b) => a + b, 0);
+    const got = picked.reduce((a, i) => a + cables[i].sev, 0);
+    const score = Math.round(clamp((got / best) * 100));
+    onDone({ score, title: "Embassy cable triage", summary: `Handled: ${picked.map(i => cables[i].t).join(", ")}.`, stat_impact: { soft_power: Math.round((score - 60) / 8), alliance_cohesion: Math.round((score - 60) / 10) } });
+  };
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">Six cables, attention for three. Severity is hidden — read between the lines. The rest go unanswered.</p>
+      {cables.map((c, i) => (
+        <button key={i} onClick={() => toggle(i)} className={`w-full text-left paper p-3 rounded-md border-2 ${picked.includes(i) ? "border-accent" : "border-transparent"}`}>
+          <div className="text-sm font-semibold">{c.t}</div>
+          <div className="text-[10px] text-muted-foreground uppercase tracking-wider">{"■".repeat(Math.max(1, c.sev + Math.round(rand(-1, 1))))} est. priority</div>
+        </button>
+      ))}
+      <Button disabled={picked.length !== 3} onClick={finish} className="w-full bg-gradient-gold text-accent-foreground">Respond to selected ({picked.length}/3)</Button>
+    </div>
+  );
+}
+
+/* ---------------- TREASURY ---------------- */
+function BudgetBalancer({ onDone }: { onDone: (r: GameResult) => void }) {
+  const [tax, setTax] = useState(50), [spend, setSpend] = useState(50), [defense, setDefense] = useState(50), [welfare, setWelfare] = useState(50);
+  const deficit = +(4 + (spend - tax) * 0.12 + (defense - 50) * 0.05 + (welfare - 50) * 0.06).toFixed(1);
+  const growth = +(2 + (spend - 50) * 0.02 - (tax - 50) * 0.03).toFixed(1);
+  const approval = Math.round(50 - (tax - 50) * 0.4 + (welfare - 50) * 0.3);
+  const finish = () => {
+    const score = Math.round(clamp(50 + (4 - deficit) * 10 + (growth - 2) * 8 + (approval - 50) * 0.5));
+    onDone({ score, title: "Budget proposal submitted", summary: `Deficit ${deficit}% GDP, growth ${growth}%, public approval ${approval}. Challenge: cut deficit without losing approval.`,
+      stat_impact: { revenue_growth: +((growth - 2) / 2).toFixed(1), dollar_strength: Math.round((4 - deficit) * 1.5) } });
+  };
+  const row = (l: string, v: number, s: (n: number) => void) => (<div><div className="flex justify-between text-xs"><span>{l}</span><span>{v}</span></div><Slider value={[v]} max={100} onValueChange={([n]) => s(n)} /></div>);
+  return (
+    <div className="space-y-4">
+      {row("Tax rates", tax, setTax)}{row("Discretionary spending", spend, setSpend)}{row("Defense", defense, setDefense)}{row("Social programs", welfare, setWelfare)}
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="paper p-2 rounded"><div className="text-[10px] uppercase">Deficit</div><div className={`font-bold ${deficit > 4 ? "text-destructive" : "text-success"}`}>{deficit}%</div></div>
+        <div className="paper p-2 rounded"><div className="text-[10px] uppercase">Growth</div><div className="font-bold">{growth}%</div></div>
+        <div className="paper p-2 rounded"><div className="text-[10px] uppercase">Approval</div><div className="font-bold">{approval}</div></div>
+      </div>
+      <Button onClick={finish} className="w-full bg-gradient-gold text-accent-foreground">Send budget to the President</Button>
+    </div>
+  );
+}
+
+function MarketPanic({ onDone }: { onDone: (r: GameResult) => void }) {
+  const [price, setPrice] = useState(100);
+  const [hist, setHist] = useState<number[]>([100]);
+  const [tick, setTick] = useState(0);
+  const [calm, setCalm] = useState(0);
+  const [cash, setCash] = useState(3);
+  const done = useRef(false);
+  useEffect(() => {
+    const id = setInterval(() => setTick(t => t + 1), 900);
+    return () => clearInterval(id);
+  }, []);
+  useEffect(() => {
+    if (tick === 0 || done.current) return;
+    setPrice(p => {
+      const n = +(p + rand(-6, 2) + calm).toFixed(1);
+      setHist(h => [...h.slice(-19), n]);
+      return n;
+    });
+    setCalm(c => c * 0.6);
+    if (tick >= 15) {
+      done.current = true;
+      setTimeout(() => {
+        const score = Math.round(clamp(50 + (price - 85) * 2 + cash * 5));
+        onDone({ score, title: "Market crash response", summary: `Index closed at ${price.toFixed(0)} with ${3 - cash} interventions used.`, stat_impact: { dollar_strength: Math.round((score - 50) / 8), revenue_growth: +((score - 50) / 50).toFixed(1) } });
+      });
+    }
+    // eslint-disable-next-line
+  }, [tick]);
+  const act = (k: string) => {
+    if (k === "calm") setCalm(c => c + 2);
+    if (k === "inject" && cash > 0) { setCash(c => c - 1); setCalm(c => c + 6); }
+  };
+  const max = Math.max(...hist, 110), min = Math.min(...hist, 60);
+  return (
+    <div className="space-y-3">
+      <div className="paper p-3 rounded-md">
+        <div className="flex justify-between text-sm font-mono"><span>DOW INDEX</span><span className={price < 100 ? "text-destructive" : "text-success"}>{price.toFixed(1)}</span></div>
+        <svg viewBox="0 0 200 60" className="w-full h-24"><polyline fill="none" stroke="currentColor" strokeWidth="2" className="text-accent"
+          points={hist.map((v, i) => `${(i / 19) * 200},${60 - ((v - min) / (max - min)) * 60}`).join(" ")} /></svg>
+        <div className="text-xs text-muted-foreground">Session {Math.min(tick, 15)}/15</div>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="outline" onClick={() => act("calm")}>Calming statement</Button>
+        <Button variant="outline" disabled={cash === 0} onClick={() => act("inject")}>Liquidity injection ({cash})</Button>
+      </div>
+      <p className="text-xs text-muted-foreground">Unused interventions count in your favor. Spend them only when it really matters.</p>
+    </div>
+  );
+}
+
+export const DEPT_GAMES: Record<string, GameDef[]> = {
+  SECDEF: [
+    { id: "force", name: "Force Allocation", tagline: "Spread brigades across global theaters.", challenge: "Match the threat map within 10%.", Comp: ForceAllocation },
+    { id: "crisis", name: "Crisis Clock", tagline: "20 seconds to respond to a live incident.", challenge: "Pick the right asset and rules of engagement.", Comp: CrisisClock },
+  ],
+  SECSTATE: [
+    { id: "negotiate", name: "Negotiation Table", tagline: "Five rounds with a foreign minister.", challenge: "Land a deal without crossing their red line.", Comp: NegotiationTable },
+    { id: "cables", name: "Embassy Crisis", tagline: "Triage cables with limited attention.", challenge: "Handle the three most severe cables.", Comp: EmbassyCrisis },
+  ],
+  SECTREAS: [
+    { id: "budget", name: "Budget Balancer", tagline: "Taxes, spending, deficit, live.", challenge: "Cut the deficit without losing approval.", Comp: BudgetBalancer },
+    { id: "panic", name: "Market Panic", tagline: "Ride out a crash on a live ticker.", challenge: "Close above 85 and save your ammunition.", Comp: MarketPanic },
+  ],
+};
+
+export function MinigameDialog({ campaign, dept, game, onClose }: { campaign: any; dept: DeptConfig; game: GameDef; onClose: () => void }) {
+  const [result, setResult] = useState<GameResult | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [presDelta, setPresDelta] = useState(0);
+
+  const apply = async (r: GameResult) => {
+    setResult(r); setSaving(true);
+    const delta = Math.round((r.score - 55) / 6);
+    setPresDelta(delta);
+    try {
+      const stats = { ...(campaign.dept_stats || {}) };
+      Object.entries(r.stat_impact).forEach(([k, v]) => { stats[k] = +((Number(stats[k]) || 0) + v).toFixed(1); });
+      const pres = clamp(Number(campaign.presidential_approval ?? 60) + delta);
+      await supabase.from("campaigns").update({ dept_stats: stats, presidential_approval: pres }).eq("id", campaign.id);
+      await supabase.from("dept_actions").insert({
+        campaign_id: campaign.id, week: campaign.current_week, department: dept.key, action_type: `minigame:${game.id}`,
+        title: r.title, details: r.summary, outcome: `Score ${r.score}/100`, stat_impact: r.stat_impact, approval_delta: 0, presidential_delta: delta, payload: { score: r.score },
+      });
+      await supabase.from("inbox_messages").insert({
+        campaign_id: campaign.id, week: campaign.current_week, sender_kind: "cabinet", sender_id: campaign.id,
+        sender_name: campaign.player_name || dept.short, sender_role: dept.role, urgency: r.score < 35 ? "high" : "normal",
+        subject: `${game.name}: ${r.title}`, body: `${r.summary}\n\nPerformance: ${r.score}/100.`,
+      });
+    } catch (e: any) { toast.error(e.message); }
+    finally { setSaving(false); }
+  };
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-xl w-[calc(100vw-1rem)] max-h-[92vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="serif text-2xl">{game.name}</DialogTitle>
+          <p className="text-xs text-muted-foreground"><Trophy className="w-3 h-3 inline mr-1" />Challenge: {game.challenge}</p>
+        </DialogHeader>
+        {!result ? <game.Comp onDone={apply} /> : (
+          <div className="space-y-3 text-center py-4">
+            <div className="text-5xl font-bold serif">{result.score}<span className="text-lg text-muted-foreground">/100</span></div>
+            <Badge variant="outline">{result.score >= 75 ? "Outstanding" : result.score >= 50 ? "Solid" : result.score >= 30 ? "Shaky" : "Disaster"}</Badge>
+            <p className="text-sm">{result.summary}</p>
+            <div className="text-sm flex items-center justify-center gap-1"><Crown className="w-4 h-4" /> President's trust {presDelta >= 0 ? "+" : ""}{presDelta}</div>
+            {saving ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : <Button onClick={onClose} className="bg-gradient-gold text-accent-foreground">Report filed. Close</Button>}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
