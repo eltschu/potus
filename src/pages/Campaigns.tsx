@@ -672,6 +672,8 @@ export default function Campaigns() {
                   if (!realAdmin) { toast.error("Prime Minister mode is admin-only", { description: "UK career creation is currently restricted to admins while it's in beta." }); return; }
                   setMode("uk"); setParty("Labour"); setState("London"); setStep("preset");
                 } },
+              { key: "secretary", icon: Crown, title: "Cabinet Secretary", subtitle: "Defense · State · Treasury", desc: "Run a department with real minigames. Impress the President or get fired.", flag: flagUS, ring: "ring-amber-600/40", badge: "NEW",
+                onClick: () => { setMode("secretary"); setStep("dept"); } },
             ].map((opt, i) => (
               <button
                 key={opt.key}
