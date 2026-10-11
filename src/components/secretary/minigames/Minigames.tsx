@@ -331,14 +331,17 @@ export const DEPT_GAMES: Record<string, GameDef[]> = {
   SECDEF: [
     { id: "force", name: "Force Allocation", tagline: "Spread brigades across global theaters.", challenge: "Match the threat map within 10%.", Comp: ForceAllocation },
     { id: "crisis", name: "Crisis Clock", tagline: "20 seconds to respond to a live incident.", challenge: "Pick the right asset and rules of engagement.", Comp: CrisisClock },
+    { id: "hearing", name: "Procurement Hearing", tagline: "Defend your budget before hostile senators.", challenge: "Keep the committee on your side.", Comp: ProcurementHearing },
   ],
   SECSTATE: [
     { id: "negotiate", name: "Negotiation Table", tagline: "Five rounds with a foreign minister.", challenge: "Land a deal without crossing their red line.", Comp: NegotiationTable },
     { id: "cables", name: "Embassy Crisis", tagline: "Triage cables with limited attention.", challenge: "Handle the three most severe cables.", Comp: EmbassyCrisis },
+    { id: "summit", name: "Summit Seating", tagline: "Arrange a round table of rivals.", challenge: "Zero rivals side by side.", Comp: SummitSeating },
   ],
   SECTREAS: [
     { id: "budget", name: "Budget Balancer", tagline: "Taxes, spending, deficit, live.", challenge: "Cut the deficit without losing approval.", Comp: BudgetBalancer },
     { id: "panic", name: "Market Panic", tagline: "Ride out a crash on a live ticker.", challenge: "Close above 85 and save your ammunition.", Comp: MarketPanic },
+    { id: "sanctions", name: "Sanctions Designer", tagline: "Build a sanctions package.", challenge: "Maximum pressure, US cost at 5 or less.", Comp: SanctionsDesigner },
   ],
 };
 
