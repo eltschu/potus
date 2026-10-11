@@ -107,8 +107,10 @@ function NegotiationTable({ onDone }: { onDone: (r: GameResult) => void }) {
   const [trust, setTrust] = useState(50);
   const [deal, setDeal] = useState(50);
   const [round, setRound] = useState(1);
+  const [over, setOver] = useState(false);
   const [log, setLog] = useState<string[]>([`${counterpart} takes a seat. "Let us see what America offers."`]);
   const play = (m: typeof MOVES[number]) => {
+    if (over) return;
     const t = clamp(trust + m.trust + Math.round(rand(-4, 4)));
     const d = clamp(deal + m.gain + Math.round(rand(-3, 3)));
     setTrust(t); setDeal(d);
@@ -119,6 +121,7 @@ function NegotiationTable({ onDone }: { onDone: (r: GameResult) => void }) {
     setRound(r => r + 1);
   };
   const end = (ok: boolean, t: number, d: number, why?: string) => {
+    setOver(true);
     const score = ok ? Math.round(clamp(d * 0.6 + t * 0.4)) : 15;
     onDone({ score, title: ok ? `Agreement with the ${counterpart}` : `Talks collapsed with the ${counterpart}`, summary: why || `Deal value ${d}, trust ${t} after 5 rounds.`,
       stat_impact: { soft_power: Math.round((score - 50) / 8), treaty_progress: ok ? Math.round(d / 10) : -3, alliance_cohesion: Math.round((t - 50) / 10) } });
@@ -193,6 +196,7 @@ function MarketPanic({ onDone }: { onDone: (r: GameResult) => void }) {
   const [calm, setCalm] = useState(0);
   const [cash, setCash] = useState(3);
   const done = useRef(false);
+  const priceRef = useRef(100);
   useEffect(() => {
     const id = setInterval(() => setTick(t => t + 1), 900);
     return () => clearInterval(id);
@@ -202,14 +206,16 @@ function MarketPanic({ onDone }: { onDone: (r: GameResult) => void }) {
     setPrice(p => {
       const n = +(p + rand(-6, 2) + calm).toFixed(1);
       setHist(h => [...h.slice(-19), n]);
+      priceRef.current = n;
       return n;
     });
     setCalm(c => c * 0.6);
     if (tick >= 15) {
       done.current = true;
       setTimeout(() => {
-        const score = Math.round(clamp(50 + (price - 85) * 2 + cash * 5));
-        onDone({ score, title: "Market crash response", summary: `Index closed at ${price.toFixed(0)} with ${3 - cash} interventions used.`, stat_impact: { dollar_strength: Math.round((score - 50) / 8), revenue_growth: +((score - 50) / 50).toFixed(1) } });
+        const fp = priceRef.current;
+        const score = Math.round(clamp(50 + (fp - 85) * 2 + cash * 5));
+        onDone({ score, title: "Market crash response", summary: `Index closed at ${fp.toFixed(0)} with ${3 - cash} interventions used.`, stat_impact: { dollar_strength: Math.round((score - 50) / 8), revenue_growth: +((score - 50) / 50).toFixed(1) } });
       });
     }
     // eslint-disable-next-line
@@ -264,7 +270,8 @@ export function MinigameDialog({ campaign, dept, game, onClose }: { campaign: an
       const stats = { ...(campaign.dept_stats || {}) };
       Object.entries(r.stat_impact).forEach(([k, v]) => { stats[k] = +((Number(stats[k]) || 0) + v).toFixed(1); });
       const pres = clamp(Number(campaign.presidential_approval ?? 60) + delta);
-      await supabase.from("campaigns").update({ dept_stats: stats, presidential_approval: pres }).eq("id", campaign.id);
+      const r1 = await supabase.from("campaigns").update({ dept_stats: stats, presidential_approval: pres }).eq("id", campaign.id);
+      if (r1.error) throw r1.error;
       await supabase.from("dept_actions").insert({
         campaign_id: campaign.id, week: campaign.current_week, department: dept.key, action_type: `minigame:${game.id}`,
         title: r.title, details: r.summary, outcome: `Score ${r.score}/100`, stat_impact: r.stat_impact, approval_delta: 0, presidential_delta: delta, payload: { score: r.score },
