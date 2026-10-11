@@ -364,7 +364,7 @@ export function MinigameDialog({ campaign, dept, game, onClose }: { campaign: an
   const [ctx, setCtx] = useState<Ctx | null>(null);
   useEffect(() => {
     Promise.all([
-      supabase.from("world_actors").select("name,title,country,relation").eq("campaign_id", campaign.id).eq("kind", "leader").limit(40),
+      supabase.from("world_actors").select("name,title,country,relation").eq("campaign_id", campaign.id).eq("kind", "country").limit(40),
       supabase.from("conflicts").select("enemy,theater").eq("campaign_id", campaign.id).eq("status", "active"),
     ]).then(([a, c]) => setCtx({ year: (campaign.start_year || 2025) + Math.floor((campaign.current_week || 1) / 52), actors: (a.data as any) || [], conflicts: (c.data as any) || [] }));
   }, [campaign.id]);
