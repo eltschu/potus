@@ -242,6 +242,91 @@ function MarketPanic({ onDone }: { onDone: (r: GameResult) => void }) {
   );
 }
 
+/* ---------------- NEW GAMES ---------------- */
+const HEARING_QS = [
+  { q: "Senator: Why does this fighter cost $110M per unit?", a: [{ t: "Cite threat from peer adversaries", s: 3 }, { t: "Blame the contractor", s: 1 }, { t: "Promise a full audit and cost cap", s: 2 }] },
+  { q: "Senator: The Pentagon failed its last six audits. Why trust you?", a: [{ t: "Admit it and present a reform timeline", s: 3 }, { t: "Audits are a bureaucratic distraction", s: 0 }, { t: "Point to improvements in some branches", s: 2 }] },
+  { q: "Senator: Jobs in my state depend on the old tank line. Will you cut it?", a: [{ t: "Offer retooling contracts in their state", s: 3 }, { t: "Yes, the Army doesn't want it", s: 1 }, { t: "No, we'll keep it running", s: 1 }] },
+  { q: "Senator: How does this budget deter China?", a: [{ t: "Shipbuilding and long-range missiles", s: 3 }, { t: "More ground troops in Europe", s: 1 }, { t: "That's classified", s: 0 }] },
+];
+function ProcurementHearing({ onDone }: { onDone: (r: GameResult) => void }) {
+  const [i, setI] = useState(0); const [pts, setPts] = useState(0); const [mood, setMood] = useState(50);
+  const pick = (s: number) => {
+    const np = pts + s; const nm = clamp(mood + (s - 1.5) * 12);
+    setPts(np); setMood(nm);
+    if (i + 1 >= HEARING_QS.length) {
+      const score = Math.round(clamp((np / 12) * 80 + nm * 0.2));
+      onDone({ score, title: "Defense budget hearing", summary: `Committee mood ended at ${Math.round(nm)}/100.`, stat_impact: { readiness: Math.round((score - 50) / 10), recruitment: Math.round((score - 50) / 12) } });
+    } else setI(i + 1);
+  };
+  const cur = HEARING_QS[i];
+  return (
+    <div className="space-y-3">
+      <div className="text-xs flex justify-between"><span>Question {i + 1}/{HEARING_QS.length}</span><span>Committee mood</span></div>
+      <Progress value={mood} />
+      <div className="paper p-3 rounded-md font-semibold serif">{cur.q}</div>
+      {cur.a.map(a => <Button key={a.t} variant="outline" className="w-full h-auto py-2 whitespace-normal justify-start text-left" onClick={() => pick(a.s)}>{a.t}</Button>)}
+    </div>
+  );
+}
+
+const DELEGATES = ["Israel", "Iran", "India", "Pakistan", "Russia", "Ukraine"];
+const RIVALS: [string, string][] = [["Israel", "Iran"], ["India", "Pakistan"], ["Russia", "Ukraine"]];
+function SummitSeating({ onDone }: { onDone: (r: GameResult) => void }) {
+  const [seats, setSeats] = useState<string[]>(() => [...DELEGATES].sort(() => Math.random() - 0.5));
+  const [sel, setSel] = useState<number | null>(null);
+  const tap = (i: number) => {
+    if (sel === null) return setSel(i);
+    const n = [...seats]; [n[sel], n[i]] = [n[i], n[sel]]; setSeats(n); setSel(null);
+  };
+  const clashes = seats.filter((s, i) => { const nx = seats[(i + 1) % seats.length]; return RIVALS.some(([a, b]) => (a === s && b === nx) || (b === s && a === nx)); }).length;
+  const finish = () => {
+    const score = clamp(100 - clashes * 35);
+    onDone({ score, title: "Peace summit seating", summary: clashes ? `${clashes} rival pair(s) sat side by side. Tempers flared.` : "No rivals seated together. Talks went smoothly.", stat_impact: { alliance_cohesion: Math.round((score - 50) / 10), soft_power: Math.round((score - 50) / 10) } });
+  };
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">Round table. Tap two seats to swap them. Keep rivals from sitting next to each other (the last seat wraps around to the first).</p>
+      <div className="grid grid-cols-3 gap-2">
+        {seats.map((s, i) => <Button key={s} variant={sel === i ? "default" : "outline"} onClick={() => tap(i)}>{i + 1}. {s}</Button>)}
+      </div>
+      <div className={`text-sm font-bold ${clashes ? "text-destructive" : "text-success"}`}>Rivals side by side: {clashes}</div>
+      <Button onClick={finish} className="w-full bg-gradient-gold text-accent-foreground">Open the summit</Button>
+    </div>
+  );
+}
+
+const TARGETS = [
+  { k: "Oligarch assets", pressure: 2, cost: 0 }, { k: "Central bank reserves", pressure: 4, cost: 2 }, { k: "Oil exports", pressure: 5, cost: 4 },
+  { k: "Tech export ban", pressure: 3, cost: 2 }, { k: "SWIFT exclusion", pressure: 5, cost: 3 }, { k: "Shipping insurers", pressure: 2, cost: 1 },
+];
+function SanctionsDesigner({ onDone }: { onDone: (r: GameResult) => void }) {
+  const [on, setOn] = useState<number[]>([]);
+  const pressure = on.reduce((a, i) => a + TARGETS[i].pressure, 0);
+  const cost = on.reduce((a, i) => a + TARGETS[i].cost, 0);
+  const finish = () => {
+    const score = Math.round(clamp(pressure * 7 - Math.max(0, cost - 5) * 12 + 20));
+    onDone({ score, title: "Sanctions package announced", summary: `Pressure ${pressure}, cost to US economy ${cost}. Targets: ${on.map(i => TARGETS[i].k).join(", ") || "none"}.`,
+      stat_impact: { sanctions_in_force: on.length * 40, dollar_strength: -Math.max(0, cost - 5), revenue_growth: +(-cost * 0.05).toFixed(2) } });
+  };
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">Squeeze the adversary as hard as you can. Push the cost to the US economy past 5 and markets punish you.</p>
+      {TARGETS.map((t, i) => (
+        <button key={t.k} onClick={() => setOn(o => o.includes(i) ? o.filter(x => x !== i) : [...o, i])}
+          className={`w-full flex justify-between paper p-3 rounded-md border-2 text-sm ${on.includes(i) ? "border-accent" : "border-transparent"}`}>
+          <span className="font-semibold">{t.k}</span><span className="text-xs text-muted-foreground">pressure {t.pressure} · cost {t.cost}</span>
+        </button>
+      ))}
+      <div className="grid grid-cols-2 gap-2 text-center text-sm">
+        <div className="paper p-2 rounded">Pressure <b>{pressure}</b></div>
+        <div className={`paper p-2 rounded ${cost > 5 ? "text-destructive" : ""}`}>US cost <b>{cost}</b>/5</div>
+      </div>
+      <Button onClick={finish} className="w-full bg-gradient-gold text-accent-foreground">Announce sanctions</Button>
+    </div>
+  );
+}
+
 export const DEPT_GAMES: Record<string, GameDef[]> = {
   SECDEF: [
     { id: "force", name: "Force Allocation", tagline: "Spread brigades across global theaters.", challenge: "Match the threat map within 10%.", Comp: ForceAllocation },
