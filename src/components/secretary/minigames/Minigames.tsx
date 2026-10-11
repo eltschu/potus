@@ -20,8 +20,8 @@ const clamp = (v: number, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 const THEATERS = [
   { k: "Europe", threat: 0 }, { k: "Indo-Pacific", threat: 0 }, { k: "Middle East", threat: 0 }, { k: "Homeland", threat: 0 },
 ];
-function ForceAllocation({ onDone }: { onDone: (r: GameResult) => void }) {
-  const threats = useMemo(() => THEATERS.map(t => ({ ...t, threat: Math.round(rand(10, 45)) })), []);
+function ForceAllocation({ onDone, ctx }: { onDone: (r: GameResult) => void; ctx?: Ctx }) {
+  const threats = useMemo(() => ERA_THEATERS[era(ctx?.year)].map(k => ({ k, threat: Math.round(rand(10, 45) + ((ctx?.conflicts || []).some(c => c.theater && (c.theater.includes(k) || k.includes(c.theater))) ? 25 : 0)) })), [ctx]);
   const [alloc, setAlloc] = useState<number[]>([25, 25, 25, 25]);
   const BUDGET = 100;
   const used = alloc.reduce((a, b) => a + b, 0);
@@ -152,8 +152,8 @@ function NegotiationTable({ onDone, ctx }: { onDone: (r: GameResult) => void; ct
 }
 
 const CABLES = ["Protest outside embassy in Cairo", "Journalist detained in Tehran", "Ally requests arms shipment", "Coup rumours in West Africa", "Trade envoy insulted at summit", "Refugee surge at Turkish border", "Consulate power outage in Lagos", "Leaked memo embarrasses ambassador"];
-function EmbassyCrisis({ onDone }: { onDone: (r: GameResult) => void }) {
-  const cables = useMemo(() => [...CABLES].sort(() => Math.random() - 0.5).slice(0, 6).map(t => ({ t, sev: Math.ceil(rand(0, 5)) })), []);
+function EmbassyCrisis({ onDone, ctx }: { onDone: (r: GameResult) => void; ctx?: Ctx }) {
+  const cables = useMemo(() => [...ERA_CABLES[era(ctx?.year)]].sort(() => Math.random() - 0.5).slice(0, 6).map(t => ({ t, sev: Math.ceil(rand(0, 5)) })), [ctx]);
   const [picked, setPicked] = useState<number[]>([]);
   const toggle = (i: number) => setPicked(p => p.includes(i) ? p.filter(x => x !== i) : p.length < 3 ? [...p, i] : p);
   const finish = () => {
@@ -177,7 +177,8 @@ function EmbassyCrisis({ onDone }: { onDone: (r: GameResult) => void }) {
 }
 
 /* ---------------- TREASURY ---------------- */
-function BudgetBalancer({ onDone }: { onDone: (r: GameResult) => void }) {
+function BudgetBalancer({ onDone, ctx }: { onDone: (r: GameResult) => void; ctx?: Ctx }) {
+  const y = ctx?.year || 2025; const gdpT = y < 1960 ? 0.5 : y < 1980 ? 2 : y < 2000 ? 8 : y < 2015 ? 16 : 28;
   const [tax, setTax] = useState(50), [spend, setSpend] = useState(50), [defense, setDefense] = useState(50), [welfare, setWelfare] = useState(50);
   const deficit = +(4 + (spend - tax) * 0.12 + (defense - 50) * 0.05 + (welfare - 50) * 0.06).toFixed(1);
   const growth = +(2 + (spend - 50) * 0.02 - (tax - 50) * 0.03).toFixed(1);
@@ -192,7 +193,7 @@ function BudgetBalancer({ onDone }: { onDone: (r: GameResult) => void }) {
     <div className="space-y-4">
       {row("Tax rates", tax, setTax)}{row("Discretionary spending", spend, setSpend)}{row("Defense", defense, setDefense)}{row("Social programs", welfare, setWelfare)}
       <div className="grid grid-cols-3 gap-2 text-center">
-        <div className="paper p-2 rounded"><div className="text-[10px] uppercase">Deficit</div><div className={`font-bold ${deficit > 4 ? "text-destructive" : "text-success"}`}>{deficit}%</div></div>
+        <div className="paper p-2 rounded"><div className="text-[10px] uppercase">Deficit</div><div className={`font-bold ${deficit > 4 ? "text-destructive" : "text-success"}`}>{deficit}%</div><div className="text-[10px] text-muted-foreground">${Math.round(gdpT * deficit * 10)}B</div></div>
         <div className="paper p-2 rounded"><div className="text-[10px] uppercase">Growth</div><div className="font-bold">{growth}%</div></div>
         <div className="paper p-2 rounded"><div className="text-[10px] uppercase">Approval</div><div className="font-bold">{approval}</div></div>
       </div>
@@ -201,7 +202,7 @@ function BudgetBalancer({ onDone }: { onDone: (r: GameResult) => void }) {
   );
 }
 
-function MarketPanic({ onDone }: { onDone: (r: GameResult) => void }) {
+function MarketPanic({ onDone, ctx }: { onDone: (r: GameResult) => void; ctx?: Ctx }) {
   const [price, setPrice] = useState(100);
   const [hist, setHist] = useState<number[]>([100]);
   const [tick, setTick] = useState(0);
@@ -240,7 +241,7 @@ function MarketPanic({ onDone }: { onDone: (r: GameResult) => void }) {
   return (
     <div className="space-y-3">
       <div className="paper p-3 rounded-md">
-        <div className="flex justify-between text-sm font-mono"><span>DOW INDEX</span><span className={price < 100 ? "text-destructive" : "text-success"}>{price.toFixed(1)}</span></div>
+        <div className="flex justify-between text-sm font-mono"><span>{(ctx?.year || 2025) < 1957 ? "DOW JONES INDUSTRIALS" : "S&P 500"} · {ctx?.year || ""}</span><span className={price < 100 ? "text-destructive" : "text-success"}>{price.toFixed(1)}</span></div>
         <svg viewBox="0 0 200 60" className="w-full h-24"><polyline fill="none" stroke="currentColor" strokeWidth="2" className="text-accent"
           points={hist.map((v, i) => `${(i / 19) * 200},${60 - ((v - min) / (max - min)) * 60}`).join(" ")} /></svg>
         <div className="text-xs text-muted-foreground">Session {Math.min(tick, 15)}/15</div>
@@ -312,18 +313,37 @@ const TARGETS = [
   { k: "Oligarch assets", pressure: 2, cost: 0 }, { k: "Central bank reserves", pressure: 4, cost: 2 }, { k: "Oil exports", pressure: 5, cost: 4 },
   { k: "Tech export ban", pressure: 3, cost: 2 }, { k: "SWIFT exclusion", pressure: 5, cost: 3 }, { k: "Shipping insurers", pressure: 2, cost: 1 },
 ];
-function SanctionsDesigner({ onDone }: { onDone: (r: GameResult) => void }) {
+
+const era = (y?: number) => !y ? "modern" : y < 1990 ? "coldwar" : y < 2001 ? "nineties" : "modern";
+const ERA_THEATERS: Record<string, string[]> = {
+  coldwar: ["West Germany", "Korean DMZ", "Southeast Asia", "Caribbean"],
+  nineties: ["Persian Gulf", "Balkans", "Korean Peninsula", "Homeland"],
+  modern: ["Europe", "Indo-Pacific", "Middle East", "Homeland"],
+};
+const ERA_CABLES: Record<string, string[]> = {
+  coldwar: ["Soviet diplomat seeks asylum in Vienna", "Riots outside embassy in Tehran", "Ally requests arms shipment", "Coup rumours in Latin America", "KGB bug found in Moscow embassy", "Refugee boats leaving Cuba", "Non-aligned summit snubs US envoy", "Leaked cable embarrasses ambassador"],
+  nineties: ["Ethnic cleansing reports from Bosnia", "Peacekeepers ambushed in Somalia", "Ally requests arms shipment", "Coup attempt in Moscow", "Embassy bombing threat in East Africa", "Refugee surge from Haiti", "North Korea expels inspectors", "Leaked cable embarrasses ambassador"],
+  modern: CABLES,
+};
+const ERA_TARGETS: Record<string, { k: string; pressure: number; cost: number }[]> = {
+  coldwar: [{ k: "Grain export embargo", pressure: 3, cost: 3 }, { k: "Technology export controls (CoCom)", pressure: 3, cost: 1 }, { k: "Olympic boycott", pressure: 1, cost: 0 }, { k: "Freeze state assets", pressure: 2, cost: 1 }, { k: "Oil and gas pipeline ban", pressure: 4, cost: 4 }, { k: "Shipping and port access ban", pressure: 2, cost: 1 }],
+  nineties: [{ k: "UN arms embargo", pressure: 2, cost: 0 }, { k: "Oil-for-food restrictions", pressure: 4, cost: 2 }, { k: "Freeze leadership assets", pressure: 2, cost: 0 }, { k: "No-fly zone enforcement", pressure: 3, cost: 3 }, { k: "Trade embargo", pressure: 4, cost: 3 }, { k: "Ban on dual-use tech", pressure: 2, cost: 1 }],
+  modern: TARGETS,
+};
+function SanctionsDesigner({ onDone, ctx }: { onDone: (r: GameResult) => void; ctx?: Ctx }) {
+  const TARGETS = ERA_TARGETS[era(ctx?.year)];
+  const adversary = ctx?.conflicts?.[0]?.enemy || [...(ctx?.actors || [])].sort((a, b) => a.relation - b.relation)[0]?.country || "the adversary";
   const [on, setOn] = useState<number[]>([]);
   const pressure = on.reduce((a, i) => a + TARGETS[i].pressure, 0);
   const cost = on.reduce((a, i) => a + TARGETS[i].cost, 0);
   const finish = () => {
     const score = Math.round(clamp(pressure * 7 - Math.max(0, cost - 5) * 12 + 20));
-    onDone({ score, title: "Sanctions package announced", summary: `Pressure ${pressure}, cost to US economy ${cost}. Targets: ${on.map(i => TARGETS[i].k).join(", ") || "none"}.`,
+    onDone({ score, title: `Sanctions on ${adversary}`, summary: `Pressure ${pressure}, cost to US economy ${cost}. Targets: ${on.map(i => TARGETS[i].k).join(", ") || "none"}.`,
       stat_impact: { sanctions_in_force: on.length * 40, dollar_strength: -Math.max(0, cost - 5), revenue_growth: +(-cost * 0.05).toFixed(2) } });
   };
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">Squeeze the adversary as hard as you can. Push the cost to the US economy past 5 and markets punish you.</p>
+      <p className="text-sm text-muted-foreground">Target: <b>{adversary}</b>. Squeeze them as hard as you can. Push the cost to the US economy past 5 and markets punish you.</p>
       {TARGETS.map((t, i) => (
         <button key={t.k} onClick={() => setOn(o => o.includes(i) ? o.filter(x => x !== i) : [...o, i])}
           className={`w-full flex justify-between paper p-3 rounded-md border-2 text-sm ${on.includes(i) ? "border-accent" : "border-transparent"}`}>
