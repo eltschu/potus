@@ -9,8 +9,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import type { DeptConfig } from "@/lib/departments";
 
+export type Ctx = { year: number; actors: { name: string; title: string; country: string | null; relation: number }[]; conflicts: { enemy: string; theater: string | null }[] };
 export type GameResult = { score: number; title: string; summary: string; stat_impact: Record<string, number> };
-export type GameDef = { id: string; name: string; tagline: string; challenge: string; Comp: (p: { onDone: (r: GameResult) => void }) => JSX.Element };
+export type GameDef = { id: string; name: string; tagline: string; challenge: string; Comp: (p: { onDone: (r: GameResult) => void; ctx?: Ctx }) => JSX.Element };
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const clamp = (v: number, a = 0, b = 100) => Math.max(a, Math.min(b, v));
@@ -55,8 +56,17 @@ const CRISES = [
   { t: "Hostages taken at a US embassy compound", best: ["Special Ops", "Proportional"] },
   { t: "Ballistic missile launch detected toward Guam", best: ["Missile Defense", "Defensive"] },
 ];
-function CrisisClock({ onDone }: { onDone: (r: GameResult) => void }) {
-  const crisis = useMemo(() => CRISES[Math.floor(Math.random() * CRISES.length)], []);
+function CrisisClock({ onDone, ctx }: { onDone: (r: GameResult) => void; ctx?: Ctx }) {
+  const crisis = useMemo(() => {
+    const c = ctx?.conflicts?.[Math.floor(Math.random() * (ctx?.conflicts?.length || 1))];
+    if (c && Math.random() < 0.7) { const opts = [
+      { t: `${c.enemy} forces shell a US forward base${c.theater ? ` in ${c.theater}` : ""}`, best: ["Air", "Proportional"] },
+      { t: `${c.enemy} fast boats swarm a US convoy${c.theater ? ` near ${c.theater}` : ""}`, best: ["Navy", "Defensive"] },
+      { t: `${c.enemy} missile launch detected toward allied cities`, best: ["Missile Defense", "Defensive"] },
+      { t: `US pilots captured behind ${c.enemy} lines`, best: ["Special Ops", "Proportional"] } ];
+      return opts[Math.floor(Math.random() * opts.length)]; }
+    return CRISES[Math.floor(Math.random() * CRISES.length)];
+  }, [ctx]);
   const [time, setTime] = useState(20);
   const [asset, setAsset] = useState<string | null>(null);
   const [roe, setRoe] = useState<string | null>(null);
@@ -101,10 +111,12 @@ const MOVES = [
   { k: "Appeal to shared interest", trust: 8, gain: 2 },
   { k: "Threaten sanctions", trust: -15, gain: 12 },
 ];
-function NegotiationTable({ onDone }: { onDone: (r: GameResult) => void }) {
-  const counterpart = useMemo(() => ["Chinese Foreign Minister", "Russian Foreign Minister", "Indian External Affairs Minister", "Saudi Foreign Minister"][Math.floor(Math.random() * 4)], []);
-  const redLine = useMemo(() => Math.round(rand(25, 40)), []);
-  const [trust, setTrust] = useState(50);
+function NegotiationTable({ onDone, ctx }: { onDone: (r: GameResult) => void; ctx?: Ctx }) {
+  const actor = useMemo(() => { const a = (ctx?.actors || []).filter(x => x.country); return a.length ? a[Math.floor(Math.random() * a.length)] : null; }, [ctx]);
+  const counterpart = actor ? `${actor.name} (${actor.title}${actor.country ? `, ${actor.country}` : ""})` : "Foreign Minister";
+  const startTrust = actor ? clamp(50 + actor.relation / 3, 15, 85) : 50;
+  const redLine = useMemo(() => Math.round(rand(20, 35) + (actor && actor.relation < 0 ? 8 : 0)), [actor]);
+  const [trust, setTrust] = useState(startTrust);
   const [deal, setDeal] = useState(50);
   const [round, setRound] = useState(1);
   const [over, setOver] = useState(false);
@@ -123,7 +135,7 @@ function NegotiationTable({ onDone }: { onDone: (r: GameResult) => void }) {
   const end = (ok: boolean, t: number, d: number, why?: string) => {
     setOver(true);
     const score = ok ? Math.round(clamp(d * 0.6 + t * 0.4)) : 15;
-    onDone({ score, title: ok ? `Agreement with the ${counterpart}` : `Talks collapsed with the ${counterpart}`, summary: why || `Deal value ${d}, trust ${t} after 5 rounds.`,
+    onDone({ score, title: ok ? `Agreement with the ${counterpart}` : `Talks collapsed with the ${counterpart}`, summary: (why || `Deal value ${d}, trust ${t} after 5 rounds.`) + ` Counterpart: ${counterpart}.`,
       stat_impact: { soft_power: Math.round((score - 50) / 8), treaty_progress: ok ? Math.round(d / 10) : -3, alliance_cohesion: Math.round((t - 50) / 10) } });
   };
   return (
@@ -349,6 +361,13 @@ export function MinigameDialog({ campaign, dept, game, onClose }: { campaign: an
   const [result, setResult] = useState<GameResult | null>(null);
   const [saving, setSaving] = useState(false);
   const [presDelta, setPresDelta] = useState(0);
+  const [ctx, setCtx] = useState<Ctx | null>(null);
+  useEffect(() => {
+    Promise.all([
+      supabase.from("world_actors").select("name,title,country,relation").eq("campaign_id", campaign.id).eq("kind", "leader").limit(40),
+      supabase.from("conflicts").select("enemy,theater").eq("campaign_id", campaign.id).eq("status", "active"),
+    ]).then(([a, c]) => setCtx({ year: (campaign.start_year || 2025) + Math.floor((campaign.current_week || 1) / 52), actors: (a.data as any) || [], conflicts: (c.data as any) || [] }));
+  }, [campaign.id]);
 
   const apply = async (r: GameResult) => {
     setResult(r); setSaving(true);
@@ -380,7 +399,7 @@ export function MinigameDialog({ campaign, dept, game, onClose }: { campaign: an
           <DialogTitle className="serif text-2xl">{game.name}</DialogTitle>
           <p className="text-xs text-muted-foreground"><Trophy className="w-3 h-3 inline mr-1" />Challenge: {game.challenge}</p>
         </DialogHeader>
-        {!result ? <game.Comp onDone={apply} /> : (
+        {!result ? (ctx ? <game.Comp onDone={apply} ctx={ctx} /> : <Loader2 className="w-5 h-5 animate-spin mx-auto my-8" />) : (
           <div className="space-y-3 text-center py-4">
             <div className="text-5xl font-bold serif">{result.score}<span className="text-lg text-muted-foreground">/100</span></div>
             <Badge variant="outline">{result.score >= 75 ? "Outstanding" : result.score >= 50 ? "Solid" : result.score >= 30 ? "Shaky" : "Disaster"}</Badge>
