@@ -25,7 +25,7 @@ import { HighlightSettingsDialog } from "@/components/HighlightSettingsDialog";
 import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DEPT_LIST, DeptKey } from "@/lib/departments";
-import { POTUS_PRESETS, ERA_YEARS, UK_PM_PRESETS, UK_ERA_YEARS, UK_SCENARIOS, type PotusPreset, type UKPMPreset } from "@/lib/eras";
+import { INHERITED_WARS, POTUS_PRESETS, ERA_YEARS, UK_PM_PRESETS, UK_ERA_YEARS, UK_SCENARIOS, type PotusPreset, type UKPMPreset } from "@/lib/eras";
 import { PARTY_COLORS } from "@/lib/parties";
 
 const FREE_CAMPAIGN_CAP = 3;
@@ -1087,10 +1087,19 @@ export default function Campaigns() {
                   <div className="serif text-3xl font-black text-accent">{y.year}</div>
                   <div className="font-bold text-sm mt-1">{y.label}</div>
                   <p className="text-xs text-muted-foreground mt-1.5 leading-snug">{y.blurb}</p>
+                  {!isUK && INHERITED_WARS[y.year] && (
+                    <p className="text-[11px] mt-2 text-destructive font-semibold leading-snug">⚔ Inherits: {INHERITED_WARS[y.year].join(" · ")}</p>
+                  )}
                 </button>
               );
             })}
           </div>
+          {!isUK && (
+            <label className="mt-5 flex items-start gap-3 text-sm cursor-pointer">
+              <input type="checkbox" className="mt-1 accent-[hsl(var(--accent))]" checked={inheritWars} onChange={e => setInheritWars(e.target.checked)} />
+              <span><span className="font-semibold">Inherit the wars of the era</span><span className="block text-xs text-muted-foreground">Start with the real conflicts the previous administration left behind, with historical troop levels and casualties.</span></span>
+            </label>
+          )}
           <div className="mt-6 flex flex-wrap gap-2">
             <Button onClick={() => { setScenarioKey("peacetime"); setStep("scenario"); }} className="bg-gradient-presidential text-primary-foreground">
               Next: Choose your scenario →
@@ -1109,6 +1118,19 @@ export default function Campaigns() {
             </div>
             <h2 className="serif text-4xl sm:text-5xl font-black">Pick Your Mods</h2>
             <p className="text-sm text-muted-foreground mt-3 italic">Bend the rules — or play it straight.</p>
+          </div>
+          <div className="mb-5 paper rounded-xl p-4 border border-border/60">
+            <div className="serif font-bold text-sm mb-1">Game pace</div>
+            <p className="text-[11px] text-muted-foreground mb-3">How much time passes each time you advance. Monthly turns move the story faster with bigger shifts per turn.</p>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Game pace">
+              {([["week", "Week by week", "Detailed, 52 turns a year"], ["month", "Month by month", "Faster, 12 turns a year"]] as const).map(([k, label, desc]) => (
+                <button key={k} type="button" role="radio" aria-checked={timeScale === k} onClick={() => setTimeScale(k)}
+                  className={`text-left p-3 rounded-md border transition-colors ${timeScale === k ? "border-accent bg-accent/10" : "border-border hover:border-accent/50"}`}>
+                  <div className="font-semibold text-sm">{label}</div>
+                  <div className="text-xs text-muted-foreground">{desc}</div>
+                </button>
+              ))}
+            </div>
           </div>
           <div className="mb-5 paper rounded-xl p-4 border border-border/60 relative">
             <div className="flex items-baseline justify-between mb-1">
