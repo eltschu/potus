@@ -33,6 +33,12 @@ function modsDirective(mods: Record<string, any>): string {
   if (mods?.paranormal) {
     parts.push("PARANORMAL MODE: Weekly weird intel — UFO encounters, cryptid sightings, occult briefings, Area 51 leaks, MKULTRA-style black projects. Treat them as real intelligence items the President must react to.");
   }
+  if (mods?.spy_mode) {
+    parts.push("SPY & INTELLIGENCE MODE: Every week surface at least one era-accurate intelligence item for the President to act on via a decision or inbox message from the intelligence chief: a covert operation proposal (regime change, sabotage, rendition, election interference), a suspected mole or defector, a leaked classified document, or a foreign spy scandal. Covert actions the player approved earlier must have realistic consequences: most stay secret, but some are EXPOSED later by journalists or congressional committees, causing scandal, diplomatic fallout and approval loss. Use real agencies of the era (OSS/CIA/NSA, MI6 in UK mode) and the rival services (KGB, Stasi, MSS, etc.).");
+  }
+  if (mods?.supreme_court) {
+    parts.push("SUPREME COURT MODE: Track the nine justices realistically for the era (real names for real years). Roughly every 40-80 weeks a justice retires or dies; send an inbox message and surface a nomination decision so the President names a nominee, then the Senate confirms or rejects based on its composition. A few times per term the Court hands down a landmark ruling on a real-style case; it may uphold or STRIKE DOWN laws the player signed or executive orders, matching the Court's ideological balance. Report rulings in headlines and papers. In UK mode use the UK Supreme Court / Law Lords and judicial review instead.");
+  }
   return parts.join(" ");
 }
 

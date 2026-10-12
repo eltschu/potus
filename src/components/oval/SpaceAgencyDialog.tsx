@@ -10,7 +10,7 @@ import { UltimateTag } from "@/components/UltimateTag";
 import { yearOf, defaultSpaceBudgetBillions } from "@/lib/eras";
 import { spaceBudgetImpact } from "@/lib/spaceBudget";
 import {
-  ADMINISTRATORS, MISSIONS, annualCost, availability, committedB, fundingRatio, initialSpaceState,
+  ADMINISTRATORS, MISSIONS, RIVAL_FIRSTS, rivalFor, fundsB, annualCost, availability, committedB, fundingRatio, initialSpaceState,
   missionDef, successChance, type SpaceState,
 } from "@/lib/spaceProgram";
 
@@ -132,7 +132,7 @@ export const SpaceAgencyDialog = ({ campaign, onClose }: any) => {
                   <div className="flex justify-between gap-2">
                     <div className="min-w-0">
                       <div className="font-semibold text-sm">{d.label}</div>
-                      <div className="text-xs text-muted-foreground">${annualCost(d).toFixed(1)}B/yr · {m.test_done ? "test flight passed" : "test flight pending"} · {m.setbacks} setback{m.setbacks === 1 ? "" : "s"} · ~{Number.isFinite(yearsLeft) ? yearsLeft.toFixed(1) : "∞"} yrs left</div>
+                      <div className="text-xs text-muted-foreground">${(annualCost(d) * (m.overrun ?? 1)).toFixed(1)}B/yr{(m.overrun ?? 1) > 1 ? ` (+${Math.round(((m.overrun ?? 1) - 1) * 100)}% overrun)` : ""} · {m.test_done ? "test flight passed" : "test flight pending"} · {m.setbacks} setback{m.setbacks === 1 ? "" : "s"} · ~{Number.isFinite(yearsLeft) ? yearsLeft.toFixed(1) : "∞"} yrs left</div>
                     </div>
                     <Button size="sm" variant="ghost" onClick={() => cancel(m.id)} disabled={saving}>Cancel</Button>
                   </div>
@@ -141,6 +141,23 @@ export const SpaceAgencyDialog = ({ campaign, onClose }: any) => {
                 </div>
               );
             })}
+            {(() => {
+              const race = RIVAL_FIRSTS.filter(r => r.rival === rivalFor(year) && r.year >= (campaign.start_year || year) - 0);
+              if (!race.length) return null;
+              const claimed = space.rival_claimed || [];
+              return (
+                <div className="p-3 rounded-md border border-border">
+                  <h3 className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Space race vs. {rivalFor(year)}</h3>
+                  <ul className="space-y-1 text-xs">
+                    {race.map(r => {
+                      const ours = space.achievements.includes(r.key) && claimed.includes(r.key);
+                      const theirs = claimed.includes(r.key) && !ours;
+                      return <li key={r.key} className="flex justify-between gap-2"><span>{missionDef(r.key)?.label}</span><span className={ours ? "text-success" : theirs ? "text-destructive" : "text-muted-foreground"}>{ours ? "We got there first" : theirs ? `${r.rival} first` : `Rival expected ~${r.year}`}</span></li>;
+                    })}
+                  </ul>
+                </div>
+              );
+            })()}
             {space.log.length > 0 && (
               <div className="pt-2">
                 <h3 className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Mission record</h3>
@@ -155,7 +172,7 @@ export const SpaceAgencyDialog = ({ campaign, onClose }: any) => {
           </TabsContent>
 
           <TabsContent value="new" className="flex-1 overflow-y-auto p-4 space-y-2 mt-0">
-            <p className="text-xs text-muted-foreground">Missions follow real technical history: each needs the capabilities before it and must be feasible in {year}. Costs are in then-year dollars. Free budget: ${(space.budget_b * 0.7 - committed).toFixed(1)}B/yr after base operations.</p>
+            <p className="text-xs text-muted-foreground">Missions follow real technical history: each needs the capabilities before it and must be feasible in {year}. Costs are in then-year dollars. Free budget: ${(fundsB(space) * 0.7 - committed).toFixed(1)}B/yr after base operations.</p>
             {MISSIONS.filter(d => year >= d.minYear - 4).map(d => {
               const av = availability(d, space, year);
               const done = space.achievements.includes(d.key);
@@ -181,6 +198,7 @@ export const SpaceAgencyDialog = ({ campaign, onClose }: any) => {
                 <Button onClick={setBudget} disabled={saving}>{saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}Submit to Congress</Button>
               </div>
               <p className="text-xs text-muted-foreground">{budgetImpact.flavor}</p>
+              {space.appropriated_b != null && <p className="text-xs">Congress appropriated <b>${space.appropriated_b}B</b> for FY{space.fiscal_year}. Congress usually trims requests; a new request takes effect next fiscal year.</p>}
             </section>
             <section className="space-y-2">
               <h3 className="font-semibold text-sm flex items-center gap-2"><UserCog className="w-4 h-4" /> Administrator</h3>
