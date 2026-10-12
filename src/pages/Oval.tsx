@@ -50,7 +50,8 @@ import { useIsPremium } from "@/hooks/useIsPremium";
 import { useIsUltimate } from "@/hooks/useIsUltimate";
 import { getLocale } from "@/lib/locale";
 import { yearOf, spaceProgramAvailable } from "@/lib/eras";
-import { turnLabel, turnNoun } from "@/lib/turns";
+import { turnLabel, turnNoun, turnWeeks } from "@/lib/turns";
+import { resolveSpaceTurn, spaceContext } from "@/lib/spaceProgram";
 import { mediumForYear } from "@/lib/orgs";
 import { useHighlightSettings } from "@/lib/uiSettings";
 import { withMilitaryDefaults } from "@/lib/militaryDefaults";
@@ -118,22 +119,7 @@ export default function Oval() {
     }
   }, [campaign, showResult, af1Meeting]);
 
-  const buildSpaceContext = (): string | undefined => {
-    try {
-      const projects = JSON.parse(localStorage.getItem(`space_projects_${id}`) || "[]");
-      const admin = JSON.parse(localStorage.getItem(`space_admin_${id}`) || "null");
-      const budget = Number(localStorage.getItem(`space_budget_${id}`)) || 0;
-      const active = projects.filter((p: any) => p.status === "active");
-      const completed = projects.filter((p: any) => p.status === "complete");
-      if (!admin && !active.length && !completed.length && !budget) return undefined;
-      return `SPACE AGENCY:
-  Administrator: ${admin?.name || "(vacant)"}
-  Annual budget: $${budget}B
-  Active programs: ${active.length ? active.map((p: any) => `${p.label} (${p.weeks_done}/${p.total_weeks}wk, $${p.budget_billions}B)`).join("; ") : "none"}
-  Completed: ${completed.length ? completed.map((p: any) => p.label).join("; ") : "none"}
-  Reference these in headlines/events when relevant (launches, tests, milestones, budget fights).`;
-    } catch { return undefined; }
-  };
+  const buildSpaceContext = (): string | undefined => spaceContext(campaign?.mods?.space);
 
   const advanceWeek = async () => {
     setAdvancing(true);
@@ -157,6 +143,20 @@ export default function Oval() {
         setLatestElection(data.election || null);
         setShowResult(true);
       }
+      // Space program: progress missions by the game time that just elapsed.
+      try {
+        const { data: fresh } = await supabase.from("campaigns").select("mods, approval, current_week, game_status").eq("id", id).maybeSingle();
+        const sp = (fresh?.mods as any)?.space;
+        if (fresh && sp && fresh.game_status === "active" && (sp.last_week ?? 0) < fresh.current_week) {
+          const span = turnWeeks(fresh);
+          const out = resolveSpaceTurn(sp, fresh.current_week - span, span);
+          await supabase.from("campaigns").update({
+            mods: { ...(fresh.mods as any), space: out.state },
+            approval: Math.max(0, Math.min(100, Number(fresh.approval) + out.approvalDelta)),
+          }).eq("id", id);
+          out.events.forEach(e => (e.tone === "good" ? toast.success : toast.error)(e.text));
+        }
+      } catch { /* non-fatal */ }
       // Weekly lobby cycle: recompute standings & apply endorsement/opposition effects.
       try {
         const { data: fresh } = await supabase.from("campaigns").select("*").eq("id", id).maybeSingle();
