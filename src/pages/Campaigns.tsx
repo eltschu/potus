@@ -57,6 +57,7 @@ type ModFlags = {
   spy_mode?: boolean;
   supreme_court?: boolean;
   strategic_mode?: boolean;
+  natural_disasters?: boolean;
   congress_support?: number; // 0 = no presence, 50 = neutral split, 100 = supermajority
 };
 
@@ -1199,6 +1200,7 @@ export default function Campaigns() {
               { key: "paranormal", label: "Paranormal", desc: "UFOs, cryptids, occult briefings from Area 51. Weekly weird intel drops. Ultimate only.", emoji: "👽", premium: false, ultimate: true },
               { key: "spy_mode", label: "Spy & Intelligence", desc: "Covert operations, moles, defectors, leaks and foreign coups. Every op carries exposure risk.", emoji: "🕵️", premium: false, ultimate: false },
               { key: "supreme_court", label: "Supreme Court", desc: "Justices retire or die, you nominate replacements, and landmark rulings can strike down your laws.", emoji: "⚖️", premium: false, ultimate: false },
+              { key: "natural_disasters", label: "Natural Disasters", desc: "Hurricanes, earthquakes, wildfires and floods strike in season. Declare disasters, deploy troops, visit, and ask Congress for funds.", emoji: "🌪️", premium: false, ultimate: false },
               { key: "strategic_mode", label: "Strategic Mode", desc: "Wars get a regional map with cities. Form armored divisions, air wings and carrier groups and order operations region by region. Ultimate only.", emoji: "🗺️", premium: false, ultimate: true },
               { key: "nsfw_mode", label: "NSFW Mode", desc: "Adult filter off: crude language, sex scandals, drug references, mature humor in news & events. 18+. Ultimate only.", emoji: "🔞", premium: false, ultimate: true },
               ...(isAdmin ? [{ key: "admin_mode" as const, label: "Admin Mode", desc: "Full god mode plus skip-weeks. Admins only.", emoji: "🛠️", premium: false, ultimate: false }] : []),
