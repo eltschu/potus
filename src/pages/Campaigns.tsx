@@ -111,7 +111,7 @@ const SCENARIOS: Scenario[] = [
     desc: "Markets crashed weeks before inauguration. Unemployment surging, debt out of control.",
     statOverrides: { gdp_growth: -2.4, unemployment: 8.7, inflation: 6.5, consumer_confidence: 32, market_index: -18, national_debt_trillion: 38.2 },
     approval: 44,
-    years: [2009, 2026],
+    years: [2008, 2026],
     events: [
       { title: "Banking Sector in Freefall", description: "Three regional banks collapsed last week. Treasury demands an emergency response.", severity: "critical" },
       { title: "Mass Layoffs Sweep the Rust Belt", description: "Major auto and steel employers announce 80,000+ job cuts.", severity: "high" },
@@ -121,7 +121,7 @@ const SCENARIOS: Scenario[] = [
     statOverrides: { gdp_growth: 8.1, unemployment: 1.9, inflation: 2.3, consumer_confidence: 71, market_index: 12 },
     relationOverrides: { "United Kingdom": 96, "Soviet Union": 60, Germany: 5, Japan: 4, France: 88 },
     approval: 66,
-    years: [1945],
+    years: [1944],
     events: [
       { title: "Pacific Invasion Plans on Your Desk", description: "Joint Chiefs request a decision on Operation Downfall vs. continued bombing.", severity: "critical" },
       { title: "Manhattan Project Brief", description: "Oppenheimer reports the device is ready for the Trinity test.", severity: "critical" },
@@ -132,7 +132,7 @@ const SCENARIOS: Scenario[] = [
     statOverrides: { market_index: -4, consumer_confidence: 51 },
     relationOverrides: { "Soviet Union": 8, Cuba: 5, "United Kingdom": 88, France: 78, Germany: 70 },
     approval: 60,
-    years: [1963],
+    years: [1960, 1964],
     events: [
       { title: "Soviet Missiles Spotted", description: "U-2 photos show medium-range nuclear missiles staging within strike range.", severity: "critical" },
       { title: "Berlin Crossing Closed", description: "East German guards seal the last corridor. Tanks face off at Checkpoint Charlie.", severity: "high" },
@@ -142,7 +142,7 @@ const SCENARIOS: Scenario[] = [
     statOverrides: { consumer_confidence: 40, market_index: -6 },
     relationOverrides: { "Saudi Arabia": 45, Israel: 78, Afghanistan: 5, Iraq: 10 },
     approval: 58,
-    years: [2001],
+    years: [2000, 2004],
     events: [
       { title: "Coordinated Attacks Hit Three Cities", description: "Death toll rising. FBI requests sweeping surveillance powers.", severity: "critical" },
       { title: "Sleeper Cells Identified in Suburbs", description: "DHS demands warrantless detention authority.", severity: "high" },
@@ -160,7 +160,7 @@ const SCENARIOS: Scenario[] = [
     desc: "Soviet Union gone. America unrivaled. Surplus on the books, only opportunity ahead.",
     statOverrides: { gdp_growth: 3.8, unemployment: 4.1, inflation: 2.1, consumer_confidence: 73, market_index: 14 },
     relationOverrides: { Russia: 65, China: 55 }, approval: 60,
-    years: [1991],
+    years: [1992],
     events: [
       { title: "Balkans on the Brink", description: "Ethnic cleansing reports out of Bosnia. UN paralyzed; allies look to Washington.", severity: "high" },
     ] },
@@ -168,7 +168,7 @@ const SCENARIOS: Scenario[] = [
     desc: "Populist mandate, trade wars on three fronts, the press at war with the West Wing.",
     statOverrides: { consumer_confidence: 49, market_index: 6 },
     relationOverrides: { China: 28, Mexico: 38, Canada: 70, "North Korea": 8 }, approval: 46,
-    years: [2017, 2026],
+    years: [2016, 2020, 2026],
     events: [
       { title: "Travel Ban Litigation", description: "Federal judges block the executive order. Base wants escalation.", severity: "high" },
       { title: "China Tariff Retaliation", description: "Beijing slaps $50B in counter-tariffs on soybeans and Boeing.", severity: "moderate" },
