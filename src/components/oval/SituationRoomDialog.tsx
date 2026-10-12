@@ -762,7 +762,7 @@ function WorldMapPanel({ campaign, actors, conflicts, actions, secretaryAdvisory
         <CountryActionDialog
           campaign={campaign} actor={selected} conflict={conflictByCountry[(selected.country || "").toLowerCase()]}
           secretaryAdvisory={secretaryAdvisory}
-          onClose={() => setSelected(null)} onDone={() => { setSelected(null); onChange(); }}
+          onClose={() => setSelected(null)} onDone={() => { setSelected(null); onChange(); }} onRefresh={onChange}
         />
       )}
     </div>
@@ -886,7 +886,7 @@ function OrdersPanel({ campaign, actors, conflicts, actions, secretaryAdvisory, 
   );
 }
 
-function CountryActionDialog({ campaign, actor, conflict, secretaryAdvisory, onClose, onDone }: any) {
+function CountryActionDialog({ campaign, actor, conflict, secretaryAdvisory, onClose, onDone, onRefresh }: any) {
   const [intent, setIntent] = useState<"friendly" | "hostile">(conflict ? "hostile" : "friendly");
   const list = intent === "hostile" ? HOSTILE_ACTIONS : FRIENDLY_ACTIONS;
   const [actionType, setActionType] = useState(list[0]);
@@ -978,7 +978,7 @@ function CountryActionDialog({ campaign, actor, conflict, secretaryAdvisory, onC
           <button onClick={onClose} className="text-zinc-500 hover:text-zinc-200"><X className="w-4 h-4" /></button>
         </div>
         <div className="space-y-3">
-          {actor.country && <GarrisonPanel campaign={campaign} mil={mil} country={actor.country} />}
+          {actor.country && <GarrisonPanel campaign={campaign} mil={mil} country={actor.country} onChange={onRefresh} />}
           {!conflict && (
             <div className="grid grid-cols-2 gap-1 bg-zinc-900 p-1 rounded border border-zinc-800">
               <button onClick={() => setIntent("friendly")}
