@@ -268,6 +268,17 @@ export default function Campaigns() {
   const [inheritWars, setInheritWars] = useState(true);
   const [vpName, setVpName] = useState("");
   const [vpProfile, setVpProfile] = useState("senator");
+  const [vpOptions, setVpOptions] = useState<any[]>([]);
+  const [vpPick, setVpPick] = useState<number | null>(null);
+  const [vpLoading, setVpLoading] = useState(false);
+  const generateVps = async () => {
+    setVpLoading(true); setVpPick(null); setVpName("");
+    const { data, error } = await supabase.functions.invoke("potus-ai", { body: { action: "generate_vp_options", president_name: name, party, home_state: state, start_year: startYear, values_positions: values } });
+    setVpLoading(false);
+    if (error || !data?.options?.length) { toast.error("Couldn't draft running mates. Try again."); return; }
+    setVpOptions(data.options);
+  };
+  const pickVp = (i: number) => { const o = vpOptions[i]; setVpPick(i); setVpName(o.name); setVpProfile(o.profile); };
   const [premiumLock, setPremiumLock] = useState<{ feature: string; tier?: "premium" | "ultimate" } | null>(null);
   useEffect(() => { sessionStorage.removeItem("potus-intro"); }, []);
   const [hoverState, setHoverState] = useState<string | null>(null);
@@ -304,7 +315,7 @@ export default function Campaigns() {
   const activePresets = isUK ? UK_PM_PRESETS : POTUS_PRESETS;
   const defaultScenarioKey = isUK ? "uk_peacetime" : "peacetime";
 
-  const reset = () => { setStep("list"); setMode("potus"); setDeptKey(null); setName(""); setArchetype("mixed"); setScenarioKey("peacetime"); setStartYear(2026); setPresetKey(null); setMods({ election_minigame: true }); setTimeScale("week"); setInheritWars(true); setVpName(""); setVpProfile("senator"); setValues(Object.fromEntries(ISSUES_US.map(i => [i.key, "neutral" as Stance]))); };
+  const reset = () => { setStep("list"); setMode("potus"); setDeptKey(null); setName(""); setArchetype("mixed"); setScenarioKey("peacetime"); setStartYear(2026); setPresetKey(null); setMods({ election_minigame: true }); setTimeScale("week"); setInheritWars(true); setVpName(""); setVpProfile("senator"); setVpOptions([]); setVpPick(null); setValues(Object.fromEntries(ISSUES_US.map(i => [i.key, "neutral" as Stance]))); };
 
   const applyPreset = (p: PotusPreset) => {
     setPresetKey(p.key);
@@ -394,7 +405,7 @@ export default function Campaigns() {
           ...mods,
           time_scale: timeScale,
           inherit_wars: inheritWars,
-          ...(!isUK && vpName.trim() ? { chosen_vp: { name: vpName.trim(), profile: vpProfile } } : {}),
+          ...(!isUK && vpName.trim() ? { chosen_vp: { name: vpName.trim(), profile: vpProfile, ...(vpPick != null && vpOptions[vpPick] ? { title: vpOptions[vpPick].title, bio: vpOptions[vpPick].bio } : {}) } } : {}),
           ...(mods.social_stats ? { social: isUK ? {
             homelessness_per_10k: 12, poverty_rate_pct: 22, violent_crime_per_100k: 220,
             literacy_rate_pct: 99, life_expectancy: 81.3, median_income_k: 34.5,
@@ -606,6 +617,9 @@ export default function Campaigns() {
       {step === "mode" && (
         <div className="mb-8 animate-fade-in">
           <div className="mb-5 relative">
+            <div className="pointer-events-none absolute inset-0 -top-10 flex justify-center">
+              <div className="w-[420px] h-[180px] bg-accent/20 blur-3xl rounded-full animate-glow-pulse" />
+            </div>
             <div className="relative inline-flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.4em] text-accent mb-4">
               <span className="h-px w-10 bg-accent/60" />
               <Sparkles className="w-3 h-3 animate-glow-pulse" />
@@ -791,27 +805,6 @@ export default function Campaigns() {
                 })}
               </div>
             </div>
-
-            {mode === "potus" && (
-              <fieldset className="border-t border-border pt-5 space-y-3">
-                <legend className="text-xs uppercase tracking-wider text-muted-foreground">Running mate</legend>
-                <div>
-                  <Label htmlFor="vp-name" className="text-xs text-muted-foreground">Vice President's name {presetKey ? "(leave blank for the historical VP)" : "(leave blank to have one chosen for you)"}</Label>
-                  <Input id="vp-name" value={vpName} onChange={e => setVpName(e.target.value)} placeholder="e.g. Sen. Maria Delgado" className="mt-1" maxLength={80} />
-                </div>
-                {vpName.trim() && (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2" role="radiogroup" aria-label="Running mate background">
-                    {VP_CHOICES.map(v => (
-                      <button key={v.key} type="button" role="radio" aria-checked={vpProfile === v.key} onClick={() => setVpProfile(v.key)}
-                        className={`text-left p-3 rounded-md border text-xs transition-colors ${vpProfile === v.key ? "border-accent bg-accent/10" : "border-border hover:border-accent/50"}`}>
-                        <div className="font-semibold text-sm">{v.label}</div>
-                        <div className="text-muted-foreground mt-0.5">{v.desc}</div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </fieldset>
-            )}
 
             <div className="flex flex-wrap gap-3 pt-2">
               <Button type="submit" disabled={busy} className="bg-gradient-presidential text-primary-foreground rounded-full px-6">
@@ -1056,6 +1049,7 @@ export default function Campaigns() {
 
       {step === "year" && (
         <Card className="paper p-8 mb-8 seal-border rounded-2xl animate-fade-in relative overflow-hidden">
+          <div className="absolute -top-20 -right-20 w-72 h-72 bg-accent/10 rounded-full blur-3xl animate-glow-pulse pointer-events-none" />
           <div className="text-center mb-6 relative">
             <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.35em] text-accent mb-2">
               <Calendar className="w-3 h-3" /> Set the Clock <Calendar className="w-3 h-3" />
@@ -1112,6 +1106,7 @@ export default function Campaigns() {
 
       {step === "mods" && (
         <Card className="paper p-8 mb-8 seal-border rounded-2xl animate-fade-in relative overflow-hidden">
+          <div className="absolute -bottom-20 -left-20 w-72 h-72 bg-primary/10 rounded-full blur-3xl animate-glow-pulse pointer-events-none" />
           <div className="text-center mb-6 relative">
             <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.35em] text-accent mb-2">
               <Settings2 className="w-3 h-3" /> Final Step <Settings2 className="w-3 h-3" />
@@ -1216,6 +1211,34 @@ export default function Campaigns() {
               );
             })}
           </div>
+          {mode === "potus" && !presetKey && (
+            <div className="mt-6 paper rounded-xl p-4 border border-border/60 animate-fade-in">
+              <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
+                <div className="serif font-bold text-sm">Choose your running mate</div>
+                <Button type="button" size="sm" variant="outline" disabled={vpLoading} onClick={generateVps}>
+                  {vpLoading ? "Vetting candidates…" : vpOptions.length ? "Draft 3 new options" : "Draft 3 candidates"}
+                </Button>
+              </div>
+              <p className="text-[11px] text-muted-foreground mb-3">Your team vets three running mates. Leave unpicked to let the party choose.</p>
+              {vpLoading && <div className="grid sm:grid-cols-3 gap-3">{[0,1,2].map(i => <div key={i} className="h-44 rounded-lg bg-muted/40 animate-pulse" />)}</div>}
+              {!vpLoading && vpOptions.length > 0 && (
+                <div className="grid sm:grid-cols-3 gap-3" role="radiogroup" aria-label="Running mate">
+                  {vpOptions.map((o, i) => (
+                    <button key={o.name + i} type="button" role="radio" aria-checked={vpPick === i} onClick={() => pickVp(i)}
+                      style={{ animationDelay: `${i * 80}ms` }}
+                      className={`text-left p-3 rounded-lg border-2 text-xs transition-all hover:-translate-y-0.5 hover:shadow-md animate-fade-in ${vpPick === i ? "border-accent bg-accent/10 scale-[1.02]" : "border-border hover:border-accent/50"}`}>
+                      <div className="serif font-bold text-sm">{o.name}</div>
+                      <div className="text-muted-foreground">{o.title}{o.age ? ` · ${o.age}` : ""}{o.home_state ? ` · ${o.home_state}` : ""}</div>
+                      <p className="mt-2 leading-snug">{o.bio}</p>
+                      {o.strengths?.length > 0 && <div className="mt-2 text-success">+ {o.strengths.join(" · ")}</div>}
+                      {o.weaknesses?.length > 0 && <div className="mt-1 text-destructive">− {o.weaknesses.join(" · ")}</div>}
+                      {o.ticket_effect && <div className="mt-2 italic text-muted-foreground">{o.ticket_effect}</div>}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           <div className="mt-6 flex flex-wrap gap-2">
             <Button disabled={busy} onClick={(e) => create(e as any)} className="bg-gradient-presidential text-primary-foreground">
               {busy ? "Confirming…" : "I do solemnly swear"}
