@@ -1,3 +1,5 @@
+import { GarrisonPanel } from "@/components/oval/GarrisonPanel";
+import { StrategicWarDialog } from "@/components/oval/StrategicWarDialog";
 import { useEffect, useState, useRef, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -309,6 +311,7 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory, onCh
 
 
           <TabsContent value="stats" className="flex-1 overflow-y-auto p-4 space-y-3">
+            <GarrisonPanel campaign={campaign} mil={mil} onChange={() => { loadAll(); onChange?.(); }} />
             <div className="text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 pb-1">// readiness · all theaters</div>
             <div className="grid sm:grid-cols-2 gap-3">
               <Gauge label="Combat Readiness" value={Math.round(mil.readiness ?? 75)} icon={Shield} />
@@ -1230,6 +1233,7 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
       </div>
 
       {isLive && <DeploymentManager conflict={conflict} mil={mil} onChange={onChange} />}
+      {isLive && !!campaign.mods?.strategic_mode && <StrategicLauncher campaign={campaign} conflict={conflict} onChange={onChange} />}
 
 
       {isLive && (
@@ -1438,5 +1442,15 @@ function DeploymentManager({ conflict, mil, onChange }: any) {
       </div>
       <p className="text-[10px] text-zinc-500 italic">When the war ends, all surviving deployed units flow back into the national stockpile automatically.</p>
     </div>
+  );
+}
+
+function StrategicLauncher({ campaign, conflict, onChange }: any) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)} className="w-full bg-amber-600 hover:bg-amber-500 text-black font-bold">Open strategic theater map</Button>
+      {open && <StrategicWarDialog campaign={campaign} conflict={conflict} onClose={() => { setOpen(false); onChange?.(); }} />}
+    </>
   );
 }
