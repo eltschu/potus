@@ -503,93 +503,6 @@ export default function Campaigns() {
       {premiumLock && <PremiumLockDialog feature={premiumLock.feature} tier={premiumLock.tier} onClose={() => setPremiumLock(null)} />}
 
       {/* Persistent creation progress ribbon (card-stack chapter markers) */}
-      {step !== "list" && (() => {
-        const chapters = mode === "secretary"
-          ? [
-              { k: "mode", label: "Path" },
-              { k: "dept", label: "Dept" },
-              { k: "form", label: "Identity" },
-            ]
-          : mode === "uk"
-          ? [
-              { k: "mode", label: "Path" },
-              { k: "form", label: "Identity" },
-              { k: "values", label: "Platform" },
-              { k: "cabinet", label: "Cabinet" },
-              { k: "year", label: "Era" },
-              { k: "scenario", label: "World" },
-              { k: "mods", label: "Rules" },
-            ]
-          : [
-              { k: "mode", label: "Path" },
-              { k: "preset", label: "History" },
-              { k: "form", label: "Identity" },
-              { k: "values", label: "Platform" },
-              { k: "cabinet", label: "Cabinet" },
-              { k: "year", label: "Era" },
-              { k: "scenario", label: "World" },
-              { k: "mods", label: "Rules" },
-            ];
-        const idx = chapters.findIndex(c => c.k === step);
-        if (idx < 0) return null;
-        return (
-          <>
-            {/* Floating chapter popover — bottom-right, opens a dialog */}
-            <Dialog>
-              <DialogTrigger asChild>
-                <button
-                  className="fixed bottom-6 right-6 z-40 group animate-scale-in"
-                  aria-label="Creation progress"
-                >
-                  <div className="relative flex items-center gap-3 pl-3 pr-4 py-2.5 rounded-full bg-background/90 backdrop-blur-xl border border-accent/40 shadow-[0_10px_40px_-10px_hsl(var(--accent)/0.5)] hover:shadow-[0_14px_50px_-10px_hsl(var(--accent)/0.7)] transition-all hover:-translate-y-0.5">
-                    <div className="relative w-9 h-9 shrink-0">
-                      <svg viewBox="0 0 36 36" className="w-9 h-9 -rotate-90">
-                        <circle cx="18" cy="18" r="15" fill="none" stroke="hsl(var(--border))" strokeWidth="3" />
-                        <circle
-                          cx="18" cy="18" r="15" fill="none"
-                          stroke="hsl(var(--accent))" strokeWidth="3" strokeLinecap="round"
-                          strokeDasharray={`${((idx + 1) / chapters.length) * 94.2} 94.2`}
-                          className="transition-all duration-500"
-                        />
-                      </svg>
-                      <span className="absolute inset-0 flex items-center justify-center text-[10px] font-black text-accent">
-                        {idx + 1}/{chapters.length}
-                      </span>
-                    </div>
-                    <div className="text-left pr-1">
-                      <div className="text-[9px] uppercase tracking-widest text-muted-foreground leading-none">Chapter</div>
-                      <div className="text-sm font-bold serif leading-tight mt-0.5">{chapters[idx].label}</div>
-                    </div>
-                  </div>
-                </button>
-              </DialogTrigger>
-              <DialogContent className="max-w-md">
-                <DialogHeader>
-                  <DialogTitle className="serif text-2xl">Your Journey</DialogTitle>
-                </DialogHeader>
-                <ol className="space-y-2 mt-2">
-                  {chapters.map((c, i) => {
-                    const done = i < idx, active = i === idx;
-                    return (
-                      <li key={c.k} className={`flex items-center gap-3 p-3 rounded-lg border transition-all ${active ? "border-accent bg-accent/10 shadow-sm" : done ? "border-border/60 bg-secondary/40" : "border-border/40 opacity-60"}`}>
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${done ? "bg-accent text-accent-foreground" : active ? "bg-accent/20 text-accent ring-2 ring-accent" : "bg-secondary text-muted-foreground"}`}>
-                          {done ? "✓" : i + 1}
-                        </div>
-                        <div className="flex-1">
-                          <div className={`text-sm font-semibold ${active ? "text-accent" : ""}`}>{c.label}</div>
-                        </div>
-                        {active && <span className="text-[10px] uppercase tracking-widest text-accent font-bold">Now</span>}
-                      </li>
-                    );
-                  })}
-                </ol>
-              </DialogContent>
-            </Dialog>
-          </>
-
-        );
-      })()}
-
       {/* List view renders inline; all other career-creation steps render inside a modal. */}
       {step === "list" && (
 
@@ -635,14 +548,48 @@ export default function Campaigns() {
       )}
 
       <Dialog open={step !== "list"} onOpenChange={(o) => { if (!o) reset(); }}>
-        <DialogContent className="career-dialog max-w-5xl w-[95vw] max-h-[90dvh] overflow-y-auto p-4 sm:p-8">
+        <DialogContent onOpenAutoFocus={event => event.preventDefault()} className="career-dialog max-w-5xl w-[95vw] max-h-[90dvh] overflow-y-auto p-4 sm:p-8">
+          <DialogTitle className="serif text-xl pr-8">New career</DialogTitle>
+          {(() => {
+        const chapters = mode === "secretary"
+          ? [
+              { k: "mode", label: "Path" },
+              { k: "dept", label: "Dept" },
+              { k: "form", label: "Identity" },
+            ]
+          : mode === "uk"
+          ? [
+              { k: "mode", label: "Path" },
+              { k: "form", label: "Identity" },
+              { k: "values", label: "Platform" },
+              { k: "cabinet", label: "Cabinet" },
+              { k: "year", label: "Era" },
+              { k: "scenario", label: "World" },
+              { k: "mods", label: "Rules" },
+            ]
+          : [
+              { k: "mode", label: "Path" },
+              { k: "preset", label: "History" },
+              { k: "form", label: "Identity" },
+              { k: "values", label: "Platform" },
+              { k: "cabinet", label: "Cabinet" },
+              { k: "year", label: "Era" },
+              { k: "scenario", label: "World" },
+              { k: "mods", label: "Rules" },
+            ];
+            const idx = chapters.findIndex(c => c.k === step);
+            return <div className="border-b border-border pb-4 space-y-3">
+              <div className="flex justify-between text-xs text-muted-foreground"><span>{mode === "uk" ? "Prime Minister" : mode === "secretary" ? "Cabinet secretary" : "President"}</span><span>Step {Math.max(1, idx + 1)} of {chapters.length}</span></div>
+              <ol className="flex flex-wrap gap-x-4 gap-y-2 text-xs" aria-label="Career progress">{chapters.map((chapter, i) => <li key={chapter.k} aria-current={chapter.k === step ? "step" : undefined} className={chapter.k === step ? "text-foreground font-bold border-b-2 border-accent pb-1" : "text-muted-foreground"}>{i < idx ? "✓" : i + 1} {chapter.label}</li>)}</ol>
+            </div>;
+          })()}
           <div key={step} className="animate-scale-in">
 
 
 
       {step === "mode" && (
         <div className="mb-8 animate-fade-in">
-          <div className="text-center mb-12 relative">
+          <div className="mb-5 relative">
             {/* Halo behind title */}
             <div className="pointer-events-none absolute inset-0 -top-10 flex justify-center">
               <div className="w-[420px] h-[180px] bg-accent/20 blur-3xl rounded-full animate-glow-pulse" />
@@ -654,14 +601,7 @@ export default function Campaigns() {
               <Sparkles className="w-3 h-3 animate-glow-pulse" />
               <span className="h-px w-10 bg-accent/60" />
             </div>
-            <h2 className="relative serif text-5xl sm:text-7xl font-black leading-[0.95] tracking-tight animate-slide-up">
-              <span className="block bg-[linear-gradient(90deg,hsl(var(--foreground)),hsl(var(--accent)),hsl(var(--foreground)))] bg-[length:200%_100%] bg-clip-text text-transparent animate-shimmer drop-shadow-sm">
-                One Simulator.
-              </span>
-              <span className="block bg-[linear-gradient(90deg,hsl(var(--accent)),hsl(var(--primary)),hsl(var(--accent)))] bg-[length:200%_100%] bg-clip-text text-transparent animate-shimmer italic" style={{ animationDelay: "1s" }}>
-                Three Careers.
-              </span>
-            </h2>
+            <h2 className="serif text-2xl sm:text-3xl font-bold">Choose your office</h2>
             <div className="flex items-center justify-center gap-3 mt-5 animate-fade-in" style={{ animationDelay: "200ms" }}>
               <div className="h-px w-12 bg-gradient-to-r from-transparent to-accent/60" />
               <p className="text-sm text-muted-foreground italic serif">Pick the seat of power you'll occupy.</p>
@@ -680,11 +620,11 @@ export default function Campaigns() {
               { key: "secretary", icon: Crown, title: "Cabinet Secretary", subtitle: "Defense · State · Treasury", desc: "Manage departmental priorities, submit policy memoranda and answer to the President.", flag: flagUS, ring: "ring-amber-600/40", badge: "NEW",
                 onClick: () => { setMode("secretary"); setStep("dept"); } },
             ].map((opt, i) => (
-              <button
+              <Button variant="outline"
                 key={opt.key}
                 onClick={opt.onClick}
                 style={{ animationDelay: `${i * 80}ms` }}
-                className={`group relative paper p-6 rounded-xl text-left transition-all duration-300 hover:-translate-y-1 hover:shadow-presidential border-2 border-transparent hover:border-accent overflow-hidden animate-fade-in`}
+                className="group relative h-auto whitespace-normal p-4 rounded-md text-left justify-start border-border hover:border-accent overflow-hidden"
               >
                 {/* Faint flag-fill on hover */}
                 <div
@@ -706,7 +646,7 @@ export default function Campaigns() {
                   <p className="text-sm text-muted-foreground">{opt.desc}</p>
                 </div>
                 <ChevronRight className="absolute bottom-4 right-4 w-5 h-5 text-muted-foreground group-hover:text-accent group-hover:translate-x-1 transition-all z-10" />
-              </button>
+              </Button>
             ))}
           </div>
 
@@ -732,7 +672,7 @@ export default function Campaigns() {
               </button>
             ))}
           </div>
-          <div className="mt-6 flex gap-2">
+          <div className="mt-6 flex flex-wrap gap-2">
             <Button variant="ghost" onClick={() => setStep("mode")}>← Back</Button>
             <Button variant="ghost" onClick={reset}>Cancel</Button>
           </div>
@@ -811,7 +751,7 @@ export default function Campaigns() {
                   {hoverState ? <span className="animate-fade-in">📍 {hoverState}</span> : <span className="opacity-60">Selected: {state}</span>}
                 </span>
               </div>
-              <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-6 gap-1.5 p-2 bg-secondary/40 rounded-xl border border-border max-h-72 overflow-y-auto">
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-1.5">
                 {REGIONS.map(s => {
                   const isSel = state === s;
                   const isHov = hoverState === s;
@@ -824,13 +764,13 @@ export default function Campaigns() {
                       onClick={() => { setState(s); setConfirmState(s); setTimeout(() => setConfirmState(null), 1200); }}
                       className={`relative text-[11px] font-semibold px-2 py-2 rounded-md transition-all duration-200 border ${
                         isSel
-                          ? "bg-gradient-to-br from-blue-600 via-white to-red-600 text-[hsl(220_85%_15%)] border-accent shadow-md scale-105"
+                          ? "bg-primary text-primary-foreground border-primary"
                           : isHov
                           ? "bg-accent/30 border-accent/60 scale-105"
                           : "bg-card border-border hover:bg-accent/10 hover:border-accent/40"
                       }`}
                     >
-                      {s.length > 12 ? s.split(" ").map(w => w[0]).join("") : s}
+                      {s}
                       {confirmState === s && (
                         <span className="absolute -top-1 -right-1 text-[9px] bg-success text-success-foreground px-1 rounded-full animate-scale-in">✓</span>
                       )}
@@ -840,7 +780,7 @@ export default function Campaigns() {
               </div>
             </div>
 
-            <div className="flex gap-3 pt-2">
+            <div className="flex flex-wrap gap-3 pt-2">
               <Button type="submit" disabled={busy} className="bg-gradient-presidential text-primary-foreground rounded-full px-6">
                 {busy ? "Confirming…" : mode === "potus" ? "Next: Your values →" : "Accept the appointment"}
               </Button>
@@ -887,7 +827,7 @@ export default function Campaigns() {
               </div>
             ))}
           </div>
-          <div className="mt-6 flex gap-2">
+          <div className="mt-6 flex flex-wrap gap-2">
             <Button onClick={() => setStep("cabinet")} className="bg-gradient-presidential text-primary-foreground">Next: Build your cabinet →</Button>
             <Button variant="ghost" onClick={() => setStep("form")}>← Back</Button>
             <Button variant="ghost" onClick={reset}>Cancel</Button>
@@ -921,7 +861,7 @@ export default function Campaigns() {
               </button>
             ))}
           </div>
-          <div className="mt-6 flex gap-2">
+          <div className="mt-6 flex flex-wrap gap-2">
             <Button onClick={() => setStep("year")} className="bg-gradient-presidential text-primary-foreground">
               Next: Choose your era →
             </Button>
@@ -996,7 +936,7 @@ export default function Campaigns() {
               )}
             </button>
           </div>
-          <div className="mt-6 flex gap-2">
+          <div className="mt-6 flex flex-wrap gap-2">
             <Button onClick={() => setStep("mods")} className="bg-gradient-presidential text-primary-foreground">
               Next: Mods & rules →
             </Button>
@@ -1013,8 +953,8 @@ export default function Campaigns() {
             <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.35em] text-accent mb-2">
               <Sparkles className="w-3 h-3 animate-glow-pulse" /> Start Your Career <Sparkles className="w-3 h-3 animate-glow-pulse" />
             </div>
-            <h2 className="serif text-4xl sm:text-5xl font-black bg-[linear-gradient(90deg,hsl(var(--foreground)),hsl(var(--accent)),hsl(var(--foreground)))] bg-[length:200%_100%] bg-clip-text text-transparent animate-shimmer">
-              Build Your Own — or Step Into History
+            <h2 className="serif text-2xl sm:text-3xl font-bold">
+              Choose your identity
             </h2>
             <p className="text-sm text-muted-foreground mt-3 italic">{isUK ? "Forge an original Prime Minister, or take office as one of Britain's giants." : "Forge an original POTUS, or take command as one of history's giants."}</p>
           </div>
@@ -1074,7 +1014,7 @@ export default function Campaigns() {
             </div>
           </div>
 
-          <div className="mt-6 flex gap-2">
+          <div className="mt-6 flex flex-wrap gap-2">
             <Button variant="ghost" onClick={() => setStep("mode")}>← Back</Button>
             <Button variant="ghost" onClick={reset}>Cancel</Button>
           </div>
@@ -1119,7 +1059,7 @@ export default function Campaigns() {
               );
             })}
           </div>
-          <div className="mt-6 flex gap-2">
+          <div className="mt-6 flex flex-wrap gap-2">
             <Button onClick={() => { setScenarioKey("peacetime"); setStep("scenario"); }} className="bg-gradient-presidential text-primary-foreground">
               Next: Choose your scenario →
             </Button>
@@ -1223,7 +1163,7 @@ export default function Campaigns() {
               );
             })}
           </div>
-          <div className="mt-6 flex gap-2">
+          <div className="mt-6 flex flex-wrap gap-2">
             <Button disabled={busy} onClick={(e) => create(e as any)} className="bg-gradient-presidential text-primary-foreground">
               {busy ? "Confirming…" : "I do solemnly swear"}
             </Button>

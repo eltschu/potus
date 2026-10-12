@@ -1,4 +1,6 @@
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useState } from "react";
+import { CareerArticleDialog } from "./CareerArticleDialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useNavigate } from "react-router-dom";
@@ -10,15 +12,18 @@ const COPY: Record<string, { title: string; tag: string; body: string }> = {
   reelected: { title: "RE-ELECTED", tag: "Four more years", body: "The country gave you another mandate. The work continues." },
 };
 
-export const GameOverDialog = ({ status, election }: { status: string; election?: any }) => {
+export const GameOverDialog = ({ status, election, campaign }: { status: string; election?: any; campaign?: any }) => {
+  const [articleOpen, setArticleOpen] = useState(false);
   const nav = useNavigate();
   const c = COPY[status] || COPY.defeated;
+  if (articleOpen && campaign) return <CareerArticleDialog campaign={campaign} onClose={() => setArticleOpen(false)} />;
   return (
     <Dialog open>
-      <DialogContent className="max-w-lg p-0 overflow-hidden">
+      <DialogContent className="max-w-lg p-0 overflow-y-auto">
+        <DialogTitle className="sr-only">Career concluded</DialogTitle>
         <div className="presidential-bg p-6 text-primary-foreground text-center">
           <div className="text-xs uppercase tracking-[0.3em] text-accent">{c.tag}</div>
-          <h1 className="serif text-5xl font-black mt-2">{c.title}</h1>
+          <h1 className="serif text-3xl sm:text-4xl font-black mt-2">{c.title}</h1>
         </div>
         <div className="p-6 space-y-4">
           <p className="text-sm leading-relaxed">{c.body}</p>
@@ -30,7 +35,8 @@ export const GameOverDialog = ({ status, election }: { status: string; election?
               {election.summary && <p className="italic mt-2 text-muted-foreground">{election.summary}</p>}
             </Card>
           )}
-          <Button onClick={() => nav("/")} className="w-full bg-gradient-gold text-accent-foreground">
+          {campaign && <Button onClick={() => setArticleOpen(true)} variant="outline" className="w-full">Read career biography</Button>}
+          <Button onClick={() => nav("/campaigns")} className="w-full bg-gradient-gold text-accent-foreground">
             Return to Campaigns
           </Button>
         </div>
