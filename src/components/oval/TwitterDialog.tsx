@@ -147,7 +147,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
   const [bannerPicker, setBannerPicker] = useState(false);
 
   const { isUltimate } = useIsUltimate();
-  const initialPfp = campaign?.mods?.potus_avatar || (campaign?.country === "UK" ? "union-flag" : "old-glory");
+  const initialPfp = campaign?.mods?.potus_avatar || (campaign?.country === "UK" ? "union-flag" : "eagle-flag");
   const initialBanner = campaign?.mods?.potus_banner || "capitol-dome";
   const initialPfpUrl = campaign?.mods?.potus_avatar_url || null;
   const initialBannerUrl = campaign?.mods?.potus_banner_url || null;
