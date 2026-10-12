@@ -1616,7 +1616,6 @@ async function sack(supabase: any, payload: any) {
     const { data: cw } = await supabase.from("campaigns").select("current_week").eq("id", payload.campaign_id).single();
     const row = { campaign_id: payload.campaign_id, week: cw?.current_week || 1, sender_kind: "cabinet", sender_id: payload.member_id, sender_name: target.name, sender_role: "Vice President", urgency: "urgent", subject: "Resignation — Vice President", body: `Mr. President,\n\nAs you have asked, I hereby resign the office of Vice President of the United States, effective immediately. A copy of this letter has been delivered to the Secretary of State.\n\n${target.name}`, related_event_title: `${target.name} resigns as Vice President` };
     await supabase.from("inbox_messages").insert(row);
-    await mirrorInboxToChat(supabase, row);
   }
   // Mark vacant instead of deleting so the seat still shows up in the cabinet menu.
   await supabase.from("cabinet_members").update({
@@ -3162,14 +3161,12 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
 
   // Campaign action results — guarantee EVERY ordered action gets an outcome
   if (campActs?.length) {
-    for (let i = 0; i < campActs.length; i++) {
+    await Promise.all(campActs.map((ca: any, i: number) => {
       const r = result.campaign_action_results?.[i];
-      const outcome = r?.outcome || `${campActs[i].action_type} carried out${campActs[i].state ? ` in ${campActs[i].state}` : ""}.`;
+      const outcome = r?.outcome || `${ca.action_type} carried out${ca.state ? ` in ${ca.state}` : ""}.`;
       const ad = typeof r?.approval_delta === "number" ? r.approval_delta : (Math.random() * 1.5 - 0.3);
-      await supabase.from("campaign_actions").update({
-        outcome, approval_delta: ad,
-      }).eq("id", campActs[i].id);
-    }
+      return supabase.from("campaign_actions").update({ outcome, approval_delta: ad }).eq("id", ca.id);
+    }));
   }
 
   // Event response outcomes — guarantee EVERY response is resolved
@@ -3247,7 +3244,6 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
   if (room > 0 && dedup.length > 0) {
     const toInsert = dedup.slice(0, room).map(({ _sender_id, ...x }: any) => x);
     await supabase.from("inbox_messages").insert(toInsert);
-    for (const row of toInsert) await mirrorInboxToChat(supabase, row);
   }
 
   // Apply deltas
@@ -5960,7 +5956,6 @@ async function processResignations(supabase: any, campaignId: string, week: numb
       related_event_title: `${m.name} resigns as ${m.role}`,
     };
     await supabase.from("inbox_messages").insert(resignRow);
-    await mirrorInboxToChat(supabase, resignRow);
   }
 }
 
