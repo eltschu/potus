@@ -25,8 +25,8 @@ function fixWinding(fc: any) {
     const g = f.geometry;
     const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
     for (const poly of polys) {
-      for (let i = 0; i < poly.length; i++) {
-        if (geoArea({ type: "Polygon", coordinates: [poly[i]] } as any) > 2 * Math.PI) poly[i] = [...poly[i]].reverse();
+      if (poly[0] && geoArea({ type: "Polygon", coordinates: [poly[0]] } as any) > 2 * Math.PI) {
+        for (let i = 0; i < poly.length; i++) poly[i] = [...poly[i]].reverse();
       }
     }
   }
