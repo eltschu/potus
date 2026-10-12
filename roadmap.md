@@ -1,4 +1,5 @@
 # Setup, pace, cabinet loyalty and space
+- [ ] Rework Intelligence into a blue map-led briefing room with realistic collection, oversight and consequences; verify authorizations and turn resolution.
 - [x] Smoother career setup (removed staggered/pulsing animations and blur halos).
 - [x] Week-by-week or month-by-month pace toggle.
 - [x] Four-year start dates 1944–2026 with inherited wars (opt-out toggle).
