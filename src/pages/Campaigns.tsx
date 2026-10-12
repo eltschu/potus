@@ -281,6 +281,7 @@ export default function Campaigns() {
   const pickVp = (i: number) => { const o = vpOptions[i]; setVpPick(i); setVpName(o.name); setVpProfile(o.profile); };
   const [premiumLock, setPremiumLock] = useState<{ feature: string; tier?: "premium" | "ultimate" } | null>(null);
   useEffect(() => { sessionStorage.removeItem("potus-intro"); }, []);
+  useEffect(() => { if (step === "mods" && mode === "potus" && !presetKey && !vpOptions.length && !vpLoading) generateVps(); }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
   const [hoverState, setHoverState] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<string | null>(null);
 
