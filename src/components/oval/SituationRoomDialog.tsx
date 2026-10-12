@@ -966,7 +966,7 @@ function CountryActionDialog({ campaign, actor, conflict, secretaryAdvisory, onC
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-md bg-zinc-950 text-zinc-100 border-zinc-800 font-mono">
+      <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto bg-zinc-950 text-zinc-100 border-zinc-800 font-mono">
         <div className="flex items-center justify-between border-b border-zinc-800 pb-2 mb-3">
           <div>
             <div className="text-[10px] uppercase tracking-widest text-zinc-500">// theater</div>
@@ -978,6 +978,7 @@ function CountryActionDialog({ campaign, actor, conflict, secretaryAdvisory, onC
           <button onClick={onClose} className="text-zinc-500 hover:text-zinc-200"><X className="w-4 h-4" /></button>
         </div>
         <div className="space-y-3">
+          {actor.country && <GarrisonPanel campaign={campaign} mil={mil} country={actor.country} />}
           {!conflict && (
             <div className="grid grid-cols-2 gap-1 bg-zinc-900 p-1 rounded border border-zinc-800">
               <button onClick={() => setIntent("friendly")}
