@@ -818,9 +818,6 @@ export default function Campaigns() {
                       }`}
                     >
                       {s}
-                      {confirmState === s && (
-                        <span className="absolute -top-1 -right-1 text-[9px] bg-success text-success-foreground px-1 rounded-full animate-scale-in">✓</span>
-                      )}
                     </button>
                   );
                 })}
