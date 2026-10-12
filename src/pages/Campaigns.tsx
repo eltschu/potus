@@ -94,6 +94,15 @@ const CABINET_ARCHETYPES: { key: string; label: string; desc: string; emoji: str
   { key: "loyalists", label: "Loyalists First", desc: "Devoted to you. Some skilled, many not — blinded by loyalty.", emoji: "🤝" },
 ];
 
+const VP_CHOICES = [
+  { key: "senator", label: "Senate veteran", desc: "Experienced dealmaker with an independent streak." },
+  { key: "governor", label: "Swing-state governor", desc: "Executive record and a regional base." },
+  { key: "loyalist", label: "Campaign loyalist", desc: "Fiercely loyal, thin on governing." },
+  { key: "general", label: "Retired general", desc: "Strong on security, new to politics." },
+  { key: "outsider", label: "Celebrity outsider", desc: "Popular, unpredictable, inexperienced." },
+  { key: "rival", label: "Former rival", desc: "Capable and ambitious, not close to you." },
+];
+
 type Scenario = {
   key: string; label: string; emoji: string; desc: string;
   statOverrides?: Record<string, number>;
@@ -397,7 +406,7 @@ export default function Campaigns() {
             population_m: 333, pop_growth_pct: 0.4,
             demographics: { white: 58, hispanic: 19, black: 13, asian: 6, other: 4 },
           } } : {}),
-        } : {},
+        } : { time_scale: timeScale },
         preset_key: isPlayerHead ? presetKey : null,
       };
       if (stableMode === "potus") {
@@ -769,7 +778,7 @@ export default function Campaigns() {
                         isSel
                           ? "bg-primary text-primary-foreground border-primary"
                           : isHov
-                          ? "bg-accent/30 border-accent/60 scale-105"
+                          ? "bg-accent/30 border-accent/60"
                           : "bg-card border-border hover:bg-accent/10 hover:border-accent/40"
                       }`}
                     >
@@ -782,6 +791,27 @@ export default function Campaigns() {
                 })}
               </div>
             </div>
+
+            {mode === "potus" && (
+              <fieldset className="border-t border-border pt-5 space-y-3">
+                <legend className="text-xs uppercase tracking-wider text-muted-foreground">Running mate</legend>
+                <div>
+                  <Label htmlFor="vp-name" className="text-xs text-muted-foreground">Vice President's name {presetKey ? "(leave blank for the historical VP)" : "(leave blank to have one chosen for you)"}</Label>
+                  <Input id="vp-name" value={vpName} onChange={e => setVpName(e.target.value)} placeholder="e.g. Sen. Maria Delgado" className="mt-1" maxLength={80} />
+                </div>
+                {vpName.trim() && (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2" role="radiogroup" aria-label="Running mate background">
+                    {VP_CHOICES.map(v => (
+                      <button key={v.key} type="button" role="radio" aria-checked={vpProfile === v.key} onClick={() => setVpProfile(v.key)}
+                        className={`text-left p-3 rounded-md border text-xs transition-colors ${vpProfile === v.key ? "border-accent bg-accent/10" : "border-border hover:border-accent/50"}`}>
+                        <div className="font-semibold text-sm">{v.label}</div>
+                        <div className="text-muted-foreground mt-0.5">{v.desc}</div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </fieldset>
+            )}
 
             <div className="flex flex-wrap gap-3 pt-2">
               <Button type="submit" disabled={busy} className="bg-gradient-presidential text-primary-foreground rounded-full px-6">
