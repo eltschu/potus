@@ -1,4 +1,4 @@
 # UI repairs
-- [ ] Restore readable player names on narrow screens.
-- [ ] Constrain popup scrolling and keep titles and controls reachable.
-- [ ] Verify signed-in cabinet, minigame, and Oval screens.
+- [x] Restore readable player names on narrow screens.
+- [x] Constrain popup scrolling and keep titles and controls reachable.
+- [x] Verify signed-in cabinet, minigame, and Oval screens.
