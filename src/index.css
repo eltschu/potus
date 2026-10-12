@@ -96,6 +96,12 @@
 }
 
 @layer components {
+  .dialog-content { overscroll-behavior: contain; }
+  .dialog-content > * { min-width: 0; }
+  .dialog-content.flex.flex-col > * { flex-shrink: 0; }
+  .dialog-content.flex.flex-col .flex-1 { min-height: 0; }
+  .dialog-content.flex.flex-col > .flex-1 { flex-shrink: 1; }
+  .dialog-content [class*="overflow-y-auto"] { overscroll-behavior-y: contain; }
   .seal-border {
     background:
       linear-gradient(hsl(var(--card)), hsl(var(--card))) padding-box,

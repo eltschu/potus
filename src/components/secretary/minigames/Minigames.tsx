@@ -414,7 +414,7 @@ export function MinigameDialog({ campaign, dept, game, onClose }: { campaign: an
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-xl w-[calc(100vw-1rem)] max-h-[92vh] overflow-y-auto">
+      <DialogContent className="max-w-xl max-h-[92dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="serif text-2xl">{game.name}</DialogTitle>
           <p className="text-xs text-muted-foreground"><Trophy className="w-3 h-3 inline mr-1" />Challenge: {game.challenge}</p>

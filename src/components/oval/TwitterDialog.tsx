@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -301,15 +301,16 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
 
     return (
       <Dialog open onOpenChange={onClose}>
-        <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto p-0 bg-black text-white border-zinc-700">
+        <DialogContent className="max-w-2xl max-h-[92dvh] overflow-y-auto p-0 bg-black text-white border-zinc-700 [&>button:last-child]:hidden">
           <div className="sticky top-0 z-20 bg-black/85 backdrop-blur-md border-b border-zinc-800 px-3 py-2.5 flex items-center gap-4">
             <button onClick={() => setViewingHandle(null)} className="p-2 rounded-full hover:bg-zinc-900">
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="font-bold text-[17px] leading-tight">{fallbackName}</div>
               <div className="text-[12px] text-zinc-500">{posts.length} post{posts.length === 1 ? "" : "s"}</div>
             </div>
+            <DialogClose asChild><Button variant="ghost" size="icon" aria-label="Close" className="shrink-0"><XIcon className="w-5 h-5" /></Button></DialogClose>
           </div>
           {/* Banner image */}
           <div className="relative h-36 bg-zinc-800 overflow-hidden">
@@ -490,15 +491,18 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
   const feed = feedTab === "following" ? followingFeed : top;
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto p-0 bg-black text-white border-zinc-700">
+      <DialogContent className="max-w-2xl max-h-[92dvh] overflow-y-auto p-0 bg-black text-white border-zinc-700 [&>button:last-child]:hidden">
         <div className="sticky top-0 z-20 bg-black/85 backdrop-blur-md border-b border-zinc-800">
           <div className="px-4 pt-3 pb-1 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <XIcon className="w-6 h-6 fill-white" strokeWidth={3} />
               <span className="font-bold text-[20px]">Home</span>
             </div>
-            <Avatar handle={potusHandle} kind="gray" name={authorName} size={32}
-              overrideSeed={potusAvatar} customUrl={potusAvatarUrlCustom} onClick={() => openProfile(potusHandle)} />
+            <div className="flex items-center gap-2">
+              <Avatar handle={potusHandle} kind="gray" name={authorName} size={32}
+                overrideSeed={potusAvatar} customUrl={potusAvatarUrlCustom} onClick={() => openProfile(potusHandle)} />
+              <DialogClose asChild><Button variant="ghost" size="icon" aria-label="Close"><XIcon className="w-5 h-5" /></Button></DialogClose>
+            </div>
           </div>
           <div className="grid grid-cols-2 text-[15px] font-semibold border-b border-zinc-800">
             <button onClick={() => setFeedTab("foryou")} className={`py-3.5 text-center relative ${feedTab === "foryou" ? "" : "text-zinc-500"}`}>
@@ -617,7 +621,7 @@ function TweetCard({ t, reply, loading, onProfile, replyCount, threadTop, onClic
             <span className="text-zinc-500 text-[14px]">W{t.week}</span>
           </div>
           <TweetBody text={t.content} onMention={onProfile} />
-          <div className="flex items-center justify-between mt-3 max-w-md text-zinc-500" onClick={(e) => e.stopPropagation()}>
+          <div className="flex flex-wrap items-center justify-between gap-y-1 mt-3 max-w-md text-zinc-500" onClick={(e) => e.stopPropagation()}>
             <button className="flex items-center gap-1.5 group hover:text-sky-400 transition-colors text-[13px]">
               <div className="p-1.5 rounded-full group-hover:bg-sky-500/10"><MessageCircle className="w-[18px] h-[18px]" /></div>
               {fmt(Math.max(replyCount ?? 0, Math.floor(((t.likes || 0) * 0.06) + ((t.retweets || 0) * 0.35))))}
