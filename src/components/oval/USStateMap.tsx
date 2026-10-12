@@ -24,9 +24,9 @@ const NAME_TO_ABBR: Record<string, string> = {
 export const USStateMap = ({ stateApproval, fallbackApproval, onSelect }: { stateApproval: Record<string, number>; fallbackApproval?: number; onSelect?: (abbr: string, name: string, value: number) => void }) => {
   const [selected, setSelected] = useState<{ name: string; value?: number } | null>(null);
   return (
-    <div className="w-full">
+    <div className="w-full bg-card text-card-foreground p-3 rounded-md">
       <div className="flex justify-between gap-2 text-xs min-h-8 text-muted-foreground"><span>{selected?.name || "United States"}</span><span className="font-semibold text-foreground">{selected ? (selected.value === undefined ? "No regional data" : `${selected.value}% approval`) : "Public approval"}</span></div>
-      <ComposableMap projection="geoAlbersUsa" width={800} height={500} style={{ width: "100%", height: "auto" }}>
+      <ComposableMap projection="geoAlbersUsa" projectionConfig={{ scale: 850 }} width={800} height={500} style={{ width: "100%", height: "auto" }}>
         <Geographies geography={GEO_URL}>
           {({ geographies }) =>
             geographies.map((geo) => {

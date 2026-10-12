@@ -1,9 +1,11 @@
 # Round speed and career presentation
-- [ ] Reduce redundant weekly AI work without changing models or gameplay rules.
-- [ ] Repair order and statement form scrolling and verify submission.
-- [ ] Improve approval-map presentation.
-- [ ] Organize career creation into clear sections.
-- [ ] Add a data-backed Wikipedia-style end-of-career retrospective.
+- [x] Reduce redundant weekly AI work without changing models or gameplay rules.
+- [x] Repair order and statement form scrolling and verify submission.
+- [x] Improve approval-map presentation.
+- [x] Organize career creation into clear sections.
+- [x] Add a data-backed Wikipedia-style end-of-career retrospective.
+
+Verification: Real signed-in statement and executive order submissions read back in pending decisions at 360px. A deployed weekly round returned HTTP 200 in 100.8 seconds; saved memory read back with summary, five facts and updated week 3. No pre-change timing baseline, so a measured speed-up is not established. Biography read back two real weekly records and references, with phone scroll width 342px and bounded height 574px. No ended careers exist for this account, so the automatic end-of-career entry remains unverified; the same article is accessible through the career archive. Four tests pass and preview build is clean.
 
 ## Previous mobile and cabinet completion
 - [x] Repair mobile overflow and scrolling across career screens and dialogs.
