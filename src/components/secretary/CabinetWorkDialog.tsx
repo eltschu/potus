@@ -25,7 +25,7 @@ export function CabinetWorkDialog({ campaign, dept, work, onClose, onChange }: {
   useEffect(() => {
     let live = true;
     Promise.all([
-      supabase.from("world_actors").select("id,name,country,relation").eq("campaign_id", campaign.id).eq("kind", "country").order("relation").limit(60),
+      supabase.from("world_actors").select("id,name,country,relation").eq("campaign_id", campaign.id).eq("kind", "country").order("country"),
       supabase.from("conflicts").select("enemy,theater,status").eq("campaign_id", campaign.id).in("status", ["active", "escalated"]),
       supabase.from("dept_actions").select("*").eq("campaign_id", campaign.id).eq("week", campaign.current_week).eq("action_type", `cabinet_work:${work.id}`).maybeSingle(),
     ]).then(([a, c, r]) => {

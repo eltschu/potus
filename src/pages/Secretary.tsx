@@ -47,7 +47,7 @@ export default function Secretary({ campaign: campaignProp }: { campaign?: any }
         .from("cabinet_members")
         .select("*")
         .eq("campaign_id", c.id)
-        .eq("role", c.secretary_role)
+        .eq("role", getDept(c.secretary_role)?.role || c.secretary_role)
         .maybeSingle();
       setSecMember(cm);
       if (cm) {
