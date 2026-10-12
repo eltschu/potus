@@ -4,9 +4,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { Scale, Eye, CheckCircle2, XCircle, Circle } from "lucide-react";
+import { Scale, CheckCircle2, XCircle, Circle } from "lucide-react";
 import { CourtState, Lean, balance, confirmChance, initialCourt, partyLean } from "@/lib/court";
-import { IntelState, OPS, initialIntel, opDef } from "@/lib/intel";
 
 async function saveMod(campaignId: string, key: string, value: any) {
   const { data } = await supabase.from("campaigns").select("mods").eq("id", campaignId).single();
@@ -84,63 +83,4 @@ export const CourtDialog = ({ campaign, onClose }: any) => {
   );
 };
 
-export const IntelDialog = ({ campaign, onClose }: any) => {
-  const year = campaign.start_year || 2026;
-  const [intel, setIntel] = useState<IntelState>(() => campaign.mods?.intel || initialIntel());
-  const [targets, setTargets] = useState<string[]>([]);
-  const [target, setTarget] = useState("");
-  const [saving, setSaving] = useState(false);
-  useEffect(() => {
-    supabase.from("world_actors").select("country").eq("campaign_id", campaign.id).eq("kind", "country").then(({ data }) => {
-      const t = Array.from(new Set((data || []).map((d: any) => d.country).filter(Boolean))) as string[];
-      setTargets(t); setTarget(t[0] || "");
-    });
-  }, [campaign.id]);
-
-  const commit = async (next: IntelState, msg: string) => {
-    setSaving(true);
-    try { await saveMod(campaign.id, "intel", next); setIntel(next); toast.success(msg); }
-    catch (e: any) { toast.error(e.message); } finally { setSaving(false); }
-  };
-  const launch = (key: string) => {
-    if (!target) return;
-    const op = { id: `${key}-${campaign.current_week}-${Date.now()}`, key, target, started: campaign.current_week, status: "active" as const };
-    commit({ ...intel, ops: [op, ...intel.ops].slice(0, 30) }, `${opDef(key)?.label} authorized. It stays classified — unless it leaks.`);
-  };
-  const moleHunt = () => commit({ ...intel, mole_suspected: false, log: [{ week: campaign.current_week, tone: "good" as const, text: "Mole hunt concluded; a suspect was arrested." }, ...intel.log] }, "Mole hunt complete.");
-  const active = intel.ops.filter(o => o.status === "active");
-
-  return (
-    <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
-        <DialogHeader><DialogTitle className="serif flex items-center gap-2"><Eye className="w-5 h-5 text-accent" /> Intelligence Directorate</DialogTitle></DialogHeader>
-        {intel.mole_suspected && (
-          <div className="p-3 rounded-md border border-destructive text-sm flex flex-wrap items-center gap-2 justify-between">
-            <span>A mole is suspected. Operations succeed less often.</span>
-            <Button size="sm" variant="destructive" onClick={moleHunt} disabled={saving}>Run a mole hunt</Button>
-          </div>
-        )}
-        <section className="space-y-2">
-          <h3 className="font-semibold text-sm">Authorize a covert operation</h3>
-          <select aria-label="Target country" value={target} onChange={e => setTarget(e.target.value)} className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm">
-            {targets.map(t => <option key={t} value={t}>{t}</option>)}
-          </select>
-          <div className="grid sm:grid-cols-2 gap-2">
-            {OPS.filter(o => !o.minYear || year >= o.minYear).map(o => (
-              <div key={o.key} className="p-3 rounded-md border border-border flex flex-col gap-1">
-                <div className="font-semibold text-sm">{o.label}</div>
-                <div className="text-xs text-muted-foreground">{o.desc}</div>
-                <div className="text-[11px]">~{o.weeks} weeks · {Math.round(o.success * 100)}% success · {o.exposure >= 0.4 ? "high" : o.exposure >= 0.2 ? "moderate" : "low"} leak risk</div>
-                <Button size="sm" className="mt-1 self-start" onClick={() => launch(o.key)} disabled={saving || !target}>Authorize</Button>
-              </div>
-            ))}
-          </div>
-        </section>
-        <h3 className="text-xs uppercase tracking-wider text-muted-foreground">Active operations ({active.length})</h3>
-        {active.length ? <ul className="text-sm space-y-1">{active.map(o => <li key={o.id}>{opDef(o.key)?.label} vs {o.target} · started wk {o.started}</li>)}</ul> : <p className="text-sm text-muted-foreground italic">None.</p>}
-        <h3 className="text-xs uppercase tracking-wider text-muted-foreground">Operations record</h3>
-        <LogList log={intel.log} />
-      </DialogContent>
-    </Dialog>
-  );
-};
+export { IntelDialog } from "./IntelDialog";

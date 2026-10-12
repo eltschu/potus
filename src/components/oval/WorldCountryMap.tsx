@@ -64,6 +64,8 @@ interface Props {
   year?: number;
   flags?: Record<string, any>;
   selfCountry?: string; // "United States" or "United Kingdom" — the player's own country to highlight
+  variant?: "default" | "intel";
+  selectedCountry?: string;
 }
 
 function tone(actor: Actor | undefined, inWar: boolean, isSelf: boolean): { fill: string; stroke: string } {
@@ -77,7 +79,7 @@ function tone(actor: Actor | undefined, inWar: boolean, isSelf: boolean): { fill
   return { fill: "hsl(220 8% 22%)", stroke: "hsl(45 80% 50% / 0.4)" };
 }
 
-const WorldCountryMapImpl = ({ actors, conflicts, onSelect, year, flags, selfCountry = "United States" }: Props) => {
+const WorldCountryMapImpl = ({ actors, conflicts, onSelect, year, flags, selfCountry = "United States", variant = "default", selectedCountry }: Props) => {
   const selfKey = selfCountry.toLowerCase();
   const actorByCountry = useMemo(() => {
     const out: Record<string, Actor> = {};
@@ -104,11 +106,11 @@ const WorldCountryMapImpl = ({ actors, conflicts, onSelect, year, flags, selfCou
   const geography = isHist ? histGeo : geoUrl;
 
   return (
-    <div className="w-full bg-zinc-950 border border-zinc-800 rounded p-2">
+    <div className={variant === "intel" ? "intel-map w-full rounded p-2" : "w-full bg-zinc-950 border border-zinc-800 rounded p-2"}>
       {year && (
         <div className="flex items-center justify-between gap-2 mb-2 px-2 py-1 rounded bg-amber-900/20 border border-amber-700/30 text-[10px] text-amber-300">
           <span className="font-bold tracking-wider">▸ INTEL MAP · {year}</span>
-          <span className="text-amber-400/70 italic">Labels reflect {year} (e.g. USSR, West Germany, Czechoslovakia). Borders approximated.</span>
+          <span className="text-amber-400/70 italic">Historical borders approximated</span>
         </div>
       )}
       <ComposableMap
@@ -131,6 +133,7 @@ const WorldCountryMapImpl = ({ actors, conflicts, onSelect, year, flags, selfCou
               return (
                 <Geography
                   key={geo.rsmKey}
+                  className={variant === "intel" ? `intel-geography ${isSelf ? "intel-self" : country === selectedCountry ? "intel-selected" : inWar ? "intel-war" : actor?.stance === "hostile" || (actor?.relation ?? 50) < 25 ? "intel-hostile" : actor ? "intel-known" : ""}` : undefined}
                   geography={geo}
                   fill={fill}
                   stroke={stroke}
