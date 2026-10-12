@@ -849,6 +849,15 @@ function computeValueStateApproval(vp: Record<string, string> | null | undefined
   return out;
 }
 
+const VP_PROFILES: Record<string, { persona: string; loyalty: number; competence: number; backstory: (n: string, p: string) => string }> = {
+  senator: { persona: "seasoned Senate dealmaker", loyalty: 62, competence: 78, backstory: (n, p) => `${n} served three terms in the U.S. Senate for the ${p} Party and chaired a major committee. Known for cross-aisle relationships and an independent streak.` },
+  governor: { persona: "swing-state governor", loyalty: 60, competence: 72, backstory: (n, p) => `${n} was a two-term ${p} governor of a battleground state. Brings executive experience, a regional base and ambitions of their own.` },
+  loyalist: { persona: "devoted campaign loyalist", loyalty: 82, competence: 55, backstory: (n, p) => `${n} ran the President's campaign operation and has been a ${p} Party fixture for years. Fiercely loyal, thin on governing experience.` },
+  general: { persona: "retired four-star general", loyalty: 65, competence: 74, backstory: (n) => `${n} is a retired four-star general who commanded U.S. forces abroad before entering politics. Respected on security, untested on domestic policy.` },
+  outsider: { persona: "celebrity business outsider", loyalty: 55, competence: 48, backstory: (n) => `${n} built a nationally known business empire and media profile before joining the ticket. Popular with voters, unpredictable in office.` },
+  rival: { persona: "former primary rival", loyalty: 45, competence: 76, backstory: (n, p) => `${n} fought the President hard for the ${p} nomination before joining the ticket to unite the party. Capable, ambitious and not personally close to the President.` },
+};
+
 async function seedCabinet(supabase: any, campaignId: string, archetype?: string, valuesPositions?: Record<string, string>, historicalContext?: string, presetKey?: string | null) {
   const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaignId).single();
   if (!c) throw new Error("Campaign not found");
@@ -866,6 +875,19 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
   const { data: existing } = await supabase.from("cabinet_members")
     .select("role").eq("campaign_id", campaignId);
   const haveRoles = new Set((existing || []).map((r: any) => (r.role || "").toLowerCase()));
+
+  // ===== PLAYER-CHOSEN RUNNING MATE =====
+  const chosenVp = (c.mods as any)?.chosen_vp;
+  if (chosenVp?.name && !isUK && !haveRoles.has("vice president")) {
+    const prof = VP_PROFILES[chosenVp.profile] || VP_PROFILES.senator;
+    await supabase.from("cabinet_members").upsert({
+      campaign_id: campaignId, role: "Vice President", name: String(chosenVp.name).slice(0, 80),
+      persona: prof.persona, backstory: prof.backstory(String(chosenVp.name), c.party),
+      category: "cabinet", appointable: true, appointed: true,
+      approval: prof.loyalty, competence: prof.competence, vacant: false,
+    }, { onConflict: "campaign_id,role", ignoreDuplicates: true });
+    haveRoles.add("vice president");
+  }
 
   // ===== HARDCODED HISTORICAL CABINET =====
   // If preset_key matches a real-president preset (and country is US), insert
@@ -885,6 +907,7 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
             appointable: meta.appointable ?? true,
             appointed: !h.vacant,
             approval: h.vacant ? 0 : 55 + Math.floor(Math.random() * 20),
+            competence: 55 + Math.floor(Math.random() * 30),
             vacant: !!h.vacant,
           };
         })
@@ -963,6 +986,7 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
       appointable: meta.appointable ?? true,
       appointed: true,
       approval: Math.round(aMin + Math.random() * (aMax - aMin)),
+      competence: Math.round(({ experienced: [65, 88], young: [40, 68], mixed: [50, 78], populist: [30, 62], loyalists: [35, 70] } as any)[arche]?.[0] + Math.random() * 25) || 60,
       vacant: false,
     };
   }).filter((r: any) => {
@@ -1808,7 +1832,7 @@ async function advanceWeek(supabase: any, campaignId: string, extraContext?: str
   ] = await Promise.all([
     supabase.from("decisions").select("*").eq("campaign_id", campaignId).eq("week", week),
     supabase.from("week_results").select("week, score, summary, events").eq("campaign_id", campaignId).order("week", { ascending: false }).limit(2),
-    supabase.from("cabinet_members").select("id, role, name, category, approval, persona").eq("campaign_id", campaignId),
+    supabase.from("cabinet_members").select("id, role, name, category, approval, competence, persona").eq("campaign_id", campaignId),
     supabase.from("world_actors").select("id, name, title, country, relation, kind, persona, is_key").eq("campaign_id", campaignId),
     supabase.from("military_actions").select("*").eq("campaign_id", campaignId).eq("week", week),
     supabase.from("campaign_actions").select("*").eq("campaign_id", campaignId).eq("week", week),
@@ -2010,8 +2034,8 @@ ${(military || []).map((m: any) => `- ${m.action_type} on ${m.target}: ${m.objec
 CAMPAIGN ACTIONS:
 ${(campActs || []).map((a: any) => `- ${a.action_type}${a.state ? ` in ${a.state}` : ""}: ${(a.message || "").slice(0, 100)}`).join("\n") || "(none)"}
 
-STAFF (give a staff_actions entry for EVERY id):
-${(members || []).map((m: any) => `- ${m.id} | ${m.role}: ${m.name} (a${m.approval}, ${trimPersona(m.persona)})`).join("\n")}
+STAFF (give a staff_actions entry for EVERY id). HIDDEN, never reveal these numbers in any text: L = loyalty/approval of the President, C = competence. L<35: the official is disaffected — they slow-walk, water down or quietly ignore presidential orders in their portfolio, leak to the press, and their stat_impact should undercut rather than advance the President's agenda. L<20: openly considering resignation. C drives execution quality — low C means more mistakes and weaker results even when loyal; high C means orders are executed well.
+${(members || []).map((m: any) => `- ${m.id} | ${m.role}: ${m.name} (L${m.approval}, C${m.competence ?? 60}, ${trimPersona(m.persona)})`).join("\n")}
 
 ACTIVE CONFLICTS (return a conflict_update for each id):
 ${(conflicts || []).length === 0 ? "(none)" : (conflicts || []).map((cf: any) => `- ${cf.id} | vs ${cf.enemy} (${cf.theater || "—"}) | esc ${cf.escalation} | US KIA ${cf.us_casualties} ENEMY KIA ${cf.enemy_casualties} | support ${cf.public_support}\n    US dep: ${JSON.stringify(cf.us_deployed)}\n    Enemy: ${JSON.stringify(cf.enemy_forces)}\n    US allies: ${JSON.stringify(cf.allies || [])}  Enemy allies: ${JSON.stringify(cf.enemy_allies || [])}\n    Obj: ${(cf.objective || "").slice(0, 80)}`).join("\n")}
@@ -4067,7 +4091,7 @@ async function cabinetChat(supabase: any, payload: any) {
   const sys = `You are ${member.name}, ${member.role} of the United States.
 Persona: ${member.persona}
 Backstory: ${member.backstory}
-Your approval: ${member.approval}. Recent actions: ${JSON.stringify((member.last_actions || []).slice(0, 5))}
+Your private loyalty to the President (never state this number): ${member.approval}/100; your competence: ${member.competence ?? 60}/100. ${Number(member.approval) < 35 ? "You are disillusioned with this President: be guarded, push back, and only grudgingly or partially agree to orders." : Number(member.approval) < 20 ? "" : ""}${Number(member.approval) < 20 ? " You are on the verge of resigning and may say so." : ""} Recent actions: ${JSON.stringify((member.last_actions || []).slice(0, 5))}
 You speak privately with President ${c.president_name} (${c.party}). Approval ${c.approval}, week ${c.current_week}.
 
 YOU REMEMBER:
@@ -5803,15 +5827,27 @@ async function processResignations(supabase: any, campaignId: string, week: numb
   const { data: c } = await supabase.from("campaigns").select("president_name, party, approval").eq("id", campaignId).single();
   if (!c) return;
   const { data: members } = await supabase.from("cabinet_members")
-    .select("id, name, role, persona, approval, category, appointable")
+    .select("id, name, role, persona, approval, competence, category, appointable")
     .eq("campaign_id", campaignId)
     .eq("vacant", false);
   if (!members || members.length === 0) return;
 
+  // Hidden loyalty drift: officials sour on an unpopular President and warm to a popular one.
+  const presAp = Number(c.approval) || 50;
+  const drift = presAp < 30 ? -4 : presAp < 40 ? -2 : presAp > 65 ? 2 : presAp > 55 ? 1 : 0;
+  if (drift) {
+    for (const m of members) {
+      if (m.appointable === false) continue;
+      const next = clamp(Math.round((Number(m.approval) || 50) + drift + (Math.random() * 2 - 1)), 1, 99);
+      m.approval = next;
+      await supabase.from("cabinet_members").update({ approval: next }).eq("id", m.id);
+    }
+  }
+
   // Identify resignation candidates
   const NEVER_RESIGN = new Set([
     "Speaker of the House","Senate Majority Leader","Senate Minority Leader",
-    "Federal Reserve Chair","Chief Justice of the Supreme Court","Vice President",
+    "Federal Reserve Chair","Chief Justice of the Supreme Court",
   ]);
   const candidates = members.filter((m: any) => {
     if (NEVER_RESIGN.has(m.role)) return false;
@@ -5819,7 +5855,8 @@ async function processResignations(supabase: any, campaignId: string, week: numb
     const ap = Number(m.appointable && m.approval) || 50;
     const low = ap < 25;
     const veryLow = ap < 12;
-    const baseChance = veryLow ? 0.55 : low ? 0.18 : 0.012;
+    const isVp = m.role === "Vice President";
+    const baseChance = isVp ? (veryLow ? 0.35 : low ? 0.08 : 0.002) : veryLow ? 0.55 : low ? 0.18 : 0.012;
     return Math.random() < baseChance;
   });
   if (candidates.length === 0) return;
@@ -5831,7 +5868,7 @@ async function processResignations(supabase: any, campaignId: string, week: numb
     try {
       const r = await callAI(
         [
-          { role: "system", content: "You draft a 5-7 sentence resignation letter from a US cabinet official to the President. In-character to the official's persona. Formal, dignified, with a hint of the real reason (frustration, scandal, principle, health) without being melodramatic." },
+          { role: "system", content: m.role === "Vice President" ? "You draft a 5-7 sentence letter in which the Vice President resigns, addressed to the President (a copy goes to the Secretary of State as required by 3 U.S.C. §20). In character; hint at the real reason (loss of confidence, policy rupture, scandal, ambition)." : "You draft a 5-7 sentence resignation letter from a US cabinet official to the President. In-character to the official's persona. Formal, dignified, with a hint of the real reason (frustration, scandal, principle, health) without being melodramatic." },
           { role: "user", content: `Resignation letter from ${m.name}, ${m.role}. Persona: ${m.persona}. Their approval: ${Math.round(Number(m.approval) || 50)}. President: ${c.president_name} (${c.party}, ${Math.round(Number(c.approval) || 50)}% approval).` },
         ],
         { tool: { type: "function", function: { name: "write_letter", parameters: {
