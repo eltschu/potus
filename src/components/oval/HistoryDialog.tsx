@@ -44,7 +44,7 @@ export const HistoryDialog = ({ campaign, onClose }: any) => {
         </div>
 
         <div className="p-5 space-y-4">
-          {campaign.game_status !== "active" && <Button variant="outline" onClick={() => setArticleOpen(true)}>Read career biography</Button>}
+          <Button variant="outline" onClick={() => setArticleOpen(true)}>Read career biography</Button>
           {weeks.length === 0 ? (
             <div className="text-center py-10">
               <Lock className="w-10 h-10 mx-auto text-muted-foreground/40 mb-3" />
