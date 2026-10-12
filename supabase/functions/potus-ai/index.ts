@@ -1306,7 +1306,44 @@ async function seedWorld(supabase: any, campaignId: string, _historicalContext?:
       statsPatch.unrest = 60;
     }
 
-    if (presetConflicts.length) await supabase.from("conflicts").insert(presetConflicts);
+    // Inherited wars for the four-year start dates (1944–2026), unless the player opted out.
+    const { data: modRow } = await supabase.from("campaigns").select("mods, country").eq("id", campaignId).single();
+    if ((modRow?.mods as any)?.inherit_wars !== false && modRow?.country !== "UK") {
+      const D = (troops: number, tanks: number, aircraft: number, ships: number, artillery: number) => ({ troops, tanks, aircraft, ships, artillery });
+      const INHERITED: Record<number, any[]> = {
+        1944: [
+          { enemy: "Germany", theater: "Western Europe", enemy_kind: "state", escalation: 95, public_support: 85, us_casualties: 110000, enemy_casualties: 900000, allies: ["United Kingdom","Soviet Union","France"], enemy_allies: ["Italian Social Republic","Hungary"], us_deployed: D(1500000, 9000, 11000, 400, 6000), enemy_forces: D(3500000, 6000, 4000, 120, 20000), objective: "Liberate France, cross the Rhine and force Germany's unconditional surrender." },
+          { enemy: "Japan", theater: "Pacific", enemy_kind: "state", escalation: 95, public_support: 90, us_casualties: 60000, enemy_casualties: 400000, allies: ["United Kingdom","Australia","China"], us_deployed: D(1200000, 2000, 9000, 1500, 3000), enemy_forces: D(4000000, 2500, 6000, 400, 9000), objective: "Island-hop to the Marianas and Philippines; end the war in the Pacific." },
+        ],
+        1952: [{ enemy: "North Korea", theater: "Korean Peninsula", enemy_kind: "state", escalation: 70, public_support: 38, us_casualties: 30000, enemy_casualties: 400000, allies: ["South Korea","United Kingdom","Turkey"], enemy_allies: ["China","Soviet Union"], us_deployed: D(300000, 600, 1200, 120, 1500), enemy_forces: D(1200000, 400, 900, 20, 4000), objective: "Hold the line near the 38th parallel and secure an armistice at Panmunjom." }],
+        1964: [{ enemy: "North Vietnam / Viet Cong", theater: "South Vietnam", enemy_kind: "insurgency", escalation: 40, public_support: 60, us_casualties: 400, enemy_casualties: 20000, allies: ["South Vietnam"], enemy_allies: ["Soviet Union","China"], us_deployed: D(23000, 50, 300, 40, 150), enemy_forces: D(170000, 0, 0, 10, 800), objective: "Advise and support South Vietnam against the communist insurgency." }],
+        1968: [{ enemy: "North Vietnam / Viet Cong", theater: "Vietnam", enemy_kind: "insurgency", escalation: 85, public_support: 35, us_casualties: 30000, enemy_casualties: 400000, allies: ["South Vietnam","South Korea","Australia"], enemy_allies: ["Soviet Union","China"], us_deployed: D(536000, 600, 3000, 200, 2500), enemy_forces: D(600000, 50, 100, 20, 3000), objective: "Recover from the Tet Offensive and find a path to an honorable peace." }],
+        1972: [{ enemy: "North Vietnam", theater: "Vietnam", enemy_kind: "state", escalation: 70, public_support: 30, us_casualties: 56000, enemy_casualties: 900000, allies: ["South Vietnam"], enemy_allies: ["Soviet Union","China"], us_deployed: D(69000, 100, 1500, 150, 400), enemy_forces: D(450000, 600, 200, 20, 3000), objective: "Complete Vietnamization, repel the Easter Offensive and conclude the Paris talks." }],
+        1992: [{ enemy: "Somali warlords", theater: "Somalia", status: "de-escalated", enemy_kind: "insurgency", escalation: 25, public_support: 60, allies: ["United Nations"], us_deployed: D(25000, 30, 120, 20, 40), enemy_forces: D(15000, 0, 0, 0, 50), objective: "Secure famine-relief routes under Operation Restore Hope." }],
+        1996: [{ enemy: "Bosnian Serb holdouts", theater: "Bosnia", status: "ceasefire", enemy_kind: "insurgency", escalation: 20, public_support: 45, allies: ["NATO"], us_deployed: D(20000, 150, 100, 10, 60), enemy_forces: D(30000, 200, 10, 0, 300), objective: "Enforce the Dayton Accords with NATO's IFOR mission." }],
+        2004: [
+          { enemy: "Iraqi insurgency", theater: "Iraq", enemy_kind: "insurgency", escalation: 75, public_support: 45, us_casualties: 500, enemy_casualties: 20000, allies: ["United Kingdom","Poland","Australia"], us_deployed: D(130000, 1100, 600, 40, 600), enemy_forces: D(30000, 0, 0, 0, 200), objective: "Defeat the insurgency and hand sovereignty to an Iraqi government." },
+          { enemy: "Taliban / Al-Qaeda", theater: "Afghanistan", enemy_kind: "insurgency", escalation: 45, public_support: 70, us_casualties: 100, enemy_casualties: 10000, allies: ["NATO"], us_deployed: D(15000, 50, 200, 10, 100), enemy_forces: D(15000, 0, 0, 0, 100), objective: "Hunt Al-Qaeda and stabilize the Karzai government." },
+        ],
+        2008: [
+          { enemy: "Iraqi insurgency", theater: "Iraq", enemy_kind: "insurgency", escalation: 55, public_support: 35, us_casualties: 3900, enemy_casualties: 60000, allies: ["Iraq"], us_deployed: D(160000, 1100, 700, 40, 600), enemy_forces: D(20000, 0, 0, 0, 100), objective: "Consolidate the surge and negotiate a status-of-forces withdrawal." },
+          { enemy: "Taliban", theater: "Afghanistan", enemy_kind: "insurgency", escalation: 60, public_support: 50, us_casualties: 500, enemy_casualties: 20000, allies: ["NATO"], us_deployed: D(30000, 100, 400, 20, 200), enemy_forces: D(30000, 0, 0, 0, 120), objective: "Reverse Taliban momentum in the south and east." },
+        ],
+        2012: [{ enemy: "Taliban", theater: "Afghanistan", enemy_kind: "insurgency", escalation: 50, public_support: 35, us_casualties: 1800, enemy_casualties: 40000, allies: ["NATO","Afghanistan"], us_deployed: D(90000, 200, 600, 20, 300), enemy_forces: D(30000, 0, 0, 0, 150), objective: "Draw down the surge and transfer security to Afghan forces by 2014." }],
+        2016: [
+          { enemy: "ISIS", theater: "Iraq & Syria", enemy_kind: "terror", escalation: 60, public_support: 60, us_casualties: 20, enemy_casualties: 45000, allies: ["Iraq","Syrian Democratic Forces","United Kingdom","France"], us_deployed: D(6000, 20, 400, 20, 60), enemy_forces: D(25000, 50, 0, 0, 200), objective: "Liberate Mosul and Raqqa and destroy the ISIS caliphate." },
+          { enemy: "Taliban", theater: "Afghanistan", enemy_kind: "insurgency", escalation: 35, public_support: 30, us_casualties: 2300, enemy_casualties: 50000, allies: ["NATO","Afghanistan"], us_deployed: D(9800, 50, 150, 5, 60), enemy_forces: D(60000, 0, 0, 0, 200), objective: "Train and advise Afghan forces under Resolute Support." },
+        ],
+        2020: [{ enemy: "Taliban", theater: "Afghanistan", status: "de-escalated", enemy_kind: "insurgency", escalation: 25, public_support: 30, us_casualties: 2400, enemy_casualties: 60000, allies: ["Afghanistan"], us_deployed: D(8600, 30, 100, 5, 40), enemy_forces: D(70000, 0, 0, 0, 200), objective: "Implement the Doha agreement and withdraw U.S. forces." }],
+        2024: [{ enemy: "Houthis (Ansar Allah)", theater: "Red Sea / Yemen", enemy_kind: "insurgency", escalation: 40, public_support: 45, allies: ["United Kingdom"], enemy_allies: ["Iran"], us_deployed: D(7000, 0, 120, 12, 0), enemy_forces: D(20000, 0, 0, 30, 400), objective: "Restore freedom of navigation in the Red Sea under Operation Prosperity Guardian." }],
+      };
+      const have = new Set(presetConflicts.map((x: any) => normalizeEnemyKey(x.enemy)));
+      for (const w of INHERITED[yr] || []) {
+        if (have.has(normalizeEnemyKey(w.enemy))) continue;
+        presetConflicts.push(mk({ started_week: 1, summary: `Inherited from the previous administration: ${w.objective}`, ...w }));
+      }
+    }
+    if (presetConflicts.length) await supabase.from("conflicts").insert(presetConflicts.map((x: any) => ({ started_week: 1, ...x })));
     if (presetEvents.length) {
       const merged = ([...(updatePayload.active_events || []), ...presetEvents]).slice(0, 6);
       await supabase.from("campaigns").update({ active_events: merged }).eq("id", campaignId);
