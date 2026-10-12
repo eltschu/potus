@@ -10,6 +10,8 @@ export type SpaceMission = {
   test_done: boolean;
   setbacks: number;
   status: MissionStatus;
+  /** Cost growth multiplier from contractor overruns (1 = on budget). */
+  overrun?: number;
 };
 
 export type SpaceLogEntry = { week: number; text: string; tone: "good" | "bad" | "neutral" };
@@ -21,7 +23,27 @@ export type SpaceState = {
   achievements: string[]; // mission keys accomplished in this career
   log: SpaceLogEntry[];
   last_week?: number;
+  /** Amount Congress actually appropriated for the current fiscal year, $B. */
+  appropriated_b?: number;
+  fiscal_year?: number;
+  /** Rival "firsts" already claimed by the competing power. */
+  rival_claimed?: string[];
 };
+
+/** Real-world firsts by the rival program (USSR to 1991, China afterwards). */
+export const RIVAL_FIRSTS: { key: string; year: number; rival: string; text: string }[] = [
+  { key: "satellite", year: 1957, rival: "Soviet Union", text: "Sputnik 1 is in orbit. The Soviets got there first." },
+  { key: "probe", year: 1961, rival: "Soviet Union", text: "Venera 1 departs for Venus — the first planetary probe." },
+  { key: "suborbital", year: 1961, rival: "Soviet Union", text: "Yuri Gagarin becomes the first human in space." },
+  { key: "orbit", year: 1961, rival: "Soviet Union", text: "Vostok 1 completes a full orbit with Gagarin aboard." },
+  { key: "gemini", year: 1965, rival: "Soviet Union", text: "Alexei Leonov performs the first spacewalk." },
+  { key: "station", year: 1971, rival: "Soviet Union", text: "Salyut 1 becomes the first space station." },
+  { key: "rover", year: 1971, rival: "Soviet Union", text: "The Soviet Mars 3 lander touches down first." },
+  { key: "artemis", year: 2030, rival: "China", text: "Chinese taikonauts plant a flag on the Moon." },
+  { key: "mars_sample", year: 2031, rival: "China", text: "China's Tianwen-3 returns the first Mars samples." },
+];
+
+export function rivalFor(year: number) { return year < 1992 ? "Soviet Union" : "China"; }
 
 export type MissionDef = {
   key: string;
@@ -81,14 +103,17 @@ export function annualCost(m: MissionDef) {
 }
 
 export function committedB(state: SpaceState) {
-  return state.missions.filter(m => m.status === "active").reduce((s, m) => s + annualCost(missionDef(m.key)!), 0);
+  return state.missions.filter(m => m.status === "active").reduce((s, m) => s + annualCost(missionDef(m.key)!) * (m.overrun ?? 1), 0);
 }
+
+/** Money actually available: Congress's appropriation if set, else the request. */
+export function fundsB(state: SpaceState) { return state.appropriated_b ?? state.budget_b; }
 
 /** Share of required annual funding actually covered (0..1). Base operations take 30% of the budget. */
 export function fundingRatio(state: SpaceState) {
   const need = committedB(state);
   if (need <= 0) return 1;
-  return Math.max(0, Math.min(1, (state.budget_b * 0.7) / need));
+  return Math.max(0, Math.min(1, (fundsB(state) * 0.7) / need));
 }
 
 export function availability(def: MissionDef, state: SpaceState, year: number): { ok: boolean; reason?: string } {
@@ -119,10 +144,20 @@ export function successChance(def: MissionDef, state: SpaceState, mission: Space
 export type TurnOutcome = { state: SpaceState; approvalDelta: number; events: SpaceLogEntry[] };
 
 /** Advance the program from `fromWeek` by `weeks` of game time. */
-export function resolveSpaceTurn(input: SpaceState, fromWeek: number, weeks: number): TurnOutcome {
+export function resolveSpaceTurn(input: SpaceState, fromWeek: number, weeks: number, startYear?: number): TurnOutcome {
   const state: SpaceState = JSON.parse(JSON.stringify(input));
   const events: SpaceLogEntry[] = [];
   let approvalDelta = 0;
+  const year = startYear ? startYear + Math.floor((fromWeek + weeks - 1) / 52) : undefined;
+  // Congress appropriates once per fiscal year — usually trims the request.
+  if (year && state.fiscal_year !== year) {
+    const r = roll(`${year}:approp:${state.budget_b}`);
+    const share = r < 0.15 ? 0.75 : r < 0.6 ? 0.9 : r < 0.92 ? 1 : 1.05;
+    state.fiscal_year = year;
+    state.appropriated_b = Math.round(state.budget_b * share * 100) / 100;
+    if (share < 1) events.push({ week: fromWeek + weeks, tone: "bad", text: `Congress appropriated $${state.appropriated_b}B of the $${state.budget_b}B requested for FY${year}.` });
+    else events.push({ week: fromWeek + weeks, tone: "neutral", text: `Congress funded the FY${year} space budget at $${state.appropriated_b}B.` });
+  }
   const admin = ADMINISTRATORS.find(a => a.key === state.administrator?.key);
   const rate = fundingRatio(state) * (state.administrator ? 1 + (admin?.speed ?? 0) : 0.5);
   const week = fromWeek + weeks;
@@ -132,6 +167,11 @@ export function resolveSpaceTurn(input: SpaceState, fromWeek: number, weeks: num
     const def = missionDef(m.key);
     if (!def) continue;
     m.progress_weeks = Math.min(def.weeks, m.progress_weeks + weeks * rate);
+    // Contractor overruns: big programs drift over budget over time.
+    if (roll(`${m.id}:overrun:${fromWeek}`) < 0.02 * weeks) {
+      m.overrun = Math.round(((m.overrun ?? 1) * 1.12) * 100) / 100;
+      events.push({ week: fromWeek + weeks, tone: "bad", text: `${def.label}: contractor reports a cost overrun — program now ${Math.round((m.overrun - 1) * 100)}% over budget.` });
+    }
     const pct = m.progress_weeks / def.weeks;
     if (!m.test_done && pct >= 0.5) {
       m.test_done = true;
@@ -149,7 +189,12 @@ export function resolveSpaceTurn(input: SpaceState, fromWeek: number, weeks: num
         m.status = "success";
         if (!state.achievements.includes(def.key)) state.achievements.push(def.key);
         approvalDelta += def.prestige;
-        events.push({ week, tone: "good", text: `${def.label} accomplished.` });
+        const beat = RIVAL_FIRSTS.find(r => r.key === def.key && !(state.rival_claimed || []).includes(r.key));
+        if (beat) {
+          approvalDelta += 2;
+          state.rival_claimed = [...(state.rival_claimed || []), beat.key];
+          events.push({ week, tone: "good", text: `${def.label} accomplished — America beat ${beat.rival} to it.` });
+        } else events.push({ week, tone: "good", text: `${def.label} accomplished.` });
       } else if (def.crewed && roll(`${m.id}:crew`) < 0.35) {
         m.status = "failed";
         approvalDelta -= 6;
@@ -162,6 +207,15 @@ export function resolveSpaceTurn(input: SpaceState, fromWeek: number, weeks: num
       }
     }
   }
+  if (year) {
+    for (const r of RIVAL_FIRSTS) {
+      if (r.year > year || (startYear && r.year < startYear)) continue;
+      if ((state.rival_claimed || []).includes(r.key) || state.achievements.includes(r.key)) continue;
+      state.rival_claimed = [...(state.rival_claimed || []), r.key];
+      approvalDelta -= r.key === "satellite" || r.key === "suborbital" || r.key === "artemis" ? 3 : 1;
+      events.push({ week, tone: "bad", text: `Space race: ${r.text}` });
+    }
+  }
   state.last_week = week;
   state.log = [...events, ...state.log].slice(0, 40);
   return { state, approvalDelta, events };
@@ -172,8 +226,9 @@ export function spaceContext(state: SpaceState | null | undefined): string | und
   const active = state.missions.filter(m => m.status === "active");
   return `SPACE AGENCY:
   Administrator: ${state.administrator?.name || "(vacant)"}
-  Annual budget: $${state.budget_b}B (funding coverage ${Math.round(fundingRatio(state) * 100)}%)
+  Annual budget: $${state.budget_b}B requested, $${fundsB(state)}B appropriated (funding coverage ${Math.round(fundingRatio(state) * 100)}%)
   Active programs: ${active.length ? active.map(m => { const d = missionDef(m.key)!; return `${d.label} (${Math.round((m.progress_weeks / d.weeks) * 100)}% complete, ${m.setbacks} setbacks)`; }).join("; ") : "none"}
   Recent outcomes (already applied; report them, do not invent different results): ${state.log.slice(0, 4).map(l => l.text).join(" | ") || "none"}
+  Space race rival lost firsts to: ${(state.rival_claimed || []).join(", ") || "none"}
   Achieved this career: ${state.missions.filter(m => m.status === "success").map(m => missionDef(m.key)?.label).join(", ") || "none"}`;
 }

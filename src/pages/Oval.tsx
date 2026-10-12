@@ -145,11 +145,11 @@ export default function Oval() {
       }
       // Space program: progress missions by the game time that just elapsed.
       try {
-        const { data: fresh } = await supabase.from("campaigns").select("mods, approval, current_week, game_status").eq("id", id).maybeSingle();
+        const { data: fresh } = await supabase.from("campaigns").select("mods, approval, current_week, game_status, start_year").eq("id", id).maybeSingle();
         const sp = (fresh?.mods as any)?.space;
         if (fresh && sp && fresh.game_status === "active" && (sp.last_week ?? 0) < fresh.current_week) {
           const span = turnWeeks(fresh);
-          const out = resolveSpaceTurn(sp, fresh.current_week - span, span);
+          const out = resolveSpaceTurn(sp, fresh.current_week - span, span, fresh.start_year);
           await supabase.from("campaigns").update({
             mods: { ...(fresh.mods as any), space: out.state },
             approval: Math.max(0, Math.min(100, Number(fresh.approval) + out.approvalDelta)),
