@@ -175,5 +175,5 @@ export function spaceContext(state: SpaceState | null | undefined): string | und
   Annual budget: $${state.budget_b}B (funding coverage ${Math.round(fundingRatio(state) * 100)}%)
   Active programs: ${active.length ? active.map(m => { const d = missionDef(m.key)!; return `${d.label} (${Math.round((m.progress_weeks / d.weeks) * 100)}% complete, ${m.setbacks} setbacks)`; }).join("; ") : "none"}
   Recent outcomes (already applied; report them, do not invent different results): ${state.log.slice(0, 4).map(l => l.text).join(" | ") || "none"}
-  Achieved this career: ${state.achievements.filter(a => !historicAchievements(0).includes(a)).join(", ") || "none"}`;
+  Achieved this career: ${state.missions.filter(m => m.status === "success").map(m => missionDef(m.key)?.label).join(", ") || "none"}`;
 }
