@@ -96,7 +96,9 @@
 }
 
 @layer components {
-  .dialog-content { overscroll-behavior: contain; }
+  .dialog-content { overscroll-behavior: contain; max-width: calc(100vw - 1rem); grid-template-columns: minmax(0, 1fr); }
+  .dialog-content :where(.grid > *, .flex > *) { min-width: 0; }
+  .dialog-content :where(p, h1, h2, h3, dt) { overflow-wrap: anywhere; }
   .dialog-content > * { min-width: 0; }
   .dialog-content.flex.flex-col > * { flex-shrink: 0; }
   .dialog-content.flex.flex-col .flex-1 { min-height: 0; }
@@ -117,6 +119,18 @@
     background-image: var(--gradient-presidential);
     color: hsl(var(--primary-foreground));
   }
+}
+
+@media (max-width: 639px) {
+  h1, h2, h3, .serif { letter-spacing: 0; }
+  main { min-width: 0; }
+  main :where(.grid > *, .flex > *) { min-width: 0; }
+  main :where(p, h1, h2, h3) { overflow-wrap: anywhere; }
+  .dialog-content button:not([role="switch"]):not([role="checkbox"]):not([role="radio"]) { min-height: 2.75rem; white-space: normal; height: auto; }
+  input, textarea, select { font-size: 16px !important; }
+  .career-dialog .paper { padding: 1rem; }
+  .career-dialog [class*="tracking-"] { letter-spacing: 0; }
+  .career-dialog [class*="pointer-events-none"] { overflow: clip; }
 }
 
 /* Premium skin — gold accent for HIGHLIGHTS ONLY (rings, seals, gold buttons).

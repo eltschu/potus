@@ -113,9 +113,9 @@ export const ForeignDialog = ({ campaign, onClose, autoOpenSender }: any) => {
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl h-[90vh] flex flex-col p-0">
-        <DialogHeader className="p-4 border-b">
-          <DialogTitle className="serif text-2xl flex items-center gap-2">
+      <DialogContent className="max-w-4xl h-[90dvh] flex flex-col p-0">
+        <DialogHeader className="pl-4 pr-14 py-4 border-b">
+          <DialogTitle className="serif text-xl sm:text-2xl flex flex-wrap items-center gap-2 leading-tight">
             {active && <button onClick={() => setActive(null)}><ArrowLeft className="w-5 h-5" /></button>}
             {active ? `${active.name} · ${active.title}` : "Foreign Relations"}
           </DialogTitle>
@@ -139,7 +139,7 @@ export const ForeignDialog = ({ campaign, onClose, autoOpenSender }: any) => {
               </div>
             )}
             <Tabs defaultValue="map" className="flex-1 overflow-hidden flex flex-col">
-              <TabsList className="mx-4 mt-3 grid grid-cols-4 w-auto">
+              <TabsList className="mx-4 mt-3 grid h-auto grid-cols-2 sm:grid-cols-4 w-auto">
                 <TabsTrigger value="map">Map</TabsTrigger>
                 <TabsTrigger value="key">Key Powers</TabsTrigger>
                 <TabsTrigger value="all">All Countries</TabsTrigger>
@@ -187,7 +187,7 @@ export const ForeignDialog = ({ campaign, onClose, autoOpenSender }: any) => {
                 return (
                   <div key={m.id} className={`flex ${isUser ? "justify-end" : "justify-start"} ${firstOfGroup ? "mt-3" : ""}`}>
                     <div
-                      className={`max-w-[78%] px-3 py-2 text-[13px] leading-snug shadow-sm ${
+                      className={`max-w-[78%] break-words px-3 py-2 text-[13px] leading-snug shadow-sm ${
                         isUser
                           ? `bg-primary text-primary-foreground rounded-2xl ${lastOfGroup ? "rounded-br-md" : ""}`
                           : `bg-secondary text-secondary-foreground rounded-2xl ${lastOfGroup ? "rounded-bl-md" : ""}`

@@ -32,6 +32,7 @@ export default function Secretary({ campaign: campaignProp }: { campaign?: any }
   const [rateLimited, setRateLimited] = useState(false);
   const [secXUser, setSecXUser] = useState<any | null>(null);
   const [secMember, setSecMember] = useState<any | null>(null);
+  const [preparing, setPreparing] = useState(false);
 
   const load = async () => {
     if (!id) return;
@@ -46,7 +47,7 @@ export default function Secretary({ campaign: campaignProp }: { campaign?: any }
         .from("cabinet_members")
         .select("*")
         .eq("campaign_id", c.id)
-        .eq("role", c.secretary_role)
+        .eq("role", getDept(c.secretary_role)?.role || c.secretary_role)
         .maybeSingle();
       setSecMember(cm);
       if (cm) {
@@ -76,6 +77,7 @@ export default function Secretary({ campaign: campaignProp }: { campaign?: any }
       if (error) throw error;
       if (data?.rate_limited) { setRateLimited(true); return; }
       if (data?.error) throw new Error(data.error);
+      if (!data?.result) throw new Error("No weekly report returned. Reopen your career to check whether the week advanced.");
       setLatestResult(data.result);
       setShowResult(true);
       await load();
@@ -89,10 +91,20 @@ export default function Secretary({ campaign: campaignProp }: { campaign?: any }
   const presApproval = Math.round(campaign.presidential_approval ?? 60);
   const publicApproval = Math.round(campaign.approval ?? 50);
   const sacked = campaign.game_status === "sacked";
+  const incomplete = !campaign.president_name || campaign.president_name === "TBD";
+  const prepare = async () => {
+    setPreparing(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("potus-ai", { body: { action: incomplete ? "seed_secretary_mode" : "prepare_cabinet_agenda", campaign_id: campaign.id, department: campaign.secretary_role, player_name: campaign.player_name } });
+      if (error || data?.error) throw new Error(data?.error || error?.message);
+      await load(); toast.success("Administration briefing ready.");
+    } catch (e: any) { toast.error(e.message || "Setup could not finish. Please retry."); }
+    finally { setPreparing(false); }
+  };
 
   return (
     <main className="min-h-screen pb-24">
-      <header className={`${dept.theme.headerClass} sticky top-0 z-30 text-primary-foreground`}>
+      <header className={`${dept.theme.headerClass} sm:sticky top-0 z-30 text-primary-foreground`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0 w-full sm:w-auto sm:flex-1">
             <button onClick={() => navigate("/campaigns")} className="text-primary-foreground/70 hover:text-primary-foreground shrink-0">
@@ -150,6 +162,7 @@ export default function Secretary({ campaign: campaignProp }: { campaign?: any }
           </button>
         )}
 
+        {(incomplete || !campaign.weekly_agenda?.directive) && !sacked && <div className="border-l-4 border-accent pl-4 space-y-2"><p className="text-sm">{incomplete ? "Your administration setup is incomplete." : "Your first presidential directive is not on file."}</p><Button onClick={prepare} disabled={preparing}>{preparing && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}{incomplete ? "Complete administration setup" : "Request presidential briefing"}</Button></div>}
         <SecAgendaCard campaign={campaign} />
 
         <div className="grid lg:grid-cols-3 gap-6">
@@ -179,7 +192,7 @@ export default function Secretary({ campaign: campaignProp }: { campaign?: any }
 
             <div className="grid sm:grid-cols-2 gap-3 pt-2">
               <ActionTile icon={Users} label="My Department" desc={`Staff at ${dept.buildingName}. Sack and replace.`} onClick={() => setOpenDialog("cabinet")} />
-              <ActionTile icon={Twitter} label="Twitter / X" desc="Post and react publicly." onClick={() => setOpenDialog("twitter")} />
+               <ActionTile icon={Twitter} label="Twitter / X" desc="Official departmental account." onClick={() => setOpenDialog("twitter")} />
               <ActionTile icon={BarChart3} label="Department Stats" desc="Your KPIs and budget." onClick={() => setOpenDialog("stats")} />
               {dept.features.foreignChats && (
                 <ActionTile icon={Globe} label="Foreign Counterparts" desc="Heads of state and foreign ministers." onClick={() => setOpenDialog("foreign")} />
@@ -198,7 +211,7 @@ export default function Secretary({ campaign: campaignProp }: { campaign?: any }
               <p className="text-xs text-muted-foreground mb-4">
                 The president expects results. Take action this week, then advance.
               </p>
-              <Button onClick={advanceWeek} disabled={advancing || sacked} className="w-full bg-gradient-gold text-accent-foreground shadow-gold">
+              <Button onClick={advanceWeek} disabled={advancing || sacked || incomplete || preparing} className="w-full bg-gradient-gold text-accent-foreground shadow-gold">
                 {advancing ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Simulating…</> : <><FastForward className="w-4 h-4 mr-2" /> Advance 1 Week</>}
               </Button>
             </Card>

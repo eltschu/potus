@@ -13,7 +13,7 @@ export const SecWeekResultDialog = ({ result, week, campaign, dept, onClose }: a
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="serif text-2xl">
             Week {week} — {dept.abbr} Recap
@@ -21,7 +21,7 @@ export const SecWeekResultDialog = ({ result, week, campaign, dept, onClose }: a
         </DialogHeader>
 
         <Tabs defaultValue="you" className="mt-2">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-4">
             <TabsTrigger value="you">Your Week</TabsTrigger>
             <TabsTrigger value="potus">From the Oval</TabsTrigger>
             <TabsTrigger value="impact">Stat Impact</TabsTrigger>
@@ -49,8 +49,8 @@ export const SecWeekResultDialog = ({ result, week, campaign, dept, onClose }: a
               <p className="text-sm italic whitespace-pre-wrap">{presReact || "The Oval offered no comment this week."}</p>
               {compliance !== undefined && (
                 <div className="mt-3 text-xs flex justify-between border-t pt-2">
-                  <span className="text-muted-foreground">Agenda compliance</span>
-                  <span className={`font-bold ${compliance >= 70 ? "text-accent" : compliance >= 40 ? "text-foreground" : "text-destructive"}`}>{compliance}/100</span>
+                  <span className="text-muted-foreground">Presidential assessment</span>
+                  <span className={`font-bold ${compliance >= 70 ? "text-accent" : compliance >= 40 ? "text-foreground" : "text-destructive"}`}>{compliance >= 70 ? "On track" : compliance >= 40 ? "Follow-up required" : "Expectations unmet"}</span>
                 </div>
               )}
             </Card>

@@ -546,11 +546,15 @@ Deno.serve(async (req) => {
       if (action === "un_propose") return json(await unPropose(supabase, payload));
       if (action === "un_vote") return json(await unVote(supabase, payload));
       if (action === "seed_secretary_mode") return json(await seedSecretaryMode(supabase, payload));
+      if (action === "prepare_cabinet_agenda") {
+        const { data: career } = await supabase.from("campaigns").select("mode,weekly_agenda").eq("id", payload.campaign_id).single();
+        if (career?.mode !== "secretary") throw new HttpError("Not a cabinet career", 400);
+        if (career.weekly_agenda?.directive) return json({ ok: true });
+        return json({ ok: true, agenda: await generateWeeklyAgenda(supabase, payload.campaign_id) });
+      }
       if (action === "potus_chat") return json(await potusChat(supabase, payload));
       if (action === "dept_action_options") return json(await deptActionOptions(supabase, payload));
-      if (action === "minigame_brief") return json(await minigameBrief(supabase, payload));
-      if (action === "minigame_turn") return json(await minigameTurn(supabase, payload));
-      if (action === "minigame_resolve") return json(await minigameResolve(supabase, payload));
+      if (["minigame_brief", "minigame_turn", "minigame_resolve"].includes(action)) throw new HttpError("Cabinet exercises have been replaced by departmental memoranda. Reopen your career.", 400);
       if (action === "dept_action_execute") return json(await deptActionExecute(supabase, payload));
       if (action === "nuclear_strike") return json(await nuclearStrike(supabase, payload));
       if (action === "election_minigame_options") return json(await electionMinigameOptions(supabase, payload));
@@ -1763,6 +1767,12 @@ async function advanceWeek(supabase: any, campaignId: string, extraContext?: str
 
 
   const week = c.current_week;
+  let cabinetContext = "";
+  if (c.mode === "secretary") {
+    const { data: workRecords, error: workError } = await supabase.from("dept_actions").select("*").eq("campaign_id", campaignId).eq("week", week);
+    if (workError) throw new HttpError("Could not load departmental work. Retry the weekly review.", 503);
+    cabinetContext = `CABINET CAREER: The player is ${c.player_name}, ${c.secretary_role}, serving President ${c.president_name}; NOT the President. Department records: ${JSON.stringify(workRecords || []).slice(0, 10000)}. Treat pending recommendations as requests, not enacted policy. Issued directives reallocate EXISTING staff effort, not money, units or legislative authority. Their small departmental stat impacts are already applied; do not apply those twice. Refer to the specific memoranda and opportunity costs in the recap. Treasury cannot set central-bank rates or enact taxes; State cannot unilaterally ratify treaties; Defense cannot launch wars without presidential approval. Staffing and procurement take realistic time. No magic instant macroeconomic effects.`;
+  }
   const termWeek = ((week - 1) % TERM_WEEKS) + 1;
 
   const [
@@ -1902,6 +1912,7 @@ async function advanceWeek(supabase: any, campaignId: string, extraContext?: str
 
 
   const sys = `You are the simulation engine for a US presidential strategy game. Be specific, dramatic, plausible. Always return via the tool. Keep prose tight.
+${cabinetContext}
 Produce a NARRATIVE_RECAP of 1-2 short paragraphs naming foreign leaders who reacted.
 EVERY staff id listed MUST appear in staff_actions with a real action AND a tweet (their tweet appears on their profile).
 Generate 4-6 KEY_LEADER_REACTIONS — always include any country named in events, decisions or active conflicts. Use relation_delta -15..+15. (These power foreign-relation shifts only; they are NOT shown to the player.)
@@ -3347,7 +3358,13 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
 
 
   // Secretary mode post-week: score compliance, update presidential approval, generate next agenda
-  try { await secretaryWeekHook(supabase, campaignId); } catch (e) { console.error("secretaryWeekHook error:", e); }
+  try {
+    const cabinetReview = await secretaryWeekHook(supabase, campaignId);
+    if (cabinetReview) Object.assign(result, cabinetReview);
+  } catch (e) {
+    console.error("secretaryWeekHook error:", e);
+    if (c.mode === "secretary") result.potus_reaction = "The week advanced, but the President's departmental review was delayed. Pending recommendations remain unapproved.";
+  }
 
   // Auto-sign any bills the President didn't act on this week, then queue ONE new bill for next week.
   try { await autoSignPendingBills(supabase, campaignId, week); } catch (e) { console.error("autoSignPendingBills error:", e); }
@@ -3855,8 +3872,9 @@ async function adjustDeployment(supabase: any, payload: any) {
     throw new Error("campaign_id, conflict_id, and deltas are required.");
   }
   const { data: c } = await supabase.from("campaigns")
-    .select("military_stats").eq("id", campaign_id).single();
+    .select("military_stats,mode").eq("id", campaign_id).single();
   if (!c) throw new Error("Campaign not found.");
+  if (c.mode === "secretary") throw new HttpError("Cabinet secretaries must request presidential authorization; deployments cannot be changed in advisory mode.", 403);
   const { data: cf } = await supabase.from("conflicts")
     .select("id, status, us_deployed").eq("id", conflict_id).single();
   if (!cf) throw new Error("Conflict not found.");
@@ -4551,10 +4569,23 @@ Return between 3 and ${Math.min(advisors.length, 6)} replies, one per advisor. D
   return { ok: true, replies: validated };
 }
 
+async function fileMilitaryRecommendation(supabase: any, c: any, payload: any) {
+  if (c.secretary_role !== "SECDEF" || c.game_status && c.game_status !== "active") throw new HttpError("Only the serving Defense Secretary can submit military recommendations.", 403);
+  const details = String(payload.objective || payload.description || "").trim();
+  if (details.length < 10 || details.length > 3000) throw new HttpError("Include a substantive recommendation (10–3000 characters).", 400);
+  const { count } = await supabase.from("dept_actions").select("id", { count: "exact", head: true }).eq("campaign_id", c.id).eq("week", c.current_week).eq("action_type", "military_recommendation");
+  if ((count || 0) >= 2) throw new HttpError("Two military recommendations are already awaiting review this week.", 400);
+  const title = String(payload.title || `${payload.action_type || "Military recommendation"} — ${payload.target || "Presidential review"}`).slice(0, 200);
+  const { error } = await supabase.from("dept_actions").insert({ campaign_id: c.id, week: c.current_week, department: c.secretary_role, action_type: "military_recommendation", title, details, outcome: "Pending presidential review. No forces committed or hostilities initiated.", stat_impact: {}, approval_delta: 0, presidential_delta: 0, payload: { status: "pending", requires_potus: true, target: String(payload.target || ""), committed_units: payload.committed_units || {} } });
+  if (error) throw error;
+  return { ok: true, pending: true, outcome: "Recommendation filed for presidential review. No military order issued." };
+}
+
 async function militaryAction(supabase: any, payload: any) {
   const { campaign_id, action_type, target, objective, intent } = payload;
   const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaign_id).single();
   if (!c) throw new Error("Campaign not found");
+  if (c.mode === "secretary") return await fileMilitaryRecommendation(supabase, c, payload);
   const week = c.current_week;
 
   // Fuzzy-match target → world_actor (country/name token-based)
@@ -4914,7 +4945,9 @@ Active conflicts: ${JSON.stringify(((c.active_events || []) as any[]).slice(0, 4
 // Supports the same shape as militaryAction: action_type + target + objective. Falls back to title/description for compatibility.
 async function conflictOrder(supabase: any, payload: any) {
   const { campaign_id, conflict_id, title, description, action_type, target, objective } = payload;
-  const { data: c } = await supabase.from("campaigns").select("current_week").eq("id", campaign_id).single();
+  const { data: c } = await supabase.from("campaigns").select("id,current_week,mode,secretary_role,game_status").eq("id", campaign_id).single();
+  if (!c) throw new HttpError("Campaign not found", 404);
+  if (c.mode === "secretary") return await fileMilitaryRecommendation(supabase, c, payload);
   const { data: cf } = await supabase.from("conflicts").select("status, escalation, public_support, summary, enemy").eq("id", conflict_id).single();
   const finalTitle = action_type && target ? `${action_type} → ${target}` : (title || "Order");
   const finalDesc  = objective || description || "";
@@ -5215,7 +5248,7 @@ async function seedSecretaryMode(supabase: any, payload: any) {
   if (!c) throw new Error("Campaign not found");
 
   // 1) Generate POTUS persona + initial cabinet (other secretaries) so chat scenes feel populated
-  const result = await callAI(
+  const result = c.potus_persona?.name && c.president_name !== "TBD" ? { president: c.potus_persona, officials: [] } : await callAI(
     [
       { role: "system", content: "You generate a fictional sitting US president and their cabinet. The cabinet must include the player's secretary role as a SLOT FOR THE PLAYER (don't generate a name for that slot). Realism, plausible career arcs. Match president's party for political appointees." },
       { role: "user", content: `Player will play: ${def.role}. Generate the President plus all OTHER officials from this list (skip ${def.role}): ${STAFF_DEFS.map(r => r.role).join(", ")}. Pick the President's party, name, home state, ideology, signature style, short_bio (2 sentences), agenda_focus (one sentence on what they care about most).` },
@@ -5253,13 +5286,14 @@ async function seedSecretaryMode(supabase: any, payload: any) {
     potus_persona: pres,
     secretary_role: department,
     player_name,
-    dept_stats: def.deptStats,
-    dept_budget: def.deptBudget,
-    presidential_approval: 65,
-    military_stats: defaultMilStats(),
-    congress_detail: defaultCongress(),
+    dept_stats: Object.keys(c.dept_stats || {}).length ? c.dept_stats : def.deptStats,
+    dept_budget: Object.keys(c.dept_budget || {}).length ? c.dept_budget : def.deptBudget,
+    presidential_approval: c.presidential_approval ?? 65,
+    military_stats: Object.keys(c.military_stats || {}).length ? c.military_stats : defaultMilStats(),
+    congress_detail: Object.keys(c.congress_detail || {}).length ? c.congress_detail : defaultCongress(),
   };
-  await supabase.from("campaigns").update(updates).eq("id", campaign_id);
+  const { error: setupError } = await supabase.from("campaigns").update(updates).eq("id", campaign_id);
+  if (setupError) throw setupError;
 
   // 2) Insert other cabinet members (skip player's role)
   const otherOfficials = (result.officials || []).filter((o: any) => o.role.toLowerCase() !== def.role.toLowerCase());
@@ -5402,12 +5436,14 @@ async function secretaryWeekHook(supabase: any, campaignId: string) {
   const { data: lastAgenda } = await supabase.from("potus_agendas").select("*").eq("campaign_id", campaignId).eq("week", lastWeek).maybeSingle();
   const { data: deptActions } = await supabase.from("dept_actions").select("*").eq("campaign_id", campaignId).eq("week", lastWeek);
   const { data: lastWR } = await supabase.from("week_results").select("summary, stat_deltas").eq("campaign_id", campaignId).eq("week", lastWeek).maybeSingle();
+  const pending = (deptActions || []).filter((a: any) => a.payload?.status === "pending");
+  let review: any = null;
 
-  if (lastAgenda) {
+  if (lastAgenda || pending.length > 0) {
     const scoring = await callAI(
       [
-        { role: "system", content: `You are President ${c.president_name}. Score how well your ${def.short} ${c.player_name} hit the agenda you set them. Be honest, in-character. Don't repeat phrasing from prior reactions.` },
-        { role: "user", content: `Agenda you set: ${lastAgenda.directive}\nPriorities: ${JSON.stringify(lastAgenda.priorities)}\nWhat happened in their dept this week (their actions): ${JSON.stringify((deptActions || []).map((a: any) => ({ title: a.title, outcome: a.outcome })))}\nNational week summary: ${lastWR?.summary || ""}\nStat shifts: ${JSON.stringify(lastWR?.stat_deltas || {})}` },
+        { role: "system", content: `You are President ${c.president_name}. Review your ${def.short} ${c.player_name}'s agenda. Be honest, in-character. Do not grade arcade performance. Evaluate substance, legality, limited capacity, tradeoffs, and uncertainty. For EACH pending memorandum return its id, approved boolean and a specific response. Approval ONLY endorses further planning or negotiating clearance; it NEVER enacts laws, ratifies treaties, moves troops or launches operations. Reject requests outside legal authority. Do not change national stats for pending recommendations. Don't repeat phrasing from prior reactions.` },
+        { role: "user", content: `Agenda you set: ${lastAgenda?.directive || "No prior directive; review work on its merits."}\nPriorities: ${JSON.stringify(lastAgenda?.priorities || [])}\nDepartment work: ${JSON.stringify((deptActions || []).map((a: any) => ({ id: a.id, title: a.title, details: a.details, outcome: a.outcome, payload: a.payload })))}\nPending ids: ${pending.map((a: any) => a.id).join(", ")}\nNational week summary: ${lastWR?.summary || ""}\nStat shifts: ${JSON.stringify(lastWR?.stat_deltas || {})}` },
       ],
       {
         tool: {
@@ -5417,13 +5453,27 @@ async function secretaryWeekHook(supabase: any, campaignId: string) {
                 compliance_score: { type: "integer", minimum: 0, maximum: 100 },
                 potus_reaction: { type: "string" },
                 presidential_delta: { type: "number", minimum: -25, maximum: 15 },
+                memorandum_reviews: { type: "array", items: { type: "object", properties: { id: { type: "string" }, approved: { type: "boolean" }, response: { type: "string" } }, required: ["id", "approved", "response"] } },
               }, required: ["compliance_score","potus_reaction","presidential_delta"],
             },
           },
         },
       },
     );
-    await supabase.from("potus_agendas").update({
+    for (const a of pending) {
+      const decision = (Array.isArray(scoring.memorandum_reviews) ? scoring.memorandum_reviews : []).find((r: any) => r.id === a.id && typeof r.approved === "boolean");
+      if (!decision) continue;
+      const status = decision.approved ? "approved" : "declined";
+      const response = String(decision.response || "Reviewed by the President.").slice(0, 2000);
+      const outcome = decision.approved ? "President endorsed further planning. No operational or legislative changes authorized." : "President did not endorse the recommendation. No policy changes authorized.";
+      const { error } = await supabase.from("dept_actions").update({ outcome, payload: { ...a.payload, status, presidential_response: response, reviewed_week: c.current_week } }).eq("id", a.id);
+      if (error) throw error;
+      a.outcome = outcome; a.payload = { ...a.payload, status, presidential_response: response };
+    }
+    const impacts: Record<string, number> = {};
+    for (const a of deptActions || []) for (const [k, v] of Object.entries(a.stat_impact || {})) impacts[k] = (impacts[k] || 0) + (Number(v) || 0);
+    review = { potus_reaction: scoring.potus_reaction, compliance_score: clamp(Number(scoring.compliance_score) || 0, 0, 100), your_impact: { summary: (deptActions || []).map((a: any) => `${a.title}: ${a.outcome}`).join("\n\n") || "No departmental directives or recommendations filed this week.", actions: (deptActions || []).map((a: any) => a.title), stat_changes: impacts } };
+    if (lastAgenda) await supabase.from("potus_agendas").update({
       compliance_score: scoring.compliance_score,
       potus_reaction: scoring.potus_reaction,
       presidential_delta: scoring.presidential_delta,
@@ -5438,13 +5488,14 @@ async function secretaryWeekHook(supabase: any, campaignId: string) {
         game_status: "sacked",
         weekly_agenda: { firing_reason: scoring.potus_reaction || "The president has lost confidence in your performance." },
       }).eq("id", campaignId);
-      return;
+      return review;
     }
     await supabase.from("campaigns").update({ presidential_approval: newPA }).eq("id", campaignId);
   }
 
   // Generate the agenda for the NEW current week
   await generateWeeklyAgenda(supabase, campaignId);
+  return review;
 }
 
 
@@ -5620,6 +5671,7 @@ async function deptActionExecute(supabase: any, payload: any) {
   if (!def) throw new Error("Unknown department");
 
   // Resolve outcome
+  if (["SECDEF", "SECSTATE", "SECTREAS"].includes(c.secretary_role)) throw new HttpError("Use the departmental briefing and memorandum workflow for this cabinet portfolio.", 400);
   const sys = `You resolve the immediate outcome of an action taken by the US ${def.short}.
 Lane: ${def.lane}
 Be specific, in-world, plausible. Outcomes can be mixed. Stat changes must be SMALL but real (this is ONE action in ONE week).

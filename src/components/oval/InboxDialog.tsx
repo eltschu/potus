@@ -111,9 +111,9 @@ export const InboxDialog = ({ campaign, onClose, onChange, onOpenSender }: any) 
                   {/* Body */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
-                      <div className={`truncate text-sm ${!m.read ? "font-bold" : "font-medium"}`}>
+                      <div className={`min-w-0 flex-1 text-sm break-words ${!m.read ? "font-bold" : "font-medium"}`}>
                         {m.sender_name}
-                        <span className="font-normal text-muted-foreground ml-1.5 text-xs">
+                        <span className="block sm:inline font-normal text-muted-foreground sm:ml-1.5 text-xs">
                           · {m.sender_role}
                         </span>
                       </div>

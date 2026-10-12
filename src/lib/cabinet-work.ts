@@ -1,0 +1,24 @@
+import type { DeptKey } from "./departments";
+
+export type CabinetWork = { id: string; name: string; authority: string; brief: string; streams: [string, string, string]; constraints: string[] };
+export const CABINET_WORK: Partial<Record<DeptKey, CabinetWork[]>> = {
+  SECDEF: [
+    { id: "operations", name: "Readiness & sustainment", authority: "Delegated authority", brief: "Assign this week's available staff effort across training, maintenance and personnel recovery. Greater emphasis on one stream reduces capacity in the others.", streams: ["Training", "Maintenance", "Personnel recovery"], constraints: ["Existing appropriations only; no new units appear instantly.", "Operational deployments and offensive action require separate authorization."] },
+    { id: "strategy", name: "Force posture memorandum", authority: "Presidential review", brief: "Prepare a force-posture recommendation with objectives, escalation risks and an exit condition. Task your staff to substantiate the recommendation before presidential review.", streams: ["Intelligence assessment", "Contingency logistics", "Allied consultation"], constraints: ["No troops move when a memorandum is filed.", "The President reviews the recommendation at week end; operational orders remain separate."] },
+    { id: "oversight", name: "Acquisition oversight", authority: "Delegated authority", brief: "Prioritize oversight of existing contracts. Cost control, supplier compliance and delivery assurance compete for the same review teams.", streams: ["Cost audit", "Contract review", "Delivery inspections"], constraints: ["Procurement delivery takes months or years, not one click.", "Changes outside existing appropriations require Congress."] },
+  ],
+  SECSTATE: [
+    { id: "operations", name: "Mission & consular operations", authority: "Delegated authority", brief: "Balance citizen services, mission security and political reporting using existing staff. Include the cases that cannot receive immediate attention.", streams: ["Consular surge", "Mission security", "Political reporting"], constraints: ["Diplomatic reporting is uncertain, not a hidden puzzle answer.", "Security support does not authorize military intervention."] },
+    { id: "strategy", name: "Negotiating mandate", authority: "Presidential review", brief: "Select a counterpart and draft objectives, acceptable concessions, verification terms and a walk-away condition. Seek presidential clearance before committing the United States.", streams: ["Bilateral consultations", "Alliance coordination", "Verification planning"], constraints: ["Clearance to negotiate is not a signed agreement.", "Treaties may require Senate consent; counterpart acceptance is never guaranteed."] },
+    { id: "oversight", name: "Foreign assistance review", authority: "Delegated authority", brief: "Allocate review capacity between audits, humanitarian monitoring and local partners. State coordinates assistance rather than inventing unlimited funding.", streams: ["Program audit", "Humanitarian monitoring", "Local partner review"], constraints: ["Use existing programs and appropriations.", "Sanctions and major aid changes require interagency and legal review."] },
+  ],
+  SECTREAS: [
+    { id: "operations", name: "Debt & revenue operations", authority: "Delegated authority", brief: "Balance debt issuance preparation, revenue administration and cash management. Record financing risks without changing tax law or the debt ceiling yourself.", streams: ["Debt issuance planning", "Revenue administration", "Cash management"], constraints: ["Congress controls taxes, appropriations and the debt ceiling.", "Treasury cannot set the central bank's interest rate or buy a rising stock index."] },
+    { id: "strategy", name: "Fiscal policy memorandum", authority: "Presidential review", brief: "Prepare a fiscal recommendation grounded in current economic conditions. State assumptions, distributional effects and a downside contingency.", streams: ["Revenue analysis", "Spending review", "Debt sustainability"], constraints: ["A presidential endorsement is not enacted legislation.", "Estimates remain uncertain; macroeconomic effects are not instantaneous."] },
+    { id: "oversight", name: "Financial stability review", authority: "Delegated authority", brief: "Coordinate the department's review of bank exposures, liquidity risks and consumer harm. Document referrals to independent regulators where appropriate.", streams: ["Bank examinations", "Liquidity monitoring", "Consumer protection"], constraints: ["Independent regulators and the central bank retain their own authority.", "New emergency support requires a lawful mechanism and funding."] },
+  ],
+};
+
+export function validWorkAllocation(values: number[]) {
+  return values.length === 3 && values.every(v => Number.isInteger(v) && v >= 0 && v <= 100) && values.reduce((a, b) => a + b, 0) === 100;
+}

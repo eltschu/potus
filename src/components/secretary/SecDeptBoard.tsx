@@ -9,8 +9,8 @@ import { Loader2, Briefcase, AlertTriangle, ShieldAlert, Crown, ArrowRight, User
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import type { DeptConfig } from "@/lib/departments";
-import { Gamepad2 } from "lucide-react";
-import { DEPT_GAMES, MinigameDialog, type GameDef } from "./minigames/Minigames";
+import { CABINET_WORK, type CabinetWork } from "@/lib/cabinet-work";
+import { CabinetWorkDialog } from "./CabinetWorkDialog";
 
 const RISK_COLOR: Record<string, string> = {
   low: "bg-success/20 text-success-foreground border-success/40",
@@ -22,8 +22,11 @@ const RISK_COLOR: Record<string, string> = {
 export const SecDeptBoard = ({ campaign, dept, onChange }: { campaign: any; dept: DeptConfig; onChange?: () => void }) => {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [meetingOpen, setMeetingOpen] = useState(false);
-  const [game, setGame] = useState<GameDef | null>(null);
-  const games = DEPT_GAMES[dept.key];
+  const [work, setWork] = useState<CabinetWork | null>(null);
+  const workOrders = CABINET_WORK[dept.key];
+  const [records, setRecords] = useState<any[]>([]);
+  const refresh = () => supabase.from("dept_actions").select("id,title,outcome,action_type,payload,week").eq("campaign_id", campaign.id).order("created_at", { ascending: false }).limit(12).then(({ data }) => setRecords(data || []));
+  useEffect(() => { refresh(); }, [campaign.id, campaign.current_week]);
 
   return (
     <>
@@ -36,16 +39,16 @@ export const SecDeptBoard = ({ campaign, dept, onChange }: { campaign: any; dept
           <Users className="w-4 h-4 mr-2" /> Cabinet Meeting
         </Button>
       </div>
-      {games ? (
+      {workOrders ? (
         <div className="grid sm:grid-cols-2 gap-3">
-          {games.map((g) => (
-            <button key={g.id} onClick={() => setGame(g)}
-              className="text-left paper p-4 rounded-md hover:shadow-presidential transition-all hover:-translate-y-0.5 border-l-4 border-accent">
-              <Gamepad2 className={`w-5 h-5 mb-2 ${dept.theme.accentText}`} />
-              <div className="font-semibold">{g.name}</div>
-              <div className="text-xs text-muted-foreground mt-1">{g.tagline}</div>
-              <div className="text-[10px] uppercase tracking-wider text-accent mt-2 font-semibold">Challenge: {g.challenge}</div>
-            </button>
+          {workOrders.map((w) => (
+            <Button variant="outline" key={w.id} onClick={() => setWork(w)}
+              className="h-auto min-h-28 text-left p-4 flex flex-col items-start justify-start whitespace-normal border-l-4 border-accent">
+              <Briefcase className={`w-5 h-5 mb-2 ${dept.theme.accentText}`} />
+              <span className="font-semibold">{w.name}</span>
+              <span className="text-xs text-muted-foreground mt-1">{w.authority}</span>
+              <span className="text-xs text-accent mt-2">{records.some(r => r.week === campaign.current_week && r.action_type === `cabinet_work:${w.id}`) ? "View filed memorandum" : "Open briefing"}</span>
+            </Button>
           ))}
         </div>
       ) : (
@@ -63,7 +66,11 @@ export const SecDeptBoard = ({ campaign, dept, onChange }: { campaign: any; dept
         ))}
       </div>
       )}
-      {game && <MinigameDialog campaign={campaign} dept={dept} game={game} onClose={() => { setGame(null); onChange?.(); }} />}
+      {records.length > 0 && <section className="border-t pt-4 space-y-3">
+        <h3 className="font-semibold text-sm">Departmental record</h3>
+        {records.map(r => <div key={r.id} className="border-l-2 border-accent pl-3 text-sm space-y-1"><div className="flex flex-wrap justify-between gap-2"><span className="font-semibold">{r.title}</span><Badge variant="outline">Week {r.week} · {r.payload?.status || "Filed"}</Badge></div><p className="text-muted-foreground">{r.action_type?.startsWith("minigame:") ? "Legacy exercise record — no longer used for cabinet decisions." : r.outcome}</p>{r.payload?.presidential_response && <p className="text-sm italic">President: {r.payload.presidential_response}</p>}</div>)}
+      </section>}
+      {work && <CabinetWorkDialog campaign={campaign} dept={dept} work={work} onChange={() => { refresh(); onChange?.(); }} onClose={() => { setWork(null); refresh(); onChange?.(); }} />}
       {openMenu && (
         <ActionMenuDialog
           campaign={campaign}

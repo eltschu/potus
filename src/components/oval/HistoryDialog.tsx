@@ -5,24 +5,26 @@ import { Calendar, FolderOpen, Lock, Eye } from "lucide-react";
 
 export const HistoryDialog = ({ campaign, onClose }: any) => {
   const [weeks, setWeeks] = useState<any[]>([]);
+  const [reviews, setReviews] = useState<any[]>([]);
   useEffect(() => {
     supabase.from("week_results").select("*").eq("campaign_id", campaign.id)
       .order("week", { ascending: false })
       .then(({ data }) => setWeeks(data || []));
+    if (campaign.mode === "secretary") supabase.from("potus_agendas").select("week,potus_reaction").eq("campaign_id", campaign.id).not("potus_reaction", "is", null).order("week", { ascending: false }).then(({ data }) => setReviews(data || []));
   }, [campaign.id]);
 
   const L = campaign.country === "GB" ? { code: "UK" } : { code: "US" };
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto p-0 bg-[hsl(38,22%,90%)] border-2 border-[hsl(38,18%,70%)]">
+      <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto p-0 bg-[hsl(38,22%,90%)] border-2 border-[hsl(38,18%,70%)]">
         {/* Archive Header */}
         <div className="bg-[hsl(220,35%,14%)] text-[hsl(38,28%,92%)] p-5 border-b-4 border-[hsl(42,75%,48%)]">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 pr-9">
             <div className="w-12 h-12 rounded bg-[hsl(38,28%,85%)] flex items-center justify-center shrink-0">
               <FolderOpen className="w-6 h-6 text-[hsl(220,35%,14%)]" />
             </div>
-            <div>
+            <div className="flex-1 min-w-0">
               <DialogTitle className="serif text-xl text-[hsl(38,28%,92%)]">
                 {L.code === "UK" ? "No. 10 Records Archive" : "Presidential Records Archive"}
               </DialogTitle>
@@ -30,7 +32,7 @@ export const HistoryDialog = ({ campaign, onClose }: any) => {
                 {L.code === "UK" ? "Cabinet Office · Declassified Weekly Records" : "National Archives · Declassified Weekly Records"}
               </p>
             </div>
-            <div className="ml-auto text-right shrink-0">
+            <div className="ml-auto text-right shrink-0 w-full sm:w-auto">
               <div className="text-[10px] uppercase tracking-wider text-[hsl(38,28%,92%)]/50">Term</div>
               <div className="serif text-lg font-bold text-[hsl(42,75%,48%)]">{campaign.term_number}</div>
             </div>
@@ -72,7 +74,7 @@ export const HistoryDialog = ({ campaign, onClose }: any) => {
                         </div>
                       </div>
 
-                      <div className="flex items-start justify-between gap-4 relative">
+                      <div className="flex flex-col-reverse sm:flex-row items-start justify-between gap-4 relative">
                         <div className="flex-1 min-w-0">
                           {/* File header */}
                           <div className="flex items-center gap-2 mb-2">
@@ -82,10 +84,10 @@ export const HistoryDialog = ({ campaign, onClose }: any) => {
                             </span>
                           </div>
 
-                          <p className="text-sm leading-relaxed text-foreground pr-16">{w.summary}</p>
+                          <p className="text-sm leading-relaxed text-foreground">{w.summary}</p>
 
                           {/* Footer metadata */}
-                          <div className="flex items-center gap-3 mt-3 pt-2 border-t border-dashed border-[hsl(38,18%,80%)]">
+                          <div className="flex flex-wrap items-center gap-3 mt-3 pt-2 border-t border-dashed border-[hsl(38,18%,80%)]">
                             <span className="text-[10px] text-muted-foreground/60">
                               Filed Week {w.week}
                             </span>
@@ -101,11 +103,12 @@ export const HistoryDialog = ({ campaign, onClose }: any) => {
                         </div>
 
                         {/* Grade badge */}
-                        <div className="shrink-0 text-center bg-[hsl(38,22%,94%)] border border-[hsl(38,18%,80%)] rounded px-3 py-2 min-w-[60px]">
+                        {campaign.mode !== "secretary" && <div className="shrink-0 text-center bg-[hsl(38,22%,94%)] border border-[hsl(38,18%,80%)] rounded px-3 py-2 min-w-[60px]">
                           <div className={`serif text-2xl font-black ${gradeColor}`}>{grade}</div>
                           <div className="text-[10px] text-muted-foreground">{w.score}/100</div>
-                        </div>
+                        </div>}
                       </div>
+                      {campaign.mode === "secretary" && reviews.find(r => r.week === w.week)?.potus_reaction && <section className="mt-4 border-t pt-3 text-sm text-[hsl(220,35%,14%)]"><h3 className="font-semibold mb-2">Presidential departmental review</h3><p className="whitespace-pre-wrap italic">{reviews.find(r => r.week === w.week).potus_reaction}</p></section>}
                     </div>
                   </div>
                 );

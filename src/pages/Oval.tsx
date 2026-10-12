@@ -229,7 +229,7 @@ export default function Oval() {
 
   return (
     <main className="min-h-screen pb-24">
-      <header className="presidential-bg border-b border-accent/30 sticky top-0 z-30">
+      <header className="presidential-bg border-b border-accent/30 sm:sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0 w-full sm:w-auto sm:flex-1">
             <button onClick={() => navigate("/campaigns")} className="text-primary-foreground/70 hover:text-primary-foreground shrink-0">
