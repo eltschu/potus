@@ -19,3 +19,10 @@ describe("intelligence", () => {
     expect(resolveIntelTurn(s, 1, 4).state.ops[0].status).not.toBe("active");
   });
 });
+
+import { realBench } from "@/lib/court";
+describe("real benches", () => {
+  it("1944 is the Stone court", () => { const b = realBench(1944); expect(b).toHaveLength(9); expect(b.find(j => j.chief)?.name).toBe("Harlan F. Stone"); });
+  it("1972 includes Powell and Rehnquist", () => { const n = realBench(1972).map(j => j.name); expect(n).toContain("Lewis F. Powell Jr."); expect(n).toHaveLength(9); });
+  it("2026 is the Roberts court with 6 conservatives", () => { const b = realBench(2026); expect(b).toHaveLength(9); expect(b.filter(j => j.lean === "conservative")).toHaveLength(6); });
+});

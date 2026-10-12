@@ -2,7 +2,7 @@
 import { roll } from "@/lib/spaceProgram";
 
 export type Lean = "liberal" | "moderate" | "conservative";
-export type Justice = { id: string; name: string; lean: Lean; age: number; chief?: boolean };
+export type Justice = { id: string; name: string; lean: Lean; age: number; chief?: boolean; /** Real-history departure (fractional year). */ leaves?: number };
 export type CourtLog = { week: number; text: string; tone: "good" | "bad" | "neutral" };
 export type Nominee = { name: string; lean: Lean; week: number };
 export type CourtState = { justices: Justice[]; vacancies: number; nominee?: Nominee | null; log: CourtLog[]; last_week?: number; last_ruling_week?: number };
@@ -15,7 +15,64 @@ function conservativeSeats(year: number) {
   if (year < 1953) return 3; if (year < 1970) return 2; if (year < 1991) return 5; if (year < 2018) return 5; return 6;
 }
 
+
+/** Real Supreme Court justices since 1930: [name, lean, born, joined, left, chief-from?]. Fractional years ≈ month. */
+const REAL: [string, Lean, number, number, number, number?][] = [
+  ["Owen Roberts", "conservative", 1875, 1930.4, 1945.55],
+  ["Hugo Black", "liberal", 1886, 1937.6, 1971.7],
+  ["Stanley Reed", "moderate", 1884, 1938.1, 1957.15],
+  ["Felix Frankfurter", "moderate", 1882, 1939.05, 1962.65],
+  ["William O. Douglas", "liberal", 1898, 1939.3, 1975.87],
+  ["Frank Murphy", "liberal", 1890, 1940.05, 1949.55],
+  ["Harlan F. Stone", "moderate", 1872, 1925.2, 1946.3, 1941.5],
+  ["Robert H. Jackson", "moderate", 1892, 1941.55, 1954.8],
+  ["Wiley Rutledge", "liberal", 1894, 1943.1, 1949.7],
+  ["Harold Burton", "conservative", 1888, 1945.75, 1958.8],
+  ["Fred Vinson", "moderate", 1890, 1946.5, 1953.7, 1946.5],
+  ["Tom C. Clark", "moderate", 1899, 1949.65, 1967.45],
+  ["Sherman Minton", "conservative", 1890, 1949.78, 1956.8],
+  ["Earl Warren", "liberal", 1891, 1953.75, 1969.5, 1953.75],
+  ["John Marshall Harlan II", "conservative", 1899, 1955.2, 1971.7],
+  ["William J. Brennan Jr.", "liberal", 1906, 1956.8, 1990.55],
+  ["Charles Whittaker", "conservative", 1901, 1957.2, 1962.25],
+  ["Potter Stewart", "moderate", 1915, 1958.8, 1981.5],
+  ["Byron White", "moderate", 1917, 1962.3, 1993.5],
+  ["Arthur Goldberg", "liberal", 1908, 1962.75, 1965.55],
+  ["Abe Fortas", "liberal", 1910, 1965.75, 1969.37],
+  ["Thurgood Marshall", "liberal", 1908, 1967.75, 1991.75],
+  ["Warren E. Burger", "conservative", 1907, 1969.5, 1986.7, 1969.5],
+  ["Harry Blackmun", "moderate", 1908, 1970.45, 1994.6],
+  ["Lewis F. Powell Jr.", "moderate", 1907, 1972.02, 1987.5],
+  ["William Rehnquist", "conservative", 1924, 1972.02, 2005.68, 1986.7],
+  ["John Paul Stevens", "liberal", 1920, 1975.97, 2010.5],
+  ["Sandra Day O'Connor", "moderate", 1930, 1981.73, 2006.08],
+  ["Antonin Scalia", "conservative", 1936, 1986.72, 2016.12],
+  ["Anthony Kennedy", "moderate", 1936, 1988.13, 2018.58],
+  ["David Souter", "liberal", 1939, 1990.77, 2009.5],
+  ["Clarence Thomas", "conservative", 1948, 1991.8, 9999],
+  ["Ruth Bader Ginsburg", "liberal", 1933, 1993.6, 2020.72],
+  ["Stephen Breyer", "liberal", 1938, 1994.6, 2022.5],
+  ["John Roberts", "conservative", 1955, 2005.75, 9999, 2005.75],
+  ["Samuel Alito", "conservative", 1950, 2006.08, 9999],
+  ["Sonia Sotomayor", "liberal", 1954, 2009.6, 9999],
+  ["Elena Kagan", "liberal", 1960, 2010.6, 9999],
+  ["Neil Gorsuch", "conservative", 1967, 2017.27, 9999],
+  ["Brett Kavanaugh", "conservative", 1965, 2018.77, 9999],
+  ["Amy Coney Barrett", "conservative", 1972, 2020.82, 9999],
+  ["Ketanji Brown Jackson", "liberal", 1970, 2022.5, 9999],
+];
+
+/** The real bench sitting on inauguration day (Jan 20) of `year`. */
+export function realBench(year: number): Justice[] {
+  const t = year + 0.05;
+  return REAL.filter(r => r[3] <= t && r[4] > t).map(([name, lean, born, , left, chiefFrom], i) => ({
+    id: `r${i}-${name.split(" ").pop()}`, name, lean, age: t - born, chief: chiefFrom != null && chiefFrom <= t, leaves: left < 9000 ? left : undefined,
+  }));
+}
+
 export function initialCourt(year: number, seed = "court"): CourtState {
+  const real = realBench(year);
+  if (real.length >= 8) return { justices: real.sort((a, b) => Number(!!b.chief) - Number(!!a.chief)), vacancies: 9 - real.length, nominee: null, log: [] };
   const cons = conservativeSeats(year);
   const justices: Justice[] = Array.from({ length: 9 }, (_, i) => {
     const r = roll(`${seed}:${i}`);
@@ -45,7 +102,7 @@ export function confirmChance(lean: Lean, presLean: Lean, senateSupport: number)
 export type CourtCtx = { party: string; senateSupport: number; recentLaw?: string | null };
 export type CourtOutcome = { state: CourtState; approvalDelta: number; events: CourtLog[] };
 
-export function resolveCourtTurn(input: CourtState, fromWeek: number, weeks: number, ctx: CourtCtx): CourtOutcome {
+export function resolveCourtTurn(input: CourtState, fromWeek: number, weeks: number, ctx: CourtCtx & { startYear?: number }): CourtOutcome {
   const s: CourtState = JSON.parse(JSON.stringify(input));
   const week = fromWeek + weeks;
   const events: CourtLog[] = [];
@@ -55,6 +112,16 @@ export function resolveCourtTurn(input: CourtState, fromWeek: number, weeks: num
   // Ageing, retirement and death.
   for (const j of [...s.justices]) {
     j.age += weeks / 52;
+    if (j.leaves != null) {
+      // Real justices leave the bench when they did in history.
+      const nowYear = (ctx.startYear ?? 0) + 0.05 + (fromWeek + weeks - 1) / 52;
+      if (ctx.startYear && nowYear >= j.leaves) {
+        s.justices = s.justices.filter(x => x.id !== j.id);
+        s.vacancies += 1;
+        events.push({ week, tone: "neutral", text: `Justice ${j.name} leaves the Court, as in history. A seat is open.` });
+      }
+      continue;
+    }
     const risk = (j.age > 80 ? 0.012 : j.age > 72 ? 0.006 : 0.0015) * weeks;
     if (roll(`${j.id}:${j.name}:${fromWeek}`) < risk) {
       s.justices = s.justices.filter(x => x.id !== j.id);

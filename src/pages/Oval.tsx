@@ -164,7 +164,7 @@ export default function Oval() {
       } catch { /* non-fatal */ }
       // Supreme Court & intelligence mods: resolve the elapsed game time.
       try {
-        const { data: fresh } = await supabase.from("campaigns").select("mods, approval, current_week, game_status, party, stats").eq("id", id).maybeSingle();
+        const { data: fresh } = await supabase.from("campaigns").select("mods, approval, current_week, game_status, party, stats, start_year").eq("id", id).maybeSingle();
         const fm: any = fresh?.mods || {};
         if (fresh && fresh.game_status === "active" && (fm.court || fm.intel)) {
           const span = turnWeeks(fresh);
@@ -172,7 +172,7 @@ export default function Oval() {
           let delta = 0; const next = { ...fm }; const evs: any[] = [];
           if (fm.supreme_court && fm.court && (fm.court.last_week ?? 0) < fresh.current_week) {
             const { data: law } = await supabase.from("bills").select("title").eq("campaign_id", id).eq("status", "signed").order("week_resolved", { ascending: false }).limit(1).maybeSingle();
-            const o = resolveCourtTurn(fm.court, from, span, { party: fresh.party, senateSupport: Number((fresh.stats as any)?.senate_support ?? 50), recentLaw: law?.title });
+            const o = resolveCourtTurn(fm.court, from, span, { party: fresh.party, senateSupport: Number((fresh.stats as any)?.senate_support ?? 50), recentLaw: law?.title, startYear: (fresh as any).start_year });
             next.court = o.state; delta += o.approvalDelta; evs.push(...o.events);
           }
           if (fm.spy_mode && fm.intel && (fm.intel.last_week ?? 0) < fresh.current_week) {
