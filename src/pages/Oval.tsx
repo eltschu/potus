@@ -38,6 +38,7 @@ import { SpaceAgencyDialog } from "@/components/oval/SpaceAgencyDialog";
 import { CourtDialog, IntelDialog } from "@/components/oval/CourtIntelDialogs";
 import { resolveCourtTurn, courtContext } from "@/lib/court";
 import { resolveIntelTurn, intelContext } from "@/lib/intel";
+import { resolveTheaterTurn, theaterContext } from "@/lib/strategic";
 import { GroupChatsDialog } from "@/components/oval/GroupChatsDialog";
 import { Af1MeetingDialog } from "@/components/oval/Af1MeetingDialog";
 import { loadAf1, saveAf1, hasAf1Mod } from "@/lib/af1";
@@ -122,7 +123,7 @@ export default function Oval() {
     }
   }, [campaign, showResult, af1Meeting]);
 
-  const buildSpaceContext = (): string | undefined => [spaceContext(campaign?.mods?.space), campaign?.mods?.supreme_court ? courtContext(campaign?.mods?.court) : undefined, campaign?.mods?.spy_mode ? intelContext(campaign?.mods?.intel) : undefined].filter(Boolean).join("\n\n") || undefined;
+  const buildSpaceContext = (): string | undefined => [spaceContext(campaign?.mods?.space), campaign?.mods?.supreme_court ? courtContext(campaign?.mods?.court) : undefined, campaign?.mods?.spy_mode ? intelContext(campaign?.mods?.intel) : undefined, ...(campaign?.mods?.strategic_mode ? Object.values(campaign?.mods?.strategic || {}).map((t: any) => theaterContext("the enemy", t)) : [])].filter(Boolean).join("\n\n") || undefined;
   const [courtOpen, setCourtOpen] = useState(false);
   const [intelOpen, setIntelOpen] = useState(false);
 
@@ -160,6 +161,22 @@ export default function Oval() {
             approval: Math.max(0, Math.min(100, Number(fresh.approval) + out.approvalDelta)),
           }).eq("id", id);
           out.events.forEach(e => (e.tone === "good" ? toast.success : toast.error)(e.text));
+        }
+      } catch { /* non-fatal */ }
+      // Strategic Mode: resolve region operations BEFORE the AI week (orders placed this turn).
+      // (Resolved after the round so the battle log matches the turn just played.)
+      try {
+        const { data: fresh } = await supabase.from("campaigns").select("mods, approval, current_week, game_status").eq("id", id).maybeSingle();
+        const fm: any = fresh?.mods || {};
+        if (fresh && fm.strategic_mode && fm.strategic) {
+          let delta = 0; const next: any = {}; const evs: any[] = [];
+          for (const [cid, t] of Object.entries(fm.strategic) as any) {
+            if ((t.last_week ?? 0) >= fresh.current_week) { next[cid] = t; continue; }
+            const o = resolveTheaterTurn(t, fresh.current_week);
+            next[cid] = o.theater; delta += o.approvalDelta; evs.push(...o.events);
+          }
+          await supabase.from("campaigns").update({ mods: { ...fm, strategic: next }, approval: Math.max(0, Math.min(100, Number(fresh.approval) + delta)) }).eq("id", id);
+          evs.slice(0, 6).forEach(e => (e.tone === "bad" ? toast.error : toast.success)(e.text));
         }
       } catch { /* non-fatal */ }
       // Supreme Court & intelligence mods: resolve the elapsed game time.
