@@ -127,14 +127,14 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
         >
           <div className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-transparent via-[#d4a84a] to-transparent opacity-80" />
           <div className="absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#d4a84a] to-transparent opacity-70" />
-          <div className="relative flex items-center gap-4">
+          <div className="relative flex items-center gap-3 pr-8">
             <div className="w-12 h-12 rounded-full bg-gradient-to-b from-[#f0d27a] to-[#a67a1f] border-2 border-[#3a1d0a] flex items-center justify-center shadow-inner shrink-0">
               <Landmark className="w-7 h-7 text-[#3a1d0a]" strokeWidth={1.6} />
             </div>
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="text-[10px] uppercase tracking-[0.4em] text-[#e8c884]/80">{isUK ? "Westminster · House of Commons" : "United States · 119th Congress"}</div>
               <DialogHeader>
-                <DialogTitle className="serif text-3xl font-bold text-[#f6e7c3] drop-shadow-[0_1px_0_rgba(0,0,0,0.5)]">{L.legislature}</DialogTitle>
+                <DialogTitle className="serif text-xl sm:text-3xl break-words font-bold text-[#f6e7c3] drop-shadow-[0_1px_0_rgba(0,0,0,0.5)]">{L.legislature}</DialogTitle>
               </DialogHeader>
             </div>
           </div>
@@ -189,7 +189,7 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
             const senateTotal = senateDem + senateRep;
             return (
               <div className="bg-card border border-border rounded-md">
-                <div className="border-b border-border px-4 py-2 text-xs uppercase tracking-wider text-muted-foreground font-semibold flex items-center gap-2">
+                <div className="border-b border-border px-4 py-2 text-xs uppercase tracking-wider text-muted-foreground font-semibold flex flex-wrap items-center gap-2">
                   <FileText className="w-3.5 h-3.5" /> Legislative Calendar
                   <span className="ml-auto text-[10px] normal-case tracking-normal text-muted-foreground/80 italic">
                     1 bill / week · unsigned bills become law next week
@@ -221,7 +221,7 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
                           }`}>{b.sponsor_party}</span>
                         </div>
                         <p className="text-xs text-muted-foreground leading-snug mb-2">{b.summary}</p>
-                        <div className="grid grid-cols-2 gap-2 mb-2 text-[11px]">
+                         <div className="grid sm:grid-cols-2 gap-2 mb-2 text-[11px]">
                           <VoteRow label={L.lowerShort} yea={b.house_yea} nay={b.house_nay} threshold={houseMaj} />
                           <VoteRow label={L.upperShort} yea={b.senate_yea} nay={b.senate_nay} threshold={senateMaj} />
                         </div>
@@ -276,7 +276,7 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
           <div className="seal-border rounded-md p-4">
             <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
               <div>
-                <div className="serif text-xl font-bold flex items-center gap-2">
+                <div className="serif text-lg sm:text-xl font-bold flex flex-wrap items-center gap-2">
                   <Mic className="w-4 h-4 text-accent" /> {isUK ? "Address to Parliament" : "State of the Union"}
                   {!sotuAvailable && <Lock className="w-3.5 h-3.5 text-muted-foreground" />}
                 </div>
@@ -395,7 +395,7 @@ function ChamberCard({ name, majority, dem, rep, totalSeats, potusParty, country
 
   return (
     <div className="bg-card border border-border rounded-md p-4">
-      <div className="flex items-center justify-between mb-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">{name}</div>
         {inControl
           ? <span className="text-[10px] bg-success text-success-foreground px-1.5 py-0.5 rounded font-semibold">{isUK ? "GOVERNMENT" : "YOUR PARTY"}</span>

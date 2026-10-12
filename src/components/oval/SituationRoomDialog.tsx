@@ -95,13 +95,13 @@ function ForceCommit({ reqs, pool, value, onChange, poolLabel }: {
         const short = avail < r.min;
         return (
           <div key={r.slot} className="space-y-1">
-            <div className="flex items-center justify-between text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
               <span className="text-zinc-300 font-mono">{r.label || SLOT_LABEL[r.slot]}</span>
               <span className={`font-mono ${short ? "text-red-400" : "text-zinc-500"}`}>
                 min {r.min.toLocaleString()} · avail {avail.toLocaleString()}
               </span>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem_2.75rem] items-center gap-1">
               <button type="button" onClick={() => onChange({ ...value, [r.slot]: Math.max(0, v - (r.slot === "troops" ? 500 : 2)) })}
                 className="px-2 py-0.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded font-mono text-xs">−</button>
               <input type="number" value={v}
@@ -249,8 +249,8 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory, onCh
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-5xl h-[92vh] flex flex-col p-0 bg-zinc-950 text-zinc-100 border-zinc-800 font-mono">
-        <div className="bg-gradient-to-r from-zinc-900 via-zinc-900 to-zinc-950 border-b-2 border-amber-600/40 px-5 py-3 flex items-center justify-between gap-4 flex-wrap">
+       <DialogContent className="max-w-5xl h-[92dvh] flex flex-col p-0 bg-zinc-950 text-zinc-100 border-zinc-800 font-mono">
+        <div className="bg-gradient-to-r from-zinc-900 via-zinc-900 to-zinc-950 border-b-2 border-amber-600/40 pl-4 pr-14 py-3 flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-3">
             <div className="relative">
               <Crosshair className="w-7 h-7 text-amber-500" />
@@ -274,7 +274,7 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory, onCh
         </div>
 
         <Tabs defaultValue="map" className="flex-1 overflow-hidden flex flex-col">
-          <TabsList className="mx-4 mt-3 grid grid-cols-5 bg-zinc-900 border border-zinc-800">
+          <TabsList className="mx-4 mt-3 grid h-auto grid-cols-3 sm:grid-cols-5 bg-zinc-900 border border-zinc-800">
             <TabsTrigger value="map" className="data-[state=active]:bg-amber-600/20 data-[state=active]:text-amber-400 text-xs"><MapIcon className="w-3 h-3 mr-1" />Map</TabsTrigger>
             <TabsTrigger value="conflicts" className="data-[state=active]:bg-red-600/20 data-[state=active]:text-red-400 text-xs relative">
               <Swords className="w-3 h-3 mr-1" />Wars
@@ -349,12 +349,12 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory, onCh
             </div>
 
             <div className="text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 pb-1 mt-4">// nuclear command</div>
-            <NuclearPosture campaign={campaign} mil={mil} onChange={loadAll} />
+            {secretaryAdvisory ? <p className="text-xs text-zinc-400">Current posture: {mil.nuclear_alert || "DEFCON 5"} · Presidential authority</p> : <NuclearPosture campaign={campaign} mil={mil} onChange={loadAll} />}
           </TabsContent>
 
           {/* NATION — domestic security, regime stability, social barometer */}
           <TabsContent value="nation" className="flex-1 overflow-y-auto p-4 space-y-4">
-            <NationPanel campaign={{ ...campaign, congress_detail: cong }} mil={mil} reports={reports} onChange={async () => { await loadAll(); onChange?.(); }} />
+             {secretaryAdvisory ? <p className="text-xs text-zinc-400">National security policy remains with the President. Submit recommendations through your departmental memorandum.</p> : <NationPanel campaign={{ ...campaign, congress_detail: cong }} mil={mil} reports={reports} onChange={async () => { await loadAll(); onChange?.(); }} />}
           </TabsContent>
 
 
@@ -792,7 +792,7 @@ function OrdersPanel({ campaign, actors, conflicts, actions, secretaryAdvisory, 
           },
         });
         if (error) throw error;
-        toast.success(`${actionType} on ${target} logged as war order.`);
+        toast.success(secretaryAdvisory ? "Recommendation submitted. No military order issued." : `${actionType} on ${target} logged as war order.`);
       } else {
         const { error } = await supabase.functions.invoke("potus-ai", {
           body: {
@@ -802,7 +802,7 @@ function OrdersPanel({ campaign, actors, conflicts, actions, secretaryAdvisory, 
           },
         });
         if (error) throw error;
-        toast.success(`${actionType} on ${target} ordered.`);
+        toast.success(secretaryAdvisory ? "Recommendation submitted. No military order issued." : `${actionType} on ${target} ordered.`);
       }
       setTarget(""); setObjective("");
       onChange();
@@ -925,7 +925,7 @@ function CountryActionDialog({ campaign, actor, conflict, secretaryAdvisory, onC
           },
         });
         if (error) throw error;
-        toast.success(`${actionType} on ${actor.country} logged. Resolves next week.`);
+        toast.success(secretaryAdvisory ? "Recommendation submitted. No forces committed." : `${actionType} on ${actor.country} logged. Resolves next week.`);
       } else {
         const { error } = await supabase.functions.invoke("potus-ai", {
           body: {
@@ -936,7 +936,7 @@ function CountryActionDialog({ campaign, actor, conflict, secretaryAdvisory, onC
         });
         if (error) throw error;
         toast.success(
-          intent === "hostile"
+          secretaryAdvisory ? "Recommendation submitted. No forces committed." : intent === "hostile"
             ? `${actionType} on ${actor.country} ordered — war opens in Wars tab.`
             : `${actionType} with ${actor.country} dispatched. Relations updated.`
         );
@@ -1073,7 +1073,7 @@ function ConflictsPanel({ campaign, conflicts, events, mil, onChange }: any) {
               </button>
             ))}
           </div>
-          {selected && <ConflictDetail conflict={selected} events={events.filter((e: any) => e.conflict_id === selected.id)} campaign={campaign} mil={mil} onChange={onChange} readOnly={showPast} />}
+          {selected && <ConflictDetail conflict={selected} events={events.filter((e: any) => e.conflict_id === selected.id)} campaign={campaign} mil={mil} onChange={onChange} readOnly={showPast || campaign.mode === "secretary"} />}
         </>
       )}
 

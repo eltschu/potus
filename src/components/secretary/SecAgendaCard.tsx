@@ -19,7 +19,7 @@ export const SecAgendaCard = ({ campaign }: any) => {
 
   return (
     <Card className="paper p-5 border-l-4 border-accent">
-      <div className="flex items-center justify-between mb-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <div className="flex items-center gap-2 text-sm font-semibold">
           <Crown className="w-4 h-4 text-accent" /> Weekly Agenda from the President
         </div>

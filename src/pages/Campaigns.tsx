@@ -417,9 +417,14 @@ export default function Campaigns() {
         supabase.functions.invoke("potus-ai", { body: { action: "seed_world", campaign_id: data.id, scenario: scenario.key, scenario_label: scenario.label, custom_scenario_prompt: isCustom ? customScenario : undefined, historical_context: historicalContext, start_year: startYear, preset_key: presetKey, country } });
         toast.success(isUK ? `${name} kisses hands at the Palace` : `${name} sworn in as President`);
       } else {
-        await supabase.functions.invoke("potus-ai", {
+        const { data: setup, error: setupError } = await supabase.functions.invoke("potus-ai", {
           body: { action: "seed_secretary_mode", campaign_id: data.id, department: deptKey, player_name: name },
         });
+        if (setupError || setup?.error) {
+          toast.error("Your career was saved, but the administration is not ready. Use Complete administration setup inside your career to retry.");
+          navigate(`/oval/${data.id}`);
+          return;
+        }
         toast.success(`${name} confirmed as ${DEPT_LIST.find(d => d.key === deptKey)?.short}`);
       }
       navigate(`/oval/${data.id}`);
@@ -438,7 +443,7 @@ export default function Campaigns() {
         <div className="absolute inset-0 opacity-[0.04]" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, hsl(var(--foreground)) 1px, transparent 0)", backgroundSize: "32px 32px" }} />
       </div>
 
-      <header className="flex items-center justify-between mb-6 animate-fade-in">
+      <header className="flex flex-wrap items-center justify-between gap-3 mb-6 animate-fade-in">
         <div className="flex items-center gap-3">
           <div className="relative animate-float">
             <div className="absolute inset-0 bg-accent/30 blur-xl rounded-full animate-glow-pulse" />
@@ -446,7 +451,7 @@ export default function Campaigns() {
           </div>
           <p className="text-xs text-muted-foreground">{user?.email}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ViewModeSwitcher compact />
           <Button variant="outline" size="icon" onClick={() => setShowSettings(true)} title="UI Settings">
             <Settings2 className="w-4 h-4" />
@@ -630,7 +635,7 @@ export default function Campaigns() {
       )}
 
       <Dialog open={step !== "list"} onOpenChange={(o) => { if (!o) reset(); }}>
-        <DialogContent className="max-w-5xl w-[95vw] max-h-[90vh] overflow-y-auto p-6 sm:p-8">
+        <DialogContent className="career-dialog max-w-5xl w-[95vw] max-h-[90dvh] overflow-y-auto p-4 sm:p-8">
           <div key={step} className="animate-scale-in">
 
 
@@ -672,7 +677,7 @@ export default function Campaigns() {
                   if (!realAdmin) { toast.error("Prime Minister mode is admin-only", { description: "UK career creation is currently restricted to admins while it's in beta." }); return; }
                   setMode("uk"); setParty("Labour"); setState("London"); setStep("preset");
                 } },
-              { key: "secretary", icon: Crown, title: "Cabinet Secretary", subtitle: "Defense · State · Treasury", desc: "Run a department with real minigames. Impress the President or get fired.", flag: flagUS, ring: "ring-amber-600/40", badge: "NEW",
+              { key: "secretary", icon: Crown, title: "Cabinet Secretary", subtitle: "Defense · State · Treasury", desc: "Manage departmental priorities, submit policy memoranda and answer to the President.", flag: flagUS, ring: "ring-amber-600/40", badge: "NEW",
                 onClick: () => { setMode("secretary"); setStep("dept"); } },
             ].map((opt, i) => (
               <button
@@ -857,9 +862,9 @@ export default function Campaigns() {
           </div>
           <div className="space-y-2 max-w-3xl mx-auto">
             {activeIssues.map((iss, i) => (
-              <div key={iss.key} style={{ animationDelay: `${i * 30}ms` }} className="flex items-center justify-between gap-3 paper p-3 rounded-lg border border-border/60 hover:border-accent/40 transition-all animate-fade-in">
+              <div key={iss.key} style={{ animationDelay: `${i * 30}ms` }} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 paper p-3 rounded-lg border border-border/60 hover:border-accent/40 transition-all animate-fade-in">
                 <div className="text-sm font-semibold flex-1 min-w-0">{iss.label}</div>
-                <div className="flex gap-1 shrink-0">
+                <div className="grid grid-cols-3 sm:flex w-full sm:w-auto gap-1">
                   {([
                     { v: "agree", label: iss.agree, c: "from-emerald-500/30 to-emerald-600/10 border-emerald-500" },
                     { v: "neutral", label: "Neutral", c: "from-slate-500/30 to-slate-600/10 border-slate-500" },

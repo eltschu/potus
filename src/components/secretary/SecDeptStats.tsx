@@ -35,16 +35,16 @@ const Inner = ({ campaign, dept }: { campaign: any; dept: DeptConfig }) => {
             </div>
           </div>
         )}
-        <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+        <dl className="grid sm:grid-cols-2 gap-x-3 gap-y-1 text-xs">
           {Object.entries(dStats).map(([k, v]) => (
             <div key={k} className="flex justify-between border-b border-border/30 py-1">
-              <dt className="text-muted-foreground capitalize truncate">{k.replace(/_/g, " ")}</dt>
+              <dt className="text-muted-foreground capitalize break-words pr-2">{k.replace(/_/g, " ")}</dt>
               <dd className="font-semibold">{fmt(k, v)}</dd>
             </div>
           ))}
           {owned.map(k => (
             <div key={k} className="flex justify-between border-b border-border/30 py-1">
-              <dt className="text-muted-foreground capitalize truncate">{k.replace(/_/g, " ")}</dt>
+              <dt className="text-muted-foreground capitalize break-words pr-2">{k.replace(/_/g, " ")}</dt>
               <dd className="font-semibold">{fmt(k, national[k])}</dd>
             </div>
           ))}

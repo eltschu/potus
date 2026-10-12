@@ -1600,6 +1600,17 @@ export type Database = {
       owner_grant_admin: { Args: { _user_id: string }; Returns: undefined }
       owner_revoke_admin: { Args: { _user_id: string }; Returns: undefined }
       redeem_access_code: { Args: { _code: string }; Returns: boolean }
+      submit_cabinet_work: {
+        Args: {
+          _allocation: Json
+          _campaign_id: string
+          _memo: string
+          _target_id?: string
+          _week: number
+          _work_id: string
+        }
+        Returns: Json
+      }
       try_consume_week_advance: {
         Args: { _campaign_id: string }
         Returns: Json

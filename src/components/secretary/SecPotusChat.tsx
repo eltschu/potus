@@ -52,8 +52,8 @@ export const SecPotusChat = ({ campaign, onClose }: any) => {
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl h-[90vh] flex flex-col p-0 overflow-hidden">
-        <DialogHeader className="px-4 py-3 border-b bg-secondary/40 text-center">
+      <DialogContent className="max-w-2xl h-[90dvh] flex flex-col p-0 overflow-hidden">
+        <DialogHeader className="pl-4 pr-14 py-3 border-b bg-secondary/40 text-center">
           <DialogTitle className="serif text-lg flex items-center justify-center gap-2">
             <Crown className="w-4 h-4 text-accent" />
             President {campaign.president_name}
@@ -81,7 +81,7 @@ export const SecPotusChat = ({ campaign, onClose }: any) => {
                       : `bg-secondary text-secondary-foreground rounded-2xl ${lastOfGroup ? "rounded-bl-md" : ""}`
                   }`}
                 >
-                  <div className="whitespace-pre-wrap">{m.content}</div>
+                  <div className="whitespace-pre-wrap break-words">{m.content}</div>
                 </div>
               </div>
             );
@@ -101,11 +101,11 @@ export const SecPotusChat = ({ campaign, onClose }: any) => {
             value={input}
             onChange={e => setInput(e.target.value)}
             onKeyDown={e => e.key === "Enter" && send()}
-            placeholder="iMessage"
+             placeholder="Message the President"
             disabled={sending}
             className="rounded-full bg-background"
           />
-          <Button onClick={send} disabled={sending || !input.trim()} size="icon" className="rounded-full shrink-0">
+          <Button aria-label="Send message" onClick={send} disabled={sending || !input.trim()} size="icon" className="rounded-full shrink-0">
             {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
           </Button>
         </div>
