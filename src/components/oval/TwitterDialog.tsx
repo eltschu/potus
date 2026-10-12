@@ -10,6 +10,7 @@ import { useIsUltimate } from "@/hooks/useIsUltimate";
 import flagUSImg from "@/assets/flag-us.png";
 import flagUKImg from "@/assets/flag-uk.png";
 import eagleFlagImg from "@/assets/pfp-eagle-flag.jpg";
+import eagleBannerImg from "@/assets/banner-eagle-flag.jpg";
 import { toast } from "sonner";
 
 // === Verified badge ===
@@ -49,7 +50,8 @@ const POTUS_AVATAR_PRESETS: { id: string; seed: string; bg: string; url?: string
 ];
 
 // Patriotic POTUS-exclusive banner presets (Picsum seeds for distinctive imagery).
-const POTUS_BANNER_PRESETS = [
+const POTUS_BANNER_PRESETS: { id: string; label: string; seed: string; url?: string }[] = [
+  { id: "eagle-flag",   label: "Eagle & Flag",  seed: "", url: eagleBannerImg },
   { id: "capitol-dome", label: "Capitol Dome",  seed: "potus-capitol-dome-1067" },
   { id: "flag-wave",    label: "Old Glory",     seed: "potus-american-flag-237" },
   { id: "wh-lawn",      label: "WH Lawn",       seed: "potus-white-house-1019" },
@@ -68,7 +70,8 @@ function potusAvatarUrl(preset: { seed: string; bg: string; url?: string }) {
   if (preset.url) return preset.url;
   return `https://api.dicebear.com/9.x/notionists/svg?seed=${encodeURIComponent(preset.seed)}&backgroundType=gradientLinear&backgroundColor=${preset.bg}&radius=50`;
 }
-function potusBannerUrl(preset: { seed: string }) {
+function potusBannerUrl(preset: { seed: string; url?: string }) {
+  if (preset.url) return preset.url;
   return `https://picsum.photos/seed/${preset.seed}/1200/400`;
 }
 
@@ -148,7 +151,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
 
   const { isUltimate } = useIsUltimate();
   const initialPfp = campaign?.mods?.potus_avatar || (campaign?.country === "UK" ? "union-flag" : "eagle-flag");
-  const initialBanner = campaign?.mods?.potus_banner || "capitol-dome";
+  const initialBanner = campaign?.mods?.potus_banner || (campaign?.country === "UK" ? "capitol-dome" : "eagle-flag");
   const initialPfpUrl = campaign?.mods?.potus_avatar_url || null;
   const initialBannerUrl = campaign?.mods?.potus_banner_url || null;
   const [potusAvatar, setPotusAvatar] = useState<string>(initialPfp);
@@ -304,7 +307,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
     const userReplies = tweets.filter((t) => cleanHandle(t.author_handle) === viewingHandle && t.reply_to);
     const isFollowed = !!u?.is_followed_by_potus;
     const followerDisplay = u?.follower_count ?? (posts.length * 240);
-    const isMe = u?.ref_kind === "potus";
+    const isMe = u?.ref_kind === "potus" || viewingHandle.toLowerCase() === cleanHandle(potusHandle).toLowerCase();
 
     return (
       <Dialog open onOpenChange={onClose}>
@@ -393,7 +396,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
             {profileTab === "posts" && posts.map((t) => (
               <TweetCard key={t.id} t={t} onProfile={openProfile}
                 replyCount={repliesByParent[t.id]?.length || 0}
-                potusAvatarOverride={isMe ? potusAvatar : null} potusCustomUrl={isMe ? potusAvatarUrlCustom : null} />
+                potusAvatarOverride={potusAvatar} potusCustomUrl={potusAvatarUrlCustom} />
             ))}
             {profileTab === "replies" && userReplies.length === 0 && (
               <EmptyState handle={viewingHandle} kind="replies" />
@@ -600,7 +603,7 @@ function EmptyState({ handle, kind }: { handle: string; kind: string }) {
 function TweetCard({ t, reply, loading, onProfile, replyCount, threadTop, onClick, potusAvatarOverride, potusCustomUrl }: any) {
   const kind = deriveKind(t);
   const cleanHandle = (t.author_handle || "").replace(/^@/, "");
-  const isPotus = t.author_type === "potus";
+  const isPotus = t.author_type === "potus" || /^@?potus$/i.test(t.author_handle || "");
   return (
     <div
       onClick={onClick}
