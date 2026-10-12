@@ -1546,9 +1546,16 @@ async function appointFromPool(supabase: any, payload: any) {
 async function sack(supabase: any, payload: any) {
   // Protect the Vice President — POTUS cannot fire their VP.
   const { data: target } = await supabase.from("cabinet_members")
-    .select("role").eq("id", payload.member_id).eq("campaign_id", payload.campaign_id).single();
+    .select("role, name, approval").eq("id", payload.member_id).eq("campaign_id", payload.campaign_id).single();
   if (target?.role === "Vice President") {
-    throw new Error("The Vice President cannot be sacked. They are elected on the same ticket and only Congress (via impeachment) can remove them.");
+    // A President cannot fire an elected VP, but can ask for their resignation.
+    if ((Number(target.approval) || 50) >= 45) {
+      throw new HttpError(`${target.name} declined to resign. An elected Vice President can only leave voluntarily or through impeachment.`, 409);
+    }
+    const { data: cw } = await supabase.from("campaigns").select("current_week").eq("id", payload.campaign_id).single();
+    const row = { campaign_id: payload.campaign_id, week: cw?.current_week || 1, sender_kind: "cabinet", sender_id: payload.member_id, sender_name: target.name, sender_role: "Vice President", urgency: "urgent", subject: "Resignation — Vice President", body: `Mr. President,\n\nAs you have asked, I hereby resign the office of Vice President of the United States, effective immediately. A copy of this letter has been delivered to the Secretary of State.\n\n${target.name}`, related_event_title: `${target.name} resigns as Vice President` };
+    await supabase.from("inbox_messages").insert(row);
+    await mirrorInboxToChat(supabase, row);
   }
   // Mark vacant instead of deleting so the seat still shows up in the cabinet menu.
   await supabase.from("cabinet_members").update({
