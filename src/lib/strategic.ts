@@ -117,6 +117,24 @@ export function resolveTheaterTurn(input: Theater, week: number): StratOutcome {
   return { theater: t, events, approvalDelta };
 }
 
+/** Units lost by formations between two snapshots of the same theater (never negative). */
+export function theaterLosses(before: Theater, after: Theater): Required<Units> {
+  const sum = (t: Theater, k: keyof Units) => t.groups.reduce((n, g) => n + Number(g.units[k] || 0), 0);
+  const out: Required<Units> = { troops: 0, tanks: 0, aircraft: 0, ships: 0, submarines: 0 };
+  for (const k of Object.keys(out) as (keyof Units)[]) out[k] = Math.max(0, sum(before, k) - sum(after, k));
+  return out;
+}
+
+/** Apply map losses to a conflict's deployed forces and casualty count. About 1 in 6 lost troops are casualties; the rest are repulsed, withdrawn or replaced. */
+export function applyTheaterLosses(deployed: any, casualties: number, loss: Required<Units>) {
+  const d: any = { ...(deployed || {}) };
+  d.troops = Math.max(0, Number(d.troops || 0) - loss.troops);
+  d.tanks = Math.max(0, Number(d.tanks || 0) - loss.tanks);
+  d.aircraft = Math.max(0, Number(d.aircraft || 0) - loss.aircraft);
+  d.ships = Math.max(0, Number(d.ships || 0) - loss.ships - loss.submarines);
+  return { us_deployed: d, us_casualties: Number(casualties || 0) + Math.round(loss.troops / 6) };
+}
+
 export function theaterContext(enemy: string, t: Theater | undefined) {
   if (!t) return undefined;
   const regs = Object.entries(t.regions);
