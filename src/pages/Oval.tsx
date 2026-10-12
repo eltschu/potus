@@ -471,7 +471,7 @@ export default function Oval() {
       {openDialog === "inbox" && <InboxDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} onOpenSender={(m: any) => { setAutoOpenSender(m); setOpenDialog(m.sender_kind === "cabinet" ? "cabinet" : "foreign"); }} />}
       {respondEvent && <EventResponseDialog campaign={campaign} event={respondEvent} onClose={() => { setRespondEvent(null); load(); }} />}
 
-      {gameOver && !showResult && <GameOverDialog status={campaign.game_status} election={latestElection} />}
+      {gameOver && !showResult && <GameOverDialog campaign={campaign} status={campaign.game_status} election={latestElection} />}
       {gameOver && !showResult && !legacyOpen && (
         <button
           onClick={() => setLegacyOpen(true)}

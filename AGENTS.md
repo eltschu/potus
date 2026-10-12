@@ -5,3 +5,8 @@
 - Cabinet portfolios use contextual work orders and persisted memoranda instead of client-scored games, so authority and consequences remain tied to the career.
 - Cabinet work is submitted through an owner-scoped row-locked RPC with one order per type per week; this prevents duplicate rewards and partial saves.
 - Presidential review endorses planning only, never implicitly executes military orders or legislation; the weekly recap reads the departmental record.
+- Weekly memory is assembled from saved round outcomes and durable decision/law records, avoiding an additional model request and invented memory.
+- Independent post-round bill and ambient-post generation run concurrently and are awaited, preserving the settled week before returning.
+- Career biographies read paginated owner-scoped career records directly without AI, ensuring the full tenure remains traceable to weekly references.
+- Approval maps share a semantic choropleth palette and recorded values, using national fallback without fabricated regional differences.
+- Career creation keeps its progress navigation inside the owning dialog and uses unframed step sections to avoid competing modal layers.

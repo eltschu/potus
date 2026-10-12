@@ -1,11 +1,12 @@
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Megaphone, Mic } from "lucide-react";
 
 export const StatementChoiceDialog = ({ onPick, onClose, country }: any) => {
   const isUK = country === "UK";
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-xl p-0 overflow-hidden border-2 border-accent/30">
+      <DialogContent className="max-w-xl p-0 overflow-y-auto border-2 border-accent/30">
+        <DialogTitle className="sr-only">Speak to the nation</DialogTitle>
         <div className="bg-gradient-presidential text-primary-foreground px-6 py-4">
           <h2 className="serif text-xl font-bold">Speak to the Nation</h2>
           <p className="text-xs text-primary-foreground/70 mt-0.5">Choose how you want to deliver your message.</p>

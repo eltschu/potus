@@ -470,13 +470,19 @@ async function updateMemory(campaignId: string, result: any) {
   ]);
   if (!camp) return;
   const week = camp.current_week;
-  const summaryText = JSON.stringify(result?.summary || result?.week_result?.summary || result?.narrative_recap || "").slice(0, 1200);
-  const out = await callAI([
-    { role: "system", content: "You maintain the long-term memory of a political simulation. Merge the old memory with this week's events. Keep durable facts only: key decisions, laws, wars, treaties, scandals, promises, and how specific leaders/parties/cabinet feel about the player. Return JSON {\"summary\": string (max 120 words), \"new_facts\": string[] (0-5 short facts, each tagged 'Wk N:')}." },
-    { role: "user", content: `OLD MEMORY: ${mem?.summary || "(none)"}\nWEEK ${week} RESULT: ${summaryText}\nRECENT DECISIONS: ${JSON.stringify(decs || [])}\nRECENT LAWS: ${JSON.stringify(bills || [])}\nApproval now ${camp.approval}.` },
-  ], { json: true, max_tokens: 700 });
-  const facts = [...(Array.isArray(mem?.facts) ? mem!.facts : []), ...((out?.new_facts as any[]) || [])].slice(-40);
-  await admin.from("campaign_memory").upsert({ campaign_id: campaignId, summary: String(out?.summary || mem?.summary || ""), facts, updated_week: week, updated_at: new Date().toISOString() });
+  // Saved outcomes already contain the authoritative narrative: no second model call.
+  const report = result?.result || result?.week_result || result;
+  const completedWeek = Math.max(1, week - 1);
+  const narrative = String(report?.narrative_recap || report?.summary || "").slice(0, 1600);
+  const newFacts = [
+    ...(decs || []).filter((d: any) => d.week === completedWeek).map((d: any) => `Wk ${d.week}: ${d.kind}: ${d.title}`),
+    ...(bills || []).filter((b: any) => b.week_resolved === completedWeek).map((b: any) => `Wk ${b.week_resolved}: ${b.status}: ${b.title}`),
+    ...(Array.isArray(report?.events) ? report.events : []).map((e: any) => `Wk ${completedWeek}: ${e.title}: ${String(e.summary || e.description || "").slice(0, 180)}`),
+  ].filter(Boolean);
+  const facts = [...new Set([...(Array.isArray(mem?.facts) ? mem.facts : []), ...newFacts])].slice(-40);
+  const summary = narrative ? `Week ${completedWeek}: ${narrative}` : String(mem?.summary || "");
+  const { error } = await admin.from("campaign_memory").upsert({ campaign_id: campaignId, summary, facts, updated_week: week, updated_at: new Date().toISOString() });
+  if (error) throw error;
 }
 
 Deno.serve(async (req) => {
@@ -3368,9 +3374,11 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
 
   // Auto-sign any bills the President didn't act on this week, then queue ONE new bill for next week.
   try { await autoSignPendingBills(supabase, campaignId, week); } catch (e) { console.error("autoSignPendingBills error:", e); }
-  try { await generateWeeklyBill(supabase, campaignId); } catch (e) { console.error("generateWeeklyBill error:", e); }
-  // 3-5 ambient X posts from pre-gen users (mix related/unrelated to ongoing events).
-  try { await weeklyAmbientTweets(supabase, campaignId); } catch (e) { console.error("weeklyAmbientTweets error:", e); }
+  // Independent post-round work shares settled stats; keep both awaited before returning.
+  await Promise.all([
+    generateWeeklyBill(supabase, campaignId).catch((e) => console.error("generateWeeklyBill error:", e)),
+    weeklyAmbientTweets(supabase, campaignId).catch((e) => console.error("weeklyAmbientTweets error:", e)),
+  ]);
 
   return { ok: true, week, result, election, game_status: postGameStatus };
 }

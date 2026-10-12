@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { approvalValue, approvalFill } from "@/lib/approval-map";
+import { ApprovalLegend } from "./ApprovalLegend";
 import { ComposableMap, Geographies, Geography } from "react-simple-maps";
 
 // US states topojson from us-atlas (CDN).
@@ -18,71 +21,30 @@ const NAME_TO_ABBR: Record<string, string> = {
   "District of Columbia": "DC",
 };
 
-// Match the existing color buckets used in the old grid.
-function fillFor(v: number | undefined): string {
-  if (v === undefined || v === null || Number.isNaN(v)) return "hsl(var(--muted))";
-  // Fine-grained shading every ~5% within each legend bucket.
-  // success (>=60): darker as approval climbs
-  if (v >= 85) return "hsl(var(--success) / 1)";
-  if (v >= 80) return "hsl(var(--success) / 0.92)";
-  if (v >= 75) return "hsl(var(--success) / 0.84)";
-  if (v >= 70) return "hsl(var(--success) / 0.76)";
-  if (v >= 65) return "hsl(var(--success) / 0.68)";
-  if (v >= 60) return "hsl(var(--success) / 0.6)";
-  // accent (45–59)
-  if (v >= 55) return "hsl(var(--accent) / 1)";
-  if (v >= 50) return "hsl(var(--accent) / 0.85)";
-  if (v >= 45) return "hsl(var(--accent) / 0.7)";
-  // destructive/0.6 band (30–44)
-  if (v >= 40) return "hsl(var(--destructive) / 0.5)";
-  if (v >= 35) return "hsl(var(--destructive) / 0.6)";
-  if (v >= 30) return "hsl(var(--destructive) / 0.7)";
-  // destructive (<30): deeper red as approval craters
-  if (v >= 25) return "hsl(var(--destructive) / 0.8)";
-  if (v >= 20) return "hsl(var(--destructive) / 0.88)";
-  if (v >= 15) return "hsl(var(--destructive) / 0.94)";
-  return "hsl(var(--destructive) / 1)";
-}
-
 export const USStateMap = ({ stateApproval, fallbackApproval, onSelect }: { stateApproval: Record<string, number>; fallbackApproval?: number; onSelect?: (abbr: string, name: string, value: number) => void }) => {
-  // Guarantee every state has a value so the map is never blank.
-  // If the AI didn't return per-state data, synthesize from overall approval
-  // with small deterministic per-state jitter so each state shows a believable shade.
-  const data: Record<string, number> = { ...(stateApproval || {}) };
-  const base = Number.isFinite(fallbackApproval as number) ? (fallbackApproval as number) : 50;
-  const abbrs = Object.values(NAME_TO_ABBR);
-  for (let i = 0; i < abbrs.length; i++) {
-    const ab = abbrs[i];
-    const v = Number(data[ab]);
-    if (!Number.isFinite(v)) {
-      // deterministic ±22 jitter so states show a real spread, not a sea of yellow
-      const h = (ab.charCodeAt(0) * 31 + ab.charCodeAt(1) * 97) % 45;
-      const jitter = h - 22;
-      // bias red/blue states so map isn't uniform near 50
-      const partisan = (ab.charCodeAt(0) % 2 === 0 ? 1 : -1) * 6;
-      data[ab] = Math.max(2, Math.min(98, Math.round(base + jitter + partisan)));
-    }
-  }
-
+  const [selected, setSelected] = useState<{ name: string; value?: number } | null>(null);
   return (
     <div className="w-full">
+      <div className="flex justify-between gap-2 text-xs min-h-8 text-muted-foreground"><span>{selected?.name || "United States"}</span><span className="font-semibold text-foreground">{selected ? (selected.value === undefined ? "No regional data" : `${selected.value}% approval`) : "Public approval"}</span></div>
       <ComposableMap projection="geoAlbersUsa" width={800} height={500} style={{ width: "100%", height: "auto" }}>
         <Geographies geography={GEO_URL}>
           {({ geographies }) =>
             geographies.map((geo) => {
               const name = geo.properties.name as string;
               const abbr = NAME_TO_ABBR[name];
-              const val = abbr ? Number(data[abbr]) : undefined;
-              const fill = fillFor(val);
+              const val = approvalValue(stateApproval, abbr, name, fallbackApproval);
+              const fill = approvalFill(val);
               return (
                 <Geography
                   key={geo.rsmKey}
                   geography={geo}
                   fill={fill}
-                  stroke="hsl(220 35% 12%)"
-                  strokeWidth={1.1}
+                  stroke="hsl(var(--card))"
+                  strokeWidth={1.6}
                   strokeLinejoin="round"
-                  onClick={() => { if (onSelect && abbr) onSelect(abbr, name, Number.isFinite(val) ? (val as number) : 50); }}
+                  onMouseEnter={() => setSelected({ name, value: val })}
+                  onFocus={() => setSelected({ name, value: val })}
+                  onClick={() => { setSelected({ name, value: val }); if (abbr && val !== undefined) onSelect?.(abbr, name, val); }}
                   style={{
                     default: { outline: "none", cursor: onSelect ? "pointer" : "default" },
                     hover: { outline: "none", opacity: 0.85, cursor: onSelect ? "pointer" : "default" },
@@ -96,13 +58,7 @@ export const USStateMap = ({ stateApproval, fallbackApproval, onSelect }: { stat
           }
         </Geographies>
       </ComposableMap>
-      <div className="flex items-center justify-center gap-3 mt-2 text-[10px] text-muted-foreground flex-wrap">
-        <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(var(--success))" }} /> 60+</span>
-        <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(var(--accent))" }} /> 45–59</span>
-        <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(var(--destructive) / 0.6)" }} /> 30–44</span>
-        <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(var(--destructive))" }} /> &lt;30</span>
-        <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(var(--muted))" }} /> no data</span>
-      </div>
+      <ApprovalLegend />
     </div>
   );
 };

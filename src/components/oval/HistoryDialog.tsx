@@ -2,10 +2,13 @@ import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { Calendar, FolderOpen, Lock, Eye } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { CareerArticleDialog } from "./CareerArticleDialog";
 
 export const HistoryDialog = ({ campaign, onClose }: any) => {
   const [weeks, setWeeks] = useState<any[]>([]);
   const [reviews, setReviews] = useState<any[]>([]);
+  const [articleOpen, setArticleOpen] = useState(false);
   useEffect(() => {
     supabase.from("week_results").select("*").eq("campaign_id", campaign.id)
       .order("week", { ascending: false })
@@ -13,7 +16,8 @@ export const HistoryDialog = ({ campaign, onClose }: any) => {
     if (campaign.mode === "secretary") supabase.from("potus_agendas").select("week,potus_reaction").eq("campaign_id", campaign.id).not("potus_reaction", "is", null).order("week", { ascending: false }).then(({ data }) => setReviews(data || []));
   }, [campaign.id]);
 
-  const L = campaign.country === "GB" ? { code: "UK" } : { code: "US" };
+  const L = campaign.country === "UK" || campaign.country === "GB" ? { code: "UK" } : { code: "US" };
+  if (articleOpen) return <CareerArticleDialog campaign={campaign} onClose={() => setArticleOpen(false)} />;
 
   return (
     <Dialog open onOpenChange={onClose}>
@@ -40,6 +44,7 @@ export const HistoryDialog = ({ campaign, onClose }: any) => {
         </div>
 
         <div className="p-5 space-y-4">
+          {campaign.game_status !== "active" && <Button variant="outline" onClick={() => setArticleOpen(true)}>Read career biography</Button>}
           {weeks.length === 0 ? (
             <div className="text-center py-10">
               <Lock className="w-10 h-10 mx-auto text-muted-foreground/40 mb-3" />

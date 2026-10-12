@@ -11,6 +11,7 @@ import { CabinetDialog } from "@/components/oval/CabinetDialog";
 import { ForeignDialog } from "@/components/oval/ForeignDialog";
 import { InboxDialog } from "@/components/oval/InboxDialog";
 import { HistoryDialog } from "@/components/oval/HistoryDialog";
+import { CareerArticleDialog } from "@/components/oval/CareerArticleDialog";
 import { SecPotusChat } from "@/components/secretary/SecPotusChat";
 import { SecAgendaCard } from "@/components/secretary/SecAgendaCard";
 import { SecDeptStats } from "@/components/secretary/SecDeptStats";
@@ -27,7 +28,7 @@ export default function Secretary({ campaign: campaignProp }: { campaign?: any }
   const [advancing, setAdvancing] = useState(false);
   const [latestResult, setLatestResult] = useState<any>(null);
   const [showResult, setShowResult] = useState(false);
-  const [openDialog, setOpenDialog] = useState<null | "twitter" | "cabinet" | "foreign" | "inbox" | "history" | "potus" | "stats" | "sitroom">(null);
+  const [openDialog, setOpenDialog] = useState<null | "twitter" | "cabinet" | "foreign" | "inbox" | "history" | "potus" | "stats" | "sitroom" | "biography">(null);
   const [unreadInbox, setUnreadInbox] = useState(0);
   const [rateLimited, setRateLimited] = useState(false);
   const [secXUser, setSecXUser] = useState<any | null>(null);
@@ -135,6 +136,7 @@ export default function Secretary({ campaign: campaignProp }: { campaign?: any }
           <Card className="paper p-5 border-l-4 border-destructive bg-destructive/5">
             <h3 className="serif text-xl font-bold text-destructive">You've been sacked.</h3>
             <p className="text-sm text-muted-foreground mt-1">{campaign.weekly_agenda?.firing_reason || "The president has lost confidence in your performance."}</p>
+            <Button variant="outline" className="mt-3" onClick={() => setOpenDialog("biography")}>Read career biography</Button>
           </Card>
         )}
 
@@ -233,6 +235,7 @@ export default function Secretary({ campaign: campaignProp }: { campaign?: any }
       {openDialog === "foreign" && dept.features.foreignChats && <ForeignDialog campaign={campaign} onClose={() => setOpenDialog(null)} autoOpenSender={null} />}
       {openDialog === "inbox" && <InboxDialog campaign={campaign} onClose={() => setOpenDialog(null)} onChange={load} onOpenSender={() => {}} />}
       {openDialog === "history" && <HistoryDialog campaign={campaign} onClose={() => setOpenDialog(null)} />}
+      {openDialog === "biography" && <CareerArticleDialog campaign={campaign} onClose={() => setOpenDialog(null)} />}
       {openDialog === "potus" && <SecPotusChat campaign={campaign} onClose={() => setOpenDialog(null)} />}
       {openDialog === "stats" && <SecDeptStats.Dialog campaign={campaign} dept={dept} onClose={() => setOpenDialog(null)} />}
       {openDialog === "sitroom" && dept.features.situationRoom && <SituationRoomDialog campaign={campaign} onClose={() => setOpenDialog(null)} secretaryAdvisory />}
