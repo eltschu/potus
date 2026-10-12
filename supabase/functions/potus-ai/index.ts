@@ -7,7 +7,15 @@ import { cabinetForPreset, headsOfStateForYear } from "./historical.ts";
 // Per-request locale context — set once in the dispatcher (when we know which
 // campaign is being acted on) and read inside callAI so every AI call in this
 // request automatically gets the right LOCALE_OVERRIDE preamble.
-const localeStore = new AsyncLocalStorage<{ country: string; mods?: Record<string, any>; memory?: string }>();
+const localeStore = new AsyncLocalStorage<{ country: string; mods?: Record<string, any>; memory?: string; dateLine?: string }>();
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+/** Calendar date for a campaign clock. Terms begin on inauguration day (Jan 20). */
+function inGameDate(startYear: number, week: number) {
+  const base = Date.UTC(startYear || 2026, 0, 20);
+  const d = new Date(base + Math.max(0, (week || 1) - 1) * 7 * 86400000);
+  return { year: d.getUTCFullYear(), month: MONTHS[d.getUTCMonth()], label: `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}` };
+}
+function turnWeeks(mods: any): number { return mods?.time_scale === "month" ? 4 : 1; }
 function currentCountry(): string { return localeStore.getStore()?.country || "US"; }
 function currentMods(): Record<string, any> { return localeStore.getStore()?.mods || {}; }
 
@@ -206,9 +214,16 @@ function injectLocale(messages: any[], country?: string | null, mods?: Record<st
   return [...preambles, ...messages];
 }
 
-async function loadCountryAndMods(supabase: any, campaignId: string): Promise<{ country: string; mods: Record<string, any> }> {
-  const { data } = await supabase.from("campaigns").select("country, mods").eq("id", campaignId).maybeSingle();
-  return { country: data?.country || "US", mods: (data?.mods as any) || {} };
+async function loadCountryAndMods(supabase: any, campaignId: string): Promise<{ country: string; mods: Record<string, any>; dateLine?: string }> {
+  const { data } = await supabase.from("campaigns").select("country, mods, start_year, current_week").eq("id", campaignId).maybeSingle();
+  const mods = (data?.mods as any) || {};
+  let dateLine: string | undefined;
+  if (data) {
+    const d = inGameDate(Number(data.start_year || 2026), Number(data.current_week || 1));
+    const pace = turnWeeks(mods) === 4 ? "Each turn is ONE MONTH (4 weeks)." : "Each turn is ONE WEEK.";
+    dateLine = `CURRENT IN-GAME DATE: ${d.label} (campaign week ${data.current_week || 1}). THE YEAR IS ${d.year}. ${pace} Everything you write — people in office, technology, prices, slang, organisations, wars, media — must be accurate for ${d.month} ${d.year}. Never mention events after this date as if they happened.`;
+  }
+  return { country: data?.country || "US", mods, dateLine };
 }
 async function loadCountry(supabase: any, campaignId: string): Promise<string> {
   const { country } = await loadCountryAndMods(supabase, campaignId);
@@ -426,6 +441,8 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
   const mods = currentMods();
   const needsInject = (country && country !== "US") || modsDirective(mods).length > 0;
   let localized = needsInject ? injectLocale(messages, country, mods) : messages;
+  const dateLine = (localeStore.getStore() as any)?.dateLine;
+  if (dateLine) localized = [{ role: "system", content: dateLine }, ...localized];
   const mem = currentMemory();
   if (mem) localized = [...localized.slice(0, 1), { role: "system", content: `CAMPAIGN MEMORY (stay consistent with this history):\n${mem}` }, ...localized.slice(1)];
 
@@ -505,8 +522,9 @@ Deno.serve(async (req) => {
     // locale directive automatically. Falls back to US if we can't determine.
     let country = "US";
     let mods: Record<string, any> = {};
+    let dateLine: string | undefined;
     if (payload.campaign_id) {
-      try { const cm = await loadCountryAndMods(supabase, payload.campaign_id); country = cm.country; mods = cm.mods; } catch { /* ignore */ }
+      try { const cm = await loadCountryAndMods(supabase, payload.campaign_id); country = cm.country; mods = cm.mods; dateLine = cm.dateLine; } catch { /* ignore */ }
     }
 
     let memory = "";
@@ -517,7 +535,7 @@ Deno.serve(async (req) => {
       } catch { /* ignore */ }
     }
 
-    return await localeStore.run({ country, mods, memory }, async () => {
+    return await localeStore.run({ country, mods, memory, dateLine }, async () => {
       if (action === "seed_cabinet") return json(await seedCabinet(supabase, payload.campaign_id, payload.archetype, payload.values_positions, payload.historical_context, payload.preset_key));
       if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id, payload.historical_context, payload.preset_key, payload.custom_scenario_prompt, payload.start_year));
       if (action === "advance_week") {
@@ -1773,6 +1791,7 @@ async function advanceWeek(supabase: any, campaignId: string, extraContext?: str
 
 
   const week = c.current_week;
+  const step = turnWeeks(c.mods);
   let cabinetContext = "";
   if (c.mode === "secretary") {
     const { data: workRecords, error: workError } = await supabase.from("dept_actions").select("*").eq("campaign_id", campaignId).eq("week", week);
@@ -1964,11 +1983,11 @@ PRESS PARTISAN SLANT IS MANDATORY AND MUST BE BLATANT (papers_brief):
 PLAYER STATEMENTS ACKNOWLEDGED: When POTUS posts on X, gives an address, holds a press conference, or makes a statement (listed under RECENT POTUS PUBLIC STATEMENTS), the country HEARD it. Reflect this in: (a) at least 1 inbox message OR leader reaction OR voter quote that quotes/paraphrases the statement, (b) hold POTUS accountable to promises made, (c) targets of attacks react, (d) stat shifts trace back to public reception of the statement.`;
 
   const startYear = (c as any).start_year || 2026;
-  const inGameYear = startYear + Math.floor(Math.max(0, ((c.current_week || 1) - 1)) / 52);
+  const inGameYear = inGameDate(startYear, c.current_week || 1).year;
   const scriptedBeat = scriptedHistoricalBeat(inGameYear, week);
   const userMsg = `
 PRESIDENT: ${c.president_name} (${c.party}, ${c.home_state})
-IN-GAME YEAR: ${inGameYear} (campaign started ${startYear}) — keep ALL references era-accurate.${scriptedBeat ? `\nSCRIPTED HISTORY BEAT (you MUST surface this as an inbox_message or active_event this week, framed as a player decision): ${scriptedBeat}` : ""}
+IN-GAME YEAR: ${inGameYear} (campaign started ${startYear}) — keep ALL references era-accurate. DATE: ${inGameDate(startYear, week).label}.${step === 4 ? `\nTURN LENGTH: ONE MONTH (weeks ${week}–${week + 3}, through ${inGameDate(startYear, week + 3).label}). Scale stat shifts, casualties, legislation progress and events to a full month — roughly 2-3x a single week's movement, not 4x noise.` : ""}${scriptedBeat ? `\nSCRIPTED HISTORY BEAT (you MUST surface this as an inbox_message or active_event this week, framed as a player decision): ${scriptedBeat}` : ""}
 WEEK ${week} TERM ${c.term_number} W${termWeek}/${TERM_WEEKS}
 APPROVAL ${c.approval} STAB ${c.party_stability}
 STATS: ${JSON.stringify(c.stats)}
@@ -3319,7 +3338,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
 
 
   await supabase.from("campaigns").update({
-    current_week: week + 1,
+    current_week: week + step,
     approval: newApproval,
     stats, foreign_relations: fr, party_stability: newStability,
     state_approval: result.state_approval || c.state_approval,
@@ -3333,8 +3352,9 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
   // Election trigger
   let election: any = null;
   let postGameStatus = game_status;
-  const nextWeek = week + 1;
-  const nextTermWeek = ((nextWeek - 1) % TERM_WEEKS) + 1;
+  const nextWeek = week + step;
+  const spanned = Array.from({ length: step }, (_, i) => ((week + i) % TERM_WEEKS) + 1);
+  const nextTermWeek = spanned.includes(PRESIDENTIAL_WEEK) ? PRESIDENTIAL_WEEK : spanned.includes(MIDTERM_WEEK) ? MIDTERM_WEEK : ((nextWeek - 1) % TERM_WEEKS) + 1;
   if (game_status === "active") {
     if (nextTermWeek === MIDTERM_WEEK + 1 || nextTermWeek === MIDTERM_WEEK) {
       election = await runElection(supabase, campaignId, "midterm");
