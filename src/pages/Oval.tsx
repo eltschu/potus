@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { NationalSeal } from "@/components/NationalSeal";
-import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2, Sparkles, Rocket, Shield, Radio as RadioIcon, Tv as TvIcon, Handshake, Users2 } from "lucide-react";
+import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2, Sparkles, Rocket, Shield, Radio as RadioIcon, Tv as TvIcon, Handshake, Users2, Scale, Eye } from "lucide-react";
 import { LobbiesDialog } from "@/components/oval/LobbiesDialog";
 import { applyLobbyWeek, lobbiesActiveInEra } from "@/lib/lobbies";
 import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
