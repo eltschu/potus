@@ -37,3 +37,12 @@ export function moveGarrison(mil: any, garrisons: Garrisons, country: string, de
   if (next.troops + next.aircraft + next.ships === 0) delete g[country]; else g[country] = next;
   return { mil: { ...mil, troops_deployed: home.troops, combat_aircraft: home.aircraft, warships: home.ships, garrisons: g }, garrisons: g };
 }
+
+/** One line for the AI: where US forces are based abroad (already in place; not new deployments). */
+export function garrisonContext(mil: any, year: number, country = "US") {
+  const g: Garrisons = mil?.garrisons || defaultGarrisons(year, country);
+  const rows = Object.entries(g).filter(([, x]) => x.troops + x.aircraft + x.ships > 0).sort((a, b) => b[1].troops - a[1].troops).slice(0, 12);
+  if (!rows.length) return "OVERSEAS BASES: none. All forces are at home.";
+  const t = garrisonTotal(g);
+  return `OVERSEAS BASES (already in place; peacetime basing, not new deployments or wars): ${rows.map(([c, x]) => `${c} ${x.troops} troops, ${x.aircraft} aircraft, ${x.ships} ships`).join("; ")}. Total abroad: ${t.troops} troops. Forces at home: ${Number(mil?.troops_deployed ?? 0)} troops. Moving or withdrawing a base is a political and diplomatic event for the host country.`;
+}

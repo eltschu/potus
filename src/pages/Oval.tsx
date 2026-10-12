@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { NationalSeal } from "@/components/NationalSeal";
-import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2, Sparkles, Rocket, Shield, Radio as RadioIcon, Tv as TvIcon, Handshake, Users2, Scale, Eye } from "lucide-react";
+import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2, Sparkles, Rocket, Shield, Radio as RadioIcon, Tv as TvIcon, Handshake, Users2, Scale, Eye, CloudLightning, Newspaper } from "lucide-react";
 import { LobbiesDialog } from "@/components/oval/LobbiesDialog";
 import { applyLobbyWeek, lobbiesActiveInEra } from "@/lib/lobbies";
 import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
@@ -38,7 +38,11 @@ import { SpaceAgencyDialog } from "@/components/oval/SpaceAgencyDialog";
 import { CourtDialog, IntelDialog } from "@/components/oval/CourtIntelDialogs";
 import { resolveCourtTurn, courtContext } from "@/lib/court";
 import { resolveIntelTurn, intelContext } from "@/lib/intel";
-import { resolveTheaterTurn, theaterContext } from "@/lib/strategic";
+import { resolveTheaterTurn, theaterContext, theaterLosses, applyTheaterLosses } from "@/lib/strategic";
+import { garrisonContext } from "@/lib/garrisons";
+import { resolveDisasterTurn, disasterContext, initialDisasters } from "@/lib/disasters";
+import { BriefingDialog } from "@/components/oval/BriefingDialog";
+import { DisasterDialog } from "@/components/oval/DisasterDialog";
 import { GroupChatsDialog } from "@/components/oval/GroupChatsDialog";
 import { Af1MeetingDialog } from "@/components/oval/Af1MeetingDialog";
 import { loadAf1, saveAf1, hasAf1Mod } from "@/lib/af1";
@@ -76,6 +80,8 @@ export default function Oval() {
   const [latestResult, setLatestResult] = useState<any>(null);
   const [latestElection, setLatestElection] = useState<any>(null);
   const [showResult, setShowResult] = useState(false);
+  const [briefingOpen, setBriefingOpen] = useState(false);
+  const [disasterOpen, setDisasterOpen] = useState(false);
   const [openDialog, setOpenDialog] = useState<null | "twitter" | "address" | "cabinet" | "stats" | "foreign" | "history" | "situation" | "congress" | "campaign" | "un" | "inbox" | "orgs" | "lobbies" | "pmqs">(null);
   const [autoOpenSender, setAutoOpenSender] = useState<any | null>(null);
   const [respondEvent, setRespondEvent] = useState<any | null>(null);
@@ -123,7 +129,58 @@ export default function Oval() {
     }
   }, [campaign, showResult, af1Meeting]);
 
-  const buildSpaceContext = (): string | undefined => [spaceContext(campaign?.mods?.space), campaign?.mods?.supreme_court ? courtContext(campaign?.mods?.court) : undefined, campaign?.mods?.spy_mode ? intelContext(campaign?.mods?.intel) : undefined, ...(campaign?.mods?.strategic_mode ? Object.values(campaign?.mods?.strategic || {}).map((t: any) => theaterContext("the enemy", t)) : [])].filter(Boolean).join("\n\n") || undefined;
+  const buildRoundContext = (c: any, enemies: Record<string, string> = {}): string | undefined => {
+    const m = c?.mods || {};
+    const year = yearOf(c?.start_year || 2026, c?.current_week || 1);
+    return [
+      spaceContext(m.space),
+      m.supreme_court ? courtContext(m.court) : undefined,
+      m.spy_mode ? intelContext(m.intel) : undefined,
+      m.natural_disasters ? disasterContext(m.disasters, year, c?.country) : undefined,
+      garrisonContext(withMilitaryDefaults(c?.military_stats, c?.country), year, c?.country),
+      ...(m.strategic_mode ? Object.entries(m.strategic || {}).map(([cid, t]: any) => theaterContext(enemies[cid] || "the enemy", t)) : []),
+    ].filter(Boolean).join("\n\n") || undefined;
+  };
+
+  // Resolve this turn's strategic operations and natural disasters BEFORE the AI writes the week,
+  // so the AI is told the exact results. Re-running after a failed advance is a no-op.
+  const resolvePreRound = async (): Promise<{ fresh: any; enemies: Record<string, string> } | null> => {
+    try {
+      const { data: fresh } = await supabase.from("campaigns").select("*").eq("id", id).maybeSingle();
+      if (!fresh) return null;
+      const enemies: Record<string, string> = {};
+      if (fresh.game_status !== "active") return { fresh, enemies };
+      const fm: any = fresh.mods || {};
+      const next: any = { ...fm }; const evs: any[] = []; let delta = 0; let changed = false;
+      const week = fresh.current_week; const span = turnWeeks(fresh);
+      if (fm.strategic_mode && fm.strategic) {
+        const { data: cons } = await supabase.from("conflicts").select("id,enemy,us_deployed,us_casualties").in("id", Object.keys(fm.strategic));
+        const strat: any = {};
+        for (const [cid, t] of Object.entries(fm.strategic) as any) {
+          const con: any = cons?.find((x: any) => x.id === cid);
+          if (con) enemies[cid] = con.enemy;
+          if ((t.ops?.length ?? 0) === 0 && (t.last_week ?? 0) >= week) { strat[cid] = t; continue; }
+          const o = resolveTheaterTurn(t, week);
+          strat[cid] = o.theater; delta += o.approvalDelta; evs.push(...o.events); changed = true;
+          const loss = theaterLosses(t, o.theater);
+          if (con && Object.values(loss).some(v => v > 0)) await supabase.from("conflicts").update(applyTheaterLosses(con.us_deployed, con.us_casualties, loss) as any).eq("id", cid);
+        }
+        next.strategic = strat;
+      }
+      if (fm.natural_disasters) {
+        const o = resolveDisasterTurn(fm.disasters || initialDisasters(), week, span, { seed: fresh.id, startYear: fresh.start_year, country: fresh.country });
+        next.disasters = o.state; delta += o.approvalDelta; evs.push(...o.events);
+        if (o.events.length || o.state !== fm.disasters) changed = true;
+      }
+      const approval = Math.max(0, Math.min(100, Number(fresh.approval) + delta));
+      if (changed) {
+        const { error } = await supabase.from("campaigns").update({ mods: next, approval }).eq("id", id);
+        if (error) throw error;
+        evs.slice(0, 8).forEach(e => (e.tone === "bad" ? toast.error : toast.success)(e.text));
+      }
+      return { fresh: { ...fresh, mods: next, approval }, enemies };
+    } catch { return null; }
+  };
   const [courtOpen, setCourtOpen] = useState(false);
   const [intelOpen, setIntelOpen] = useState(false);
 
@@ -138,8 +195,9 @@ export default function Oval() {
         if (upErr) throw upErr;
         toast.info(`Fast-forwarded ${n - 1} week${n - 1 === 1 ? "" : "s"} — simulating final week now…`);
       }
+      const pre = await resolvePreRound();
       const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: "advance_week", campaign_id: id, extra_context: buildSpaceContext() },
+        body: { action: "advance_week", campaign_id: id, extra_context: buildRoundContext(pre?.fresh || campaign, pre?.enemies) },
       });
       if (error) throw error;
       if (data?.rate_limited) { setRateLimited(true); }
@@ -161,22 +219,6 @@ export default function Oval() {
             approval: Math.max(0, Math.min(100, Number(fresh.approval) + out.approvalDelta)),
           }).eq("id", id);
           out.events.forEach(e => (e.tone === "good" ? toast.success : toast.error)(e.text));
-        }
-      } catch { /* non-fatal */ }
-      // Strategic Mode: resolve region operations BEFORE the AI week (orders placed this turn).
-      // (Resolved after the round so the battle log matches the turn just played.)
-      try {
-        const { data: fresh } = await supabase.from("campaigns").select("mods, approval, current_week, game_status").eq("id", id).maybeSingle();
-        const fm: any = fresh?.mods || {};
-        if (fresh && fm.strategic_mode && fm.strategic) {
-          let delta = 0; const next: any = {}; const evs: any[] = [];
-          for (const [cid, t] of Object.entries(fm.strategic) as any) {
-            if ((t.last_week ?? 0) >= fresh.current_week) { next[cid] = t; continue; }
-            const o = resolveTheaterTurn(t, fresh.current_week);
-            next[cid] = o.theater; delta += o.approvalDelta; evs.push(...o.events);
-          }
-          await supabase.from("campaigns").update({ mods: { ...fm, strategic: next }, approval: Math.max(0, Math.min(100, Number(fresh.approval) + delta)) }).eq("id", id);
-          evs.slice(0, 6).forEach(e => (e.tone === "bad" ? toast.error : toast.success)(e.text));
         }
       } catch { /* non-fatal */ }
       // Supreme Court & intelligence mods: resolve the elapsed game time.
@@ -327,6 +369,7 @@ export default function Oval() {
             </div>
 
             <div className="grid sm:grid-cols-2 gap-3">
+              <ActionTile icon={Newspaper} label="Daily Briefing" desc="Threats, what is waiting on you, and what changed last turn." onClick={() => setBriefingOpen(true)} />
               <ActionTile icon={FileText} label="Issue Policy" desc={L.code === "UK" ? "Sign laws or issue a directive." : "Sign laws or issue an executive order."} onClick={lock(() => setPolicyChooser(true))} />
               <ActionTile icon={Megaphone} label="Address the Nation" desc={L.code === "UK" ? "Issue a statement or face the lobby press." : "Issue a statement or face the press corps."} onClick={lock(() => setStatementChooser(true))} />
               {(() => {
@@ -383,6 +426,9 @@ export default function Oval() {
               )}
               {!!mods.supreme_court && (
                 <ActionTile icon={Scale} label="Supreme Court" desc="Justices, vacancies, nominations and rulings." onClick={lock(() => setCourtOpen(true))} />
+              )}
+              {!!mods.natural_disasters && (
+                <ActionTile icon={CloudLightning} label={`Disaster Response${campaign.mods?.disasters?.active?.length ? ` (${campaign.mods.disasters.active.length})` : ""}`} desc="Storms, quakes and fires. Declare, deploy, visit, fund." onClick={lock(() => setDisasterOpen(true))} highlight={!!campaign.mods?.disasters?.active?.length} />
               )}
               {!!mods.spy_mode && (
                 <ActionTile icon={Eye} label="Intelligence" desc="Authorize covert operations. Mind the leaks." onClick={lock(() => setIntelOpen(true))} />
@@ -539,6 +585,13 @@ export default function Oval() {
       {electionGame && <ElectionMinigame campaign={campaign} onClose={() => setElectionGame(false)} onChange={load} />}
       {cheatOpen && <CheatConsole campaign={campaign} isAdmin={!!mods.admin_mode} onClose={() => setCheatOpen(false)} onChange={load} />}
       {courtOpen && <CourtDialog campaign={campaign} onClose={() => { setCourtOpen(false); load?.(); }} />}
+      {briefingOpen && <BriefingDialog campaign={campaign} queuedDecisions={decisions.length} unreadInbox={unreadInbox} electionOpen={electionEligible} onClose={() => setBriefingOpen(false)} onOpen={t => {
+        setBriefingOpen(false);
+        if (adminView) return;
+        const map: Record<string, () => void> = { inbox: () => setOpenDialog("inbox"), situation: () => setOpenDialog("situation"), congress: () => setOpenDialog("congress"), sign: () => setSignLawOpen(true), court: () => setCourtOpen(true), intel: () => setIntelOpen(true), disasters: () => setDisasterOpen(true), stats: () => setOpenDialog("stats"), election: () => setElectionGame(true) };
+        map[t]?.();
+      }} />}
+      {disasterOpen && <DisasterDialog campaign={campaign} onClose={() => setDisasterOpen(false)} onChange={load} />}
       {intelOpen && <IntelDialog campaign={campaign} onClose={() => { setIntelOpen(false); load?.(); }} />}
       {spaceOpen && <SpaceAgencyDialog campaign={campaign} onClose={() => setSpaceOpen(false)} />}
 
