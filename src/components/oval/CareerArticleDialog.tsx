@@ -42,9 +42,9 @@ export const CareerArticleDialog = ({ campaign, onClose }: { campaign: RecordRow
   const ending = ENDINGS[campaign.game_status];
   const signed = (archive?.bills || []).filter(b => b.status === "signed");
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
-    <DialogContent className="career-article max-w-6xl p-5 sm:p-9 overflow-y-auto">
+    <DialogContent onOpenAutoFocus={event => event.preventDefault()} className="career-article max-w-6xl p-5 sm:p-9 overflow-y-auto">
       <div className="text-xs border-b pb-3">Political biographies · Simulation archive</div>
-      <DialogTitle className="text-3xl sm:text-4xl pr-6 break-words">{name}</DialogTitle>
+      <DialogTitle className="article-title pr-6 break-words">{name}</DialogTitle>
       <div className="text-xs -mt-2">From the career encyclopedia</div>
       {!archive && !error && <div className="py-12 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />Loading career records…</div>}
       {error && <div role="alert" className="py-8 space-y-3"><p>{error}</p><Button variant="outline" onClick={() => setAttempt(a => a + 1)}>Retry</Button></div>}

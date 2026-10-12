@@ -142,6 +142,7 @@
 .career-article { background: hsl(var(--article-background)); color: hsl(var(--article-foreground)); font-family: Arial, sans-serif; }
 .career-article h1, .career-article h2 { font-family: Georgia, serif; font-weight: 400; letter-spacing: 0; border-bottom: 1px solid hsl(var(--article-border)); padding-bottom: .35rem; }
 .career-article h2 { font-size: 1.45rem; margin: 1.7rem 0 .8rem; }
+.career-article .article-title { font-size: 2rem; margin: .5rem 0; }
 .career-article a { color: hsl(var(--article-link)); }
 .article-infobox { border: 1px solid hsl(var(--article-border)); background: hsl(var(--article-muted)); }
 @media (max-width: 639px) {
