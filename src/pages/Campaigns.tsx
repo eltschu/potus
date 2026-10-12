@@ -54,6 +54,8 @@ type ModFlags = {
   chaos_mode?: boolean;
   alt_history?: boolean;
   paranormal?: boolean;
+  spy_mode?: boolean;
+  supreme_court?: boolean;
   congress_support?: number; // 0 = no presence, 50 = neutral split, 100 = supermajority
 };
 
@@ -1194,6 +1196,8 @@ export default function Campaigns() {
               { key: "chaos_mode", label: "Chaos Mode", desc: "One wild, unpredictable curveball event injected every single week. Nothing is off the table.", emoji: "🌪️", premium: true, ultimate: false },
               { key: "alt_history", label: "Alt-History", desc: "Unhinged what-if branches: aliens land, Napoleon returns, the internet in 1920. History is a suggestion.", emoji: "🕰️", premium: false, ultimate: true },
               { key: "paranormal", label: "Paranormal", desc: "UFOs, cryptids, occult briefings from Area 51. Weekly weird intel drops. Ultimate only.", emoji: "👽", premium: false, ultimate: true },
+              { key: "spy_mode", label: "Spy & Intelligence", desc: "Covert operations, moles, defectors, leaks and foreign coups. Every op carries exposure risk.", emoji: "🕵️", premium: false, ultimate: false },
+              { key: "supreme_court", label: "Supreme Court", desc: "Justices retire or die, you nominate replacements, and landmark rulings can strike down your laws.", emoji: "⚖️", premium: false, ultimate: false },
               { key: "nsfw_mode", label: "NSFW Mode", desc: "Adult filter off: crude language, sex scandals, drug references, mature humor in news & events. 18+. Ultimate only.", emoji: "🔞", premium: false, ultimate: true },
               ...(isAdmin ? [{ key: "admin_mode" as const, label: "Admin Mode", desc: "Full god mode plus skip-weeks. Admins only.", emoji: "🛠️", premium: false, ultimate: false }] : []),
             ] as { key: keyof ModFlags; label: string; desc: string; emoji: string; premium: boolean; ultimate: boolean }[]).map(m => {
