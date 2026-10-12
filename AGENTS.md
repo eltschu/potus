@@ -9,4 +9,8 @@
 - Independent post-round bill and ambient-post generation run concurrently and are awaited, preserving the settled week before returning.
 - Career biographies read paginated owner-scoped career records directly without AI, ensuring the full tenure remains traceable to weekly references.
 - Approval maps share a semantic choropleth palette and recorded values, using national fallback without fabricated regional differences.
-- Career creation keeps its progress navigation inside the owning dialog and uses unframed step sections to avoid competing modal layers.
+- Career creation keeps its progress navigation inside the owning dialog and uses unframed step sections to avoid competing modal layers.- Every AI request for a campaign gets the in-game calendar date injected through the request-scoped context, so models never guess the year.
+- Turn pace lives in campaign mods; monthly turns advance the week clock by four and election checks scan every spanned week, keeping all week-based timing valid.
+- Cabinet loyalty and competence are hidden server-side inputs to round simulation, chats and resignations; the UI never displays them, preserving the secret-stat design.
+- The space program is pure client logic persisted in campaign mods with deterministic milestone rolls, so outcomes are reproducible and fed to the weekly AI as already-applied facts.
+- Inherited starting wars are seeded server-side by start year during world setup, so wars use the same conflict records as in-game wars.

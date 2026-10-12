@@ -144,6 +144,7 @@ export type Database = {
           backstory: string
           campaign_id: string
           category: string
+          competence: number
           created_at: string
           department: string | null
           id: string
@@ -162,6 +163,7 @@ export type Database = {
           backstory?: string
           campaign_id: string
           category?: string
+          competence?: number
           created_at?: string
           department?: string | null
           id?: string
@@ -180,6 +182,7 @@ export type Database = {
           backstory?: string
           campaign_id?: string
           category?: string
+          competence?: number
           created_at?: string
           department?: string | null
           id?: string

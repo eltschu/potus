@@ -1,0 +1,1 @@
+ALTER TABLE public.cabinet_members ADD COLUMN IF NOT EXISTS competence integer NOT NULL DEFAULT 60;

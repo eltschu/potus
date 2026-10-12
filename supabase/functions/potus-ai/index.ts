@@ -7,7 +7,15 @@ import { cabinetForPreset, headsOfStateForYear } from "./historical.ts";
 // Per-request locale context — set once in the dispatcher (when we know which
 // campaign is being acted on) and read inside callAI so every AI call in this
 // request automatically gets the right LOCALE_OVERRIDE preamble.
-const localeStore = new AsyncLocalStorage<{ country: string; mods?: Record<string, any>; memory?: string }>();
+const localeStore = new AsyncLocalStorage<{ country: string; mods?: Record<string, any>; memory?: string; dateLine?: string }>();
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+/** Calendar date for a campaign clock. Terms begin on inauguration day (Jan 20). */
+function inGameDate(startYear: number, week: number) {
+  const base = Date.UTC(startYear || 2026, 0, 20);
+  const d = new Date(base + Math.max(0, (week || 1) - 1) * 7 * 86400000);
+  return { year: d.getUTCFullYear(), month: MONTHS[d.getUTCMonth()], label: `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}` };
+}
+function turnWeeks(mods: any): number { return mods?.time_scale === "month" ? 4 : 1; }
 function currentCountry(): string { return localeStore.getStore()?.country || "US"; }
 function currentMods(): Record<string, any> { return localeStore.getStore()?.mods || {}; }
 
@@ -206,9 +214,16 @@ function injectLocale(messages: any[], country?: string | null, mods?: Record<st
   return [...preambles, ...messages];
 }
 
-async function loadCountryAndMods(supabase: any, campaignId: string): Promise<{ country: string; mods: Record<string, any> }> {
-  const { data } = await supabase.from("campaigns").select("country, mods").eq("id", campaignId).maybeSingle();
-  return { country: data?.country || "US", mods: (data?.mods as any) || {} };
+async function loadCountryAndMods(supabase: any, campaignId: string): Promise<{ country: string; mods: Record<string, any>; dateLine?: string }> {
+  const { data } = await supabase.from("campaigns").select("country, mods, start_year, current_week").eq("id", campaignId).maybeSingle();
+  const mods = (data?.mods as any) || {};
+  let dateLine: string | undefined;
+  if (data) {
+    const d = inGameDate(Number(data.start_year || 2026), Number(data.current_week || 1));
+    const pace = turnWeeks(mods) === 4 ? "Each turn is ONE MONTH (4 weeks)." : "Each turn is ONE WEEK.";
+    dateLine = `CURRENT IN-GAME DATE: ${d.label} (campaign week ${data.current_week || 1}). THE YEAR IS ${d.year}. ${pace} Everything you write — people in office, technology, prices, slang, organisations, wars, media — must be accurate for ${d.month} ${d.year}. Never mention events after this date as if they happened.`;
+  }
+  return { country: data?.country || "US", mods, dateLine };
 }
 async function loadCountry(supabase: any, campaignId: string): Promise<string> {
   const { country } = await loadCountryAndMods(supabase, campaignId);
@@ -426,6 +441,8 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
   const mods = currentMods();
   const needsInject = (country && country !== "US") || modsDirective(mods).length > 0;
   let localized = needsInject ? injectLocale(messages, country, mods) : messages;
+  const dateLine = (localeStore.getStore() as any)?.dateLine;
+  if (dateLine) localized = [{ role: "system", content: dateLine }, ...localized];
   const mem = currentMemory();
   if (mem) localized = [...localized.slice(0, 1), { role: "system", content: `CAMPAIGN MEMORY (stay consistent with this history):\n${mem}` }, ...localized.slice(1)];
 
@@ -505,8 +522,9 @@ Deno.serve(async (req) => {
     // locale directive automatically. Falls back to US if we can't determine.
     let country = "US";
     let mods: Record<string, any> = {};
+    let dateLine: string | undefined;
     if (payload.campaign_id) {
-      try { const cm = await loadCountryAndMods(supabase, payload.campaign_id); country = cm.country; mods = cm.mods; } catch { /* ignore */ }
+      try { const cm = await loadCountryAndMods(supabase, payload.campaign_id); country = cm.country; mods = cm.mods; dateLine = cm.dateLine; } catch { /* ignore */ }
     }
 
     let memory = "";
@@ -517,7 +535,7 @@ Deno.serve(async (req) => {
       } catch { /* ignore */ }
     }
 
-    return await localeStore.run({ country, mods, memory }, async () => {
+    return await localeStore.run({ country, mods, memory, dateLine }, async () => {
       if (action === "seed_cabinet") return json(await seedCabinet(supabase, payload.campaign_id, payload.archetype, payload.values_positions, payload.historical_context, payload.preset_key));
       if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id, payload.historical_context, payload.preset_key, payload.custom_scenario_prompt, payload.start_year));
       if (action === "advance_week") {
@@ -831,6 +849,15 @@ function computeValueStateApproval(vp: Record<string, string> | null | undefined
   return out;
 }
 
+const VP_PROFILES: Record<string, { persona: string; loyalty: number; competence: number; backstory: (n: string, p: string) => string }> = {
+  senator: { persona: "seasoned Senate dealmaker", loyalty: 62, competence: 78, backstory: (n, p) => `${n} served three terms in the U.S. Senate for the ${p} Party and chaired a major committee. Known for cross-aisle relationships and an independent streak.` },
+  governor: { persona: "swing-state governor", loyalty: 60, competence: 72, backstory: (n, p) => `${n} was a two-term ${p} governor of a battleground state. Brings executive experience, a regional base and ambitions of their own.` },
+  loyalist: { persona: "devoted campaign loyalist", loyalty: 82, competence: 55, backstory: (n, p) => `${n} ran the President's campaign operation and has been a ${p} Party fixture for years. Fiercely loyal, thin on governing experience.` },
+  general: { persona: "retired four-star general", loyalty: 65, competence: 74, backstory: (n) => `${n} is a retired four-star general who commanded U.S. forces abroad before entering politics. Respected on security, untested on domestic policy.` },
+  outsider: { persona: "celebrity business outsider", loyalty: 55, competence: 48, backstory: (n) => `${n} built a nationally known business empire and media profile before joining the ticket. Popular with voters, unpredictable in office.` },
+  rival: { persona: "former primary rival", loyalty: 45, competence: 76, backstory: (n, p) => `${n} fought the President hard for the ${p} nomination before joining the ticket to unite the party. Capable, ambitious and not personally close to the President.` },
+};
+
 async function seedCabinet(supabase: any, campaignId: string, archetype?: string, valuesPositions?: Record<string, string>, historicalContext?: string, presetKey?: string | null) {
   const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaignId).single();
   if (!c) throw new Error("Campaign not found");
@@ -848,6 +875,19 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
   const { data: existing } = await supabase.from("cabinet_members")
     .select("role").eq("campaign_id", campaignId);
   const haveRoles = new Set((existing || []).map((r: any) => (r.role || "").toLowerCase()));
+
+  // ===== PLAYER-CHOSEN RUNNING MATE =====
+  const chosenVp = (c.mods as any)?.chosen_vp;
+  if (chosenVp?.name && !isUK && !haveRoles.has("vice president")) {
+    const prof = VP_PROFILES[chosenVp.profile] || VP_PROFILES.senator;
+    await supabase.from("cabinet_members").upsert({
+      campaign_id: campaignId, role: "Vice President", name: String(chosenVp.name).slice(0, 80),
+      persona: prof.persona, backstory: prof.backstory(String(chosenVp.name), c.party),
+      category: "cabinet", appointable: true, appointed: true,
+      approval: prof.loyalty, competence: prof.competence, vacant: false,
+    }, { onConflict: "campaign_id,role", ignoreDuplicates: true });
+    haveRoles.add("vice president");
+  }
 
   // ===== HARDCODED HISTORICAL CABINET =====
   // If preset_key matches a real-president preset (and country is US), insert
@@ -867,6 +907,7 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
             appointable: meta.appointable ?? true,
             appointed: !h.vacant,
             approval: h.vacant ? 0 : 55 + Math.floor(Math.random() * 20),
+            competence: 55 + Math.floor(Math.random() * 30),
             vacant: !!h.vacant,
           };
         })
@@ -945,6 +986,7 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
       appointable: meta.appointable ?? true,
       appointed: true,
       approval: Math.round(aMin + Math.random() * (aMax - aMin)),
+      competence: Math.round(({ experienced: [65, 88], young: [40, 68], mixed: [50, 78], populist: [30, 62], loyalists: [35, 70] } as any)[arche]?.[0] + Math.random() * 25) || 60,
       vacant: false,
     };
   }).filter((r: any) => {
@@ -1264,7 +1306,44 @@ async function seedWorld(supabase: any, campaignId: string, _historicalContext?:
       statsPatch.unrest = 60;
     }
 
-    if (presetConflicts.length) await supabase.from("conflicts").insert(presetConflicts);
+    // Inherited wars for the four-year start dates (1944–2026), unless the player opted out.
+    const { data: modRow } = await supabase.from("campaigns").select("mods, country").eq("id", campaignId).single();
+    if ((modRow?.mods as any)?.inherit_wars !== false && modRow?.country !== "UK") {
+      const D = (troops: number, tanks: number, aircraft: number, ships: number, artillery: number) => ({ troops, tanks, aircraft, ships, artillery });
+      const INHERITED: Record<number, any[]> = {
+        1944: [
+          { enemy: "Germany", theater: "Western Europe", enemy_kind: "state", escalation: 95, public_support: 85, us_casualties: 110000, enemy_casualties: 900000, allies: ["United Kingdom","Soviet Union","France"], enemy_allies: ["Italian Social Republic","Hungary"], us_deployed: D(1500000, 9000, 11000, 400, 6000), enemy_forces: D(3500000, 6000, 4000, 120, 20000), objective: "Liberate France, cross the Rhine and force Germany's unconditional surrender." },
+          { enemy: "Japan", theater: "Pacific", enemy_kind: "state", escalation: 95, public_support: 90, us_casualties: 60000, enemy_casualties: 400000, allies: ["United Kingdom","Australia","China"], us_deployed: D(1200000, 2000, 9000, 1500, 3000), enemy_forces: D(4000000, 2500, 6000, 400, 9000), objective: "Island-hop to the Marianas and Philippines; end the war in the Pacific." },
+        ],
+        1952: [{ enemy: "North Korea", theater: "Korean Peninsula", enemy_kind: "state", escalation: 70, public_support: 38, us_casualties: 30000, enemy_casualties: 400000, allies: ["South Korea","United Kingdom","Turkey"], enemy_allies: ["China","Soviet Union"], us_deployed: D(300000, 600, 1200, 120, 1500), enemy_forces: D(1200000, 400, 900, 20, 4000), objective: "Hold the line near the 38th parallel and secure an armistice at Panmunjom." }],
+        1964: [{ enemy: "North Vietnam / Viet Cong", theater: "South Vietnam", enemy_kind: "insurgency", escalation: 40, public_support: 60, us_casualties: 400, enemy_casualties: 20000, allies: ["South Vietnam"], enemy_allies: ["Soviet Union","China"], us_deployed: D(23000, 50, 300, 40, 150), enemy_forces: D(170000, 0, 0, 10, 800), objective: "Advise and support South Vietnam against the communist insurgency." }],
+        1968: [{ enemy: "North Vietnam / Viet Cong", theater: "Vietnam", enemy_kind: "insurgency", escalation: 85, public_support: 35, us_casualties: 30000, enemy_casualties: 400000, allies: ["South Vietnam","South Korea","Australia"], enemy_allies: ["Soviet Union","China"], us_deployed: D(536000, 600, 3000, 200, 2500), enemy_forces: D(600000, 50, 100, 20, 3000), objective: "Recover from the Tet Offensive and find a path to an honorable peace." }],
+        1972: [{ enemy: "North Vietnam", theater: "Vietnam", enemy_kind: "state", escalation: 70, public_support: 30, us_casualties: 56000, enemy_casualties: 900000, allies: ["South Vietnam"], enemy_allies: ["Soviet Union","China"], us_deployed: D(69000, 100, 1500, 150, 400), enemy_forces: D(450000, 600, 200, 20, 3000), objective: "Complete Vietnamization, repel the Easter Offensive and conclude the Paris talks." }],
+        1992: [{ enemy: "Somali warlords", theater: "Somalia", status: "de-escalated", enemy_kind: "insurgency", escalation: 25, public_support: 60, allies: ["United Nations"], us_deployed: D(25000, 30, 120, 20, 40), enemy_forces: D(15000, 0, 0, 0, 50), objective: "Secure famine-relief routes under Operation Restore Hope." }],
+        1996: [{ enemy: "Bosnian Serb holdouts", theater: "Bosnia", status: "ceasefire", enemy_kind: "insurgency", escalation: 20, public_support: 45, allies: ["NATO"], us_deployed: D(20000, 150, 100, 10, 60), enemy_forces: D(30000, 200, 10, 0, 300), objective: "Enforce the Dayton Accords with NATO's IFOR mission." }],
+        2004: [
+          { enemy: "Iraqi insurgency", theater: "Iraq", enemy_kind: "insurgency", escalation: 75, public_support: 45, us_casualties: 500, enemy_casualties: 20000, allies: ["United Kingdom","Poland","Australia"], us_deployed: D(130000, 1100, 600, 40, 600), enemy_forces: D(30000, 0, 0, 0, 200), objective: "Defeat the insurgency and hand sovereignty to an Iraqi government." },
+          { enemy: "Taliban / Al-Qaeda", theater: "Afghanistan", enemy_kind: "insurgency", escalation: 45, public_support: 70, us_casualties: 100, enemy_casualties: 10000, allies: ["NATO"], us_deployed: D(15000, 50, 200, 10, 100), enemy_forces: D(15000, 0, 0, 0, 100), objective: "Hunt Al-Qaeda and stabilize the Karzai government." },
+        ],
+        2008: [
+          { enemy: "Iraqi insurgency", theater: "Iraq", enemy_kind: "insurgency", escalation: 55, public_support: 35, us_casualties: 3900, enemy_casualties: 60000, allies: ["Iraq"], us_deployed: D(160000, 1100, 700, 40, 600), enemy_forces: D(20000, 0, 0, 0, 100), objective: "Consolidate the surge and negotiate a status-of-forces withdrawal." },
+          { enemy: "Taliban", theater: "Afghanistan", enemy_kind: "insurgency", escalation: 60, public_support: 50, us_casualties: 500, enemy_casualties: 20000, allies: ["NATO"], us_deployed: D(30000, 100, 400, 20, 200), enemy_forces: D(30000, 0, 0, 0, 120), objective: "Reverse Taliban momentum in the south and east." },
+        ],
+        2012: [{ enemy: "Taliban", theater: "Afghanistan", enemy_kind: "insurgency", escalation: 50, public_support: 35, us_casualties: 1800, enemy_casualties: 40000, allies: ["NATO","Afghanistan"], us_deployed: D(90000, 200, 600, 20, 300), enemy_forces: D(30000, 0, 0, 0, 150), objective: "Draw down the surge and transfer security to Afghan forces by 2014." }],
+        2016: [
+          { enemy: "ISIS", theater: "Iraq & Syria", enemy_kind: "terror", escalation: 60, public_support: 60, us_casualties: 20, enemy_casualties: 45000, allies: ["Iraq","Syrian Democratic Forces","United Kingdom","France"], us_deployed: D(6000, 20, 400, 20, 60), enemy_forces: D(25000, 50, 0, 0, 200), objective: "Liberate Mosul and Raqqa and destroy the ISIS caliphate." },
+          { enemy: "Taliban", theater: "Afghanistan", enemy_kind: "insurgency", escalation: 35, public_support: 30, us_casualties: 2300, enemy_casualties: 50000, allies: ["NATO","Afghanistan"], us_deployed: D(9800, 50, 150, 5, 60), enemy_forces: D(60000, 0, 0, 0, 200), objective: "Train and advise Afghan forces under Resolute Support." },
+        ],
+        2020: [{ enemy: "Taliban", theater: "Afghanistan", status: "de-escalated", enemy_kind: "insurgency", escalation: 25, public_support: 30, us_casualties: 2400, enemy_casualties: 60000, allies: ["Afghanistan"], us_deployed: D(8600, 30, 100, 5, 40), enemy_forces: D(70000, 0, 0, 0, 200), objective: "Implement the Doha agreement and withdraw U.S. forces." }],
+        2024: [{ enemy: "Houthis (Ansar Allah)", theater: "Red Sea / Yemen", enemy_kind: "insurgency", escalation: 40, public_support: 45, allies: ["United Kingdom"], enemy_allies: ["Iran"], us_deployed: D(7000, 0, 120, 12, 0), enemy_forces: D(20000, 0, 0, 30, 400), objective: "Restore freedom of navigation in the Red Sea under Operation Prosperity Guardian." }],
+      };
+      const have = new Set(presetConflicts.map((x: any) => normalizeEnemyKey(x.enemy)));
+      for (const w of INHERITED[yr] || []) {
+        if (have.has(normalizeEnemyKey(w.enemy))) continue;
+        presetConflicts.push(mk({ started_week: 1, summary: `Inherited from the previous administration: ${w.objective}`, ...w }));
+      }
+    }
+    if (presetConflicts.length) await supabase.from("conflicts").insert(presetConflicts.map((x: any) => ({ started_week: 1, ...x })));
     if (presetEvents.length) {
       const merged = ([...(updatePayload.active_events || []), ...presetEvents]).slice(0, 6);
       await supabase.from("campaigns").update({ active_events: merged }).eq("id", campaignId);
@@ -1504,9 +1583,16 @@ async function appointFromPool(supabase: any, payload: any) {
 async function sack(supabase: any, payload: any) {
   // Protect the Vice President — POTUS cannot fire their VP.
   const { data: target } = await supabase.from("cabinet_members")
-    .select("role").eq("id", payload.member_id).eq("campaign_id", payload.campaign_id).single();
+    .select("role, name, approval").eq("id", payload.member_id).eq("campaign_id", payload.campaign_id).single();
   if (target?.role === "Vice President") {
-    throw new Error("The Vice President cannot be sacked. They are elected on the same ticket and only Congress (via impeachment) can remove them.");
+    // A President cannot fire an elected VP, but can ask for their resignation.
+    if ((Number(target.approval) || 50) >= 45) {
+      throw new HttpError(`${target.name} declined to resign. An elected Vice President can only leave voluntarily or through impeachment.`, 409);
+    }
+    const { data: cw } = await supabase.from("campaigns").select("current_week").eq("id", payload.campaign_id).single();
+    const row = { campaign_id: payload.campaign_id, week: cw?.current_week || 1, sender_kind: "cabinet", sender_id: payload.member_id, sender_name: target.name, sender_role: "Vice President", urgency: "urgent", subject: "Resignation — Vice President", body: `Mr. President,\n\nAs you have asked, I hereby resign the office of Vice President of the United States, effective immediately. A copy of this letter has been delivered to the Secretary of State.\n\n${target.name}`, related_event_title: `${target.name} resigns as Vice President` };
+    await supabase.from("inbox_messages").insert(row);
+    await mirrorInboxToChat(supabase, row);
   }
   // Mark vacant instead of deleting so the seat still shows up in the cabinet menu.
   await supabase.from("cabinet_members").update({
@@ -1773,6 +1859,7 @@ async function advanceWeek(supabase: any, campaignId: string, extraContext?: str
 
 
   const week = c.current_week;
+  const step = turnWeeks(c.mods);
   let cabinetContext = "";
   if (c.mode === "secretary") {
     const { data: workRecords, error: workError } = await supabase.from("dept_actions").select("*").eq("campaign_id", campaignId).eq("week", week);
@@ -1789,7 +1876,7 @@ async function advanceWeek(supabase: any, campaignId: string, extraContext?: str
   ] = await Promise.all([
     supabase.from("decisions").select("*").eq("campaign_id", campaignId).eq("week", week),
     supabase.from("week_results").select("week, score, summary, events").eq("campaign_id", campaignId).order("week", { ascending: false }).limit(2),
-    supabase.from("cabinet_members").select("id, role, name, category, approval, persona").eq("campaign_id", campaignId),
+    supabase.from("cabinet_members").select("id, role, name, category, approval, competence, persona").eq("campaign_id", campaignId),
     supabase.from("world_actors").select("id, name, title, country, relation, kind, persona, is_key").eq("campaign_id", campaignId),
     supabase.from("military_actions").select("*").eq("campaign_id", campaignId).eq("week", week),
     supabase.from("campaign_actions").select("*").eq("campaign_id", campaignId).eq("week", week),
@@ -1964,11 +2051,11 @@ PRESS PARTISAN SLANT IS MANDATORY AND MUST BE BLATANT (papers_brief):
 PLAYER STATEMENTS ACKNOWLEDGED: When POTUS posts on X, gives an address, holds a press conference, or makes a statement (listed under RECENT POTUS PUBLIC STATEMENTS), the country HEARD it. Reflect this in: (a) at least 1 inbox message OR leader reaction OR voter quote that quotes/paraphrases the statement, (b) hold POTUS accountable to promises made, (c) targets of attacks react, (d) stat shifts trace back to public reception of the statement.`;
 
   const startYear = (c as any).start_year || 2026;
-  const inGameYear = startYear + Math.floor(Math.max(0, ((c.current_week || 1) - 1)) / 52);
+  const inGameYear = inGameDate(startYear, c.current_week || 1).year;
   const scriptedBeat = scriptedHistoricalBeat(inGameYear, week);
   const userMsg = `
 PRESIDENT: ${c.president_name} (${c.party}, ${c.home_state})
-IN-GAME YEAR: ${inGameYear} (campaign started ${startYear}) — keep ALL references era-accurate.${scriptedBeat ? `\nSCRIPTED HISTORY BEAT (you MUST surface this as an inbox_message or active_event this week, framed as a player decision): ${scriptedBeat}` : ""}
+IN-GAME YEAR: ${inGameYear} (campaign started ${startYear}) — keep ALL references era-accurate. DATE: ${inGameDate(startYear, week).label}.${step === 4 ? `\nTURN LENGTH: ONE MONTH (weeks ${week}–${week + 3}, through ${inGameDate(startYear, week + 3).label}). Scale stat shifts, casualties, legislation progress and events to a full month — roughly 2-3x a single week's movement, not 4x noise.` : ""}${scriptedBeat ? `\nSCRIPTED HISTORY BEAT (you MUST surface this as an inbox_message or active_event this week, framed as a player decision): ${scriptedBeat}` : ""}
 WEEK ${week} TERM ${c.term_number} W${termWeek}/${TERM_WEEKS}
 APPROVAL ${c.approval} STAB ${c.party_stability}
 STATS: ${JSON.stringify(c.stats)}
@@ -1991,8 +2078,8 @@ ${(military || []).map((m: any) => `- ${m.action_type} on ${m.target}: ${m.objec
 CAMPAIGN ACTIONS:
 ${(campActs || []).map((a: any) => `- ${a.action_type}${a.state ? ` in ${a.state}` : ""}: ${(a.message || "").slice(0, 100)}`).join("\n") || "(none)"}
 
-STAFF (give a staff_actions entry for EVERY id):
-${(members || []).map((m: any) => `- ${m.id} | ${m.role}: ${m.name} (a${m.approval}, ${trimPersona(m.persona)})`).join("\n")}
+STAFF (give a staff_actions entry for EVERY id). HIDDEN, never reveal these numbers in any text: L = loyalty/approval of the President, C = competence. L<35: the official is disaffected — they slow-walk, water down or quietly ignore presidential orders in their portfolio, leak to the press, and their stat_impact should undercut rather than advance the President's agenda. L<20: openly considering resignation. C drives execution quality — low C means more mistakes and weaker results even when loyal; high C means orders are executed well.
+${(members || []).map((m: any) => `- ${m.id} | ${m.role}: ${m.name} (L${m.approval}, C${m.competence ?? 60}, ${trimPersona(m.persona)})`).join("\n")}
 
 ACTIVE CONFLICTS (return a conflict_update for each id):
 ${(conflicts || []).length === 0 ? "(none)" : (conflicts || []).map((cf: any) => `- ${cf.id} | vs ${cf.enemy} (${cf.theater || "—"}) | esc ${cf.escalation} | US KIA ${cf.us_casualties} ENEMY KIA ${cf.enemy_casualties} | support ${cf.public_support}\n    US dep: ${JSON.stringify(cf.us_deployed)}\n    Enemy: ${JSON.stringify(cf.enemy_forces)}\n    US allies: ${JSON.stringify(cf.allies || [])}  Enemy allies: ${JSON.stringify(cf.enemy_allies || [])}\n    Obj: ${(cf.objective || "").slice(0, 80)}`).join("\n")}
@@ -3210,7 +3297,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
 
   // Active events with TTL
   const sevTtl: Record<string, number> = { minor: 2, moderate: 3, major: 4, crisis: 5 };
-  const nextWeekNum = week + 1;
+  const nextWeekNum = week + step;
   const norm = (s: any) => String(s || "").toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
   const existingTitles = new Set<string>([
     ...((c.active_events || []) as any[]).map((e: any) => norm(e?.title)),
@@ -3319,7 +3406,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
 
 
   await supabase.from("campaigns").update({
-    current_week: week + 1,
+    current_week: week + step,
     approval: newApproval,
     stats, foreign_relations: fr, party_stability: newStability,
     state_approval: result.state_approval || c.state_approval,
@@ -3333,8 +3420,9 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
   // Election trigger
   let election: any = null;
   let postGameStatus = game_status;
-  const nextWeek = week + 1;
-  const nextTermWeek = ((nextWeek - 1) % TERM_WEEKS) + 1;
+  const nextWeek = week + step;
+  const spanned = Array.from({ length: step }, (_, i) => ((week + i) % TERM_WEEKS) + 1);
+  const nextTermWeek = spanned.includes(PRESIDENTIAL_WEEK) ? PRESIDENTIAL_WEEK : spanned.includes(MIDTERM_WEEK) ? MIDTERM_WEEK : ((nextWeek - 1) % TERM_WEEKS) + 1;
   if (game_status === "active") {
     if (nextTermWeek === MIDTERM_WEEK + 1 || nextTermWeek === MIDTERM_WEEK) {
       election = await runElection(supabase, campaignId, "midterm");
@@ -4047,7 +4135,7 @@ async function cabinetChat(supabase: any, payload: any) {
   const sys = `You are ${member.name}, ${member.role} of the United States.
 Persona: ${member.persona}
 Backstory: ${member.backstory}
-Your approval: ${member.approval}. Recent actions: ${JSON.stringify((member.last_actions || []).slice(0, 5))}
+Your private loyalty to the President (never state this number): ${member.approval}/100; your competence: ${member.competence ?? 60}/100. ${Number(member.approval) < 35 ? "You are disillusioned with this President: be guarded, push back, and only grudgingly or partially agree to orders." : Number(member.approval) < 20 ? "" : ""}${Number(member.approval) < 20 ? " You are on the verge of resigning and may say so." : ""} Recent actions: ${JSON.stringify((member.last_actions || []).slice(0, 5))}
 You speak privately with President ${c.president_name} (${c.party}). Approval ${c.approval}, week ${c.current_week}.
 
 YOU REMEMBER:
@@ -5783,15 +5871,27 @@ async function processResignations(supabase: any, campaignId: string, week: numb
   const { data: c } = await supabase.from("campaigns").select("president_name, party, approval").eq("id", campaignId).single();
   if (!c) return;
   const { data: members } = await supabase.from("cabinet_members")
-    .select("id, name, role, persona, approval, category, appointable")
+    .select("id, name, role, persona, approval, competence, category, appointable")
     .eq("campaign_id", campaignId)
     .eq("vacant", false);
   if (!members || members.length === 0) return;
 
+  // Hidden loyalty drift: officials sour on an unpopular President and warm to a popular one.
+  const presAp = Number(c.approval) || 50;
+  const drift = presAp < 30 ? -4 : presAp < 40 ? -2 : presAp > 65 ? 2 : presAp > 55 ? 1 : 0;
+  if (drift) {
+    for (const m of members) {
+      if (m.appointable === false) continue;
+      const next = clamp(Math.round((Number(m.approval) || 50) + drift + (Math.random() * 2 - 1)), 1, 99);
+      m.approval = next;
+      await supabase.from("cabinet_members").update({ approval: next }).eq("id", m.id);
+    }
+  }
+
   // Identify resignation candidates
   const NEVER_RESIGN = new Set([
     "Speaker of the House","Senate Majority Leader","Senate Minority Leader",
-    "Federal Reserve Chair","Chief Justice of the Supreme Court","Vice President",
+    "Federal Reserve Chair","Chief Justice of the Supreme Court",
   ]);
   const candidates = members.filter((m: any) => {
     if (NEVER_RESIGN.has(m.role)) return false;
@@ -5799,7 +5899,8 @@ async function processResignations(supabase: any, campaignId: string, week: numb
     const ap = Number(m.appointable && m.approval) || 50;
     const low = ap < 25;
     const veryLow = ap < 12;
-    const baseChance = veryLow ? 0.55 : low ? 0.18 : 0.012;
+    const isVp = m.role === "Vice President";
+    const baseChance = isVp ? (veryLow ? 0.35 : low ? 0.08 : 0.002) : veryLow ? 0.55 : low ? 0.18 : 0.012;
     return Math.random() < baseChance;
   });
   if (candidates.length === 0) return;
@@ -5811,7 +5912,7 @@ async function processResignations(supabase: any, campaignId: string, week: numb
     try {
       const r = await callAI(
         [
-          { role: "system", content: "You draft a 5-7 sentence resignation letter from a US cabinet official to the President. In-character to the official's persona. Formal, dignified, with a hint of the real reason (frustration, scandal, principle, health) without being melodramatic." },
+          { role: "system", content: m.role === "Vice President" ? "You draft a 5-7 sentence letter in which the Vice President resigns, addressed to the President (a copy goes to the Secretary of State as required by 3 U.S.C. §20). In character; hint at the real reason (loss of confidence, policy rupture, scandal, ambition)." : "You draft a 5-7 sentence resignation letter from a US cabinet official to the President. In-character to the official's persona. Formal, dignified, with a hint of the real reason (frustration, scandal, principle, health) without being melodramatic." },
           { role: "user", content: `Resignation letter from ${m.name}, ${m.role}. Persona: ${m.persona}. Their approval: ${Math.round(Number(m.approval) || 50)}. President: ${c.president_name} (${c.party}, ${Math.round(Number(c.approval) || 50)}% approval).` },
         ],
         { tool: { type: "function", function: { name: "write_letter", parameters: {

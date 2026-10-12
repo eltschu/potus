@@ -25,7 +25,7 @@ import { HighlightSettingsDialog } from "@/components/HighlightSettingsDialog";
 import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DEPT_LIST, DeptKey } from "@/lib/departments";
-import { POTUS_PRESETS, ERA_YEARS, UK_PM_PRESETS, UK_ERA_YEARS, UK_SCENARIOS, type PotusPreset, type UKPMPreset } from "@/lib/eras";
+import { INHERITED_WARS, POTUS_PRESETS, ERA_YEARS, UK_PM_PRESETS, UK_ERA_YEARS, UK_SCENARIOS, type PotusPreset, type UKPMPreset } from "@/lib/eras";
 import { PARTY_COLORS } from "@/lib/parties";
 
 const FREE_CAMPAIGN_CAP = 3;
@@ -94,6 +94,15 @@ const CABINET_ARCHETYPES: { key: string; label: string; desc: string; emoji: str
   { key: "loyalists", label: "Loyalists First", desc: "Devoted to you. Some skilled, many not — blinded by loyalty.", emoji: "🤝" },
 ];
 
+const VP_CHOICES = [
+  { key: "senator", label: "Senate veteran", desc: "Experienced dealmaker with an independent streak." },
+  { key: "governor", label: "Swing-state governor", desc: "Executive record and a regional base." },
+  { key: "loyalist", label: "Campaign loyalist", desc: "Fiercely loyal, thin on governing." },
+  { key: "general", label: "Retired general", desc: "Strong on security, new to politics." },
+  { key: "outsider", label: "Celebrity outsider", desc: "Popular, unpredictable, inexperienced." },
+  { key: "rival", label: "Former rival", desc: "Capable and ambitious, not close to you." },
+];
+
 type Scenario = {
   key: string; label: string; emoji: string; desc: string;
   statOverrides?: Record<string, number>;
@@ -111,7 +120,7 @@ const SCENARIOS: Scenario[] = [
     desc: "Markets crashed weeks before inauguration. Unemployment surging, debt out of control.",
     statOverrides: { gdp_growth: -2.4, unemployment: 8.7, inflation: 6.5, consumer_confidence: 32, market_index: -18, national_debt_trillion: 38.2 },
     approval: 44,
-    years: [2009, 2026],
+    years: [2008, 2026],
     events: [
       { title: "Banking Sector in Freefall", description: "Three regional banks collapsed last week. Treasury demands an emergency response.", severity: "critical" },
       { title: "Mass Layoffs Sweep the Rust Belt", description: "Major auto and steel employers announce 80,000+ job cuts.", severity: "high" },
@@ -121,7 +130,7 @@ const SCENARIOS: Scenario[] = [
     statOverrides: { gdp_growth: 8.1, unemployment: 1.9, inflation: 2.3, consumer_confidence: 71, market_index: 12 },
     relationOverrides: { "United Kingdom": 96, "Soviet Union": 60, Germany: 5, Japan: 4, France: 88 },
     approval: 66,
-    years: [1945],
+    years: [1944],
     events: [
       { title: "Pacific Invasion Plans on Your Desk", description: "Joint Chiefs request a decision on Operation Downfall vs. continued bombing.", severity: "critical" },
       { title: "Manhattan Project Brief", description: "Oppenheimer reports the device is ready for the Trinity test.", severity: "critical" },
@@ -132,7 +141,7 @@ const SCENARIOS: Scenario[] = [
     statOverrides: { market_index: -4, consumer_confidence: 51 },
     relationOverrides: { "Soviet Union": 8, Cuba: 5, "United Kingdom": 88, France: 78, Germany: 70 },
     approval: 60,
-    years: [1963],
+    years: [1960, 1964],
     events: [
       { title: "Soviet Missiles Spotted", description: "U-2 photos show medium-range nuclear missiles staging within strike range.", severity: "critical" },
       { title: "Berlin Crossing Closed", description: "East German guards seal the last corridor. Tanks face off at Checkpoint Charlie.", severity: "high" },
@@ -142,7 +151,7 @@ const SCENARIOS: Scenario[] = [
     statOverrides: { consumer_confidence: 40, market_index: -6 },
     relationOverrides: { "Saudi Arabia": 45, Israel: 78, Afghanistan: 5, Iraq: 10 },
     approval: 58,
-    years: [2001],
+    years: [2000, 2004],
     events: [
       { title: "Coordinated Attacks Hit Three Cities", description: "Death toll rising. FBI requests sweeping surveillance powers.", severity: "critical" },
       { title: "Sleeper Cells Identified in Suburbs", description: "DHS demands warrantless detention authority.", severity: "high" },
@@ -160,7 +169,7 @@ const SCENARIOS: Scenario[] = [
     desc: "Soviet Union gone. America unrivaled. Surplus on the books, only opportunity ahead.",
     statOverrides: { gdp_growth: 3.8, unemployment: 4.1, inflation: 2.1, consumer_confidence: 73, market_index: 14 },
     relationOverrides: { Russia: 65, China: 55 }, approval: 60,
-    years: [1991],
+    years: [1992],
     events: [
       { title: "Balkans on the Brink", description: "Ethnic cleansing reports out of Bosnia. UN paralyzed; allies look to Washington.", severity: "high" },
     ] },
@@ -168,7 +177,7 @@ const SCENARIOS: Scenario[] = [
     desc: "Populist mandate, trade wars on three fronts, the press at war with the West Wing.",
     statOverrides: { consumer_confidence: 49, market_index: 6 },
     relationOverrides: { China: 28, Mexico: 38, Canada: 70, "North Korea": 8 }, approval: 46,
-    years: [2017, 2026],
+    years: [2016, 2020, 2026],
     events: [
       { title: "Travel Ban Litigation", description: "Federal judges block the executive order. Base wants escalation.", severity: "high" },
       { title: "China Tariff Retaliation", description: "Beijing slaps $50B in counter-tariffs on soybeans and Boeing.", severity: "moderate" },
@@ -255,6 +264,10 @@ export default function Campaigns() {
   const [startYear, setStartYear] = useState<number>(2026);
   const [presetKey, setPresetKey] = useState<string | null>(null);
   const [mods, setMods] = useState<ModFlags>({ election_minigame: true });
+  const [timeScale, setTimeScale] = useState<"week" | "month">("week");
+  const [inheritWars, setInheritWars] = useState(true);
+  const [vpName, setVpName] = useState("");
+  const [vpProfile, setVpProfile] = useState("senator");
   const [premiumLock, setPremiumLock] = useState<{ feature: string; tier?: "premium" | "ultimate" } | null>(null);
   useEffect(() => { sessionStorage.removeItem("potus-intro"); }, []);
   const [hoverState, setHoverState] = useState<string | null>(null);
@@ -291,7 +304,7 @@ export default function Campaigns() {
   const activePresets = isUK ? UK_PM_PRESETS : POTUS_PRESETS;
   const defaultScenarioKey = isUK ? "uk_peacetime" : "peacetime";
 
-  const reset = () => { setStep("list"); setMode("potus"); setDeptKey(null); setName(""); setArchetype("mixed"); setScenarioKey("peacetime"); setStartYear(2026); setPresetKey(null); setMods({ election_minigame: true }); setValues(Object.fromEntries(ISSUES_US.map(i => [i.key, "neutral" as Stance]))); };
+  const reset = () => { setStep("list"); setMode("potus"); setDeptKey(null); setName(""); setArchetype("mixed"); setScenarioKey("peacetime"); setStartYear(2026); setPresetKey(null); setMods({ election_minigame: true }); setTimeScale("week"); setInheritWars(true); setVpName(""); setVpProfile("senator"); setValues(Object.fromEntries(ISSUES_US.map(i => [i.key, "neutral" as Stance]))); };
 
   const applyPreset = (p: PotusPreset) => {
     setPresetKey(p.key);
@@ -379,6 +392,9 @@ export default function Campaigns() {
         start_year: startYear,
         mods: isPlayerHead ? {
           ...mods,
+          time_scale: timeScale,
+          inherit_wars: inheritWars,
+          ...(!isUK && vpName.trim() ? { chosen_vp: { name: vpName.trim(), profile: vpProfile } } : {}),
           ...(mods.social_stats ? { social: isUK ? {
             homelessness_per_10k: 12, poverty_rate_pct: 22, violent_crime_per_100k: 220,
             literacy_rate_pct: 99, life_expectancy: 81.3, median_income_k: 34.5,
@@ -390,7 +406,7 @@ export default function Campaigns() {
             population_m: 333, pop_growth_pct: 0.4,
             demographics: { white: 58, hispanic: 19, black: 13, asian: 6, other: 4 },
           } } : {}),
-        } : {},
+        } : { time_scale: timeScale },
         preset_key: isPlayerHead ? presetKey : null,
       };
       if (stableMode === "potus") {
@@ -438,15 +454,15 @@ export default function Campaigns() {
 
       {/* Ambient backdrop */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute -top-40 -left-40 w-[480px] h-[480px] rounded-full bg-accent/10 blur-3xl animate-glow-pulse" />
-        <div className="absolute -bottom-40 -right-40 w-[520px] h-[520px] rounded-full bg-primary/10 blur-3xl animate-glow-pulse" style={{ animationDelay: "2s" }} />
+        <div className="absolute -top-40 -left-40 w-[480px] h-[480px] rounded-full bg-accent/10 blur-3xl" />
+        <div className="absolute -bottom-40 -right-40 w-[520px] h-[520px] rounded-full bg-primary/10 blur-3xl" style={{ animationDelay: "2s" }} />
         <div className="absolute inset-0 opacity-[0.04]" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, hsl(var(--foreground)) 1px, transparent 0)", backgroundSize: "32px 32px" }} />
       </div>
 
-      <header className="flex flex-wrap items-center justify-between gap-3 mb-6 animate-fade-in">
+      <header className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div className="flex items-center gap-3">
-          <div className="relative animate-float">
-            <div className="absolute inset-0 bg-accent/30 blur-xl rounded-full animate-glow-pulse" />
+          <div className="relative">
+            <div className="absolute inset-0 bg-accent/30 blur-xl rounded-full" />
             <PresidentialSeal className="w-10 h-10 relative" />
           </div>
           <p className="text-xs text-muted-foreground">{user?.email}</p>
@@ -510,13 +526,13 @@ export default function Campaigns() {
           {/* Big centered gradient title */}
           <div className="text-center mb-10 mt-4 relative">
             <div className="pointer-events-none absolute inset-0 -top-10 flex justify-center">
-              <div className="w-[560px] h-[220px] bg-accent/20 blur-3xl rounded-full animate-glow-pulse" />
+              <div className="w-[560px] h-[220px] bg-accent/20 blur-3xl rounded-full" />
             </div>
             <div className="relative inline-flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.4em] text-accent mb-4">
               <span className="h-px w-10 bg-accent/60" />
-              <Sparkles className="w-3 h-3 animate-glow-pulse" />
+              <Sparkles className="w-3 h-3" />
               Your Administrations
-              <Sparkles className="w-3 h-3 animate-glow-pulse" />
+              <Sparkles className="w-3 h-3" />
               <span className="h-px w-10 bg-accent/60" />
             </div>
             <h1 className="relative serif font-black leading-[0.92] tracking-tight text-6xl sm:text-7xl lg:text-8xl animate-slide-up">
@@ -527,12 +543,12 @@ export default function Campaigns() {
                 Office.
               </span>
             </h1>
-            <p className="text-sm sm:text-base text-muted-foreground italic serif mt-5 animate-fade-in" style={{ animationDelay: "200ms" }}>
+            <p className="text-sm sm:text-base text-muted-foreground italic serif mt-5" style={{ animationDelay: "200ms" }}>
               Pick up where you left off — or begin a new career.
             </p>
           </div>
 
-          <div className="mb-8 flex items-center justify-center gap-3 flex-wrap animate-fade-in" style={{ animationDelay: "300ms" }}>
+          <div className="mb-8 flex items-center justify-center gap-3 flex-wrap" style={{ animationDelay: "300ms" }}>
             <Button onClick={() => setStep("mode")} disabled={atCap} size="lg" className="h-14 px-8 text-base font-bold bg-gradient-to-r from-[hsl(220_85%_45%)] via-white to-[hsl(0_75%_50%)] text-[hsl(220_85%_15%)] shadow-2xl hover:scale-[1.03] transition-transform rounded-full">
               <Plus className="w-5 h-5 mr-2" /> Begin a New Career
             </Button>
@@ -583,26 +599,22 @@ export default function Campaigns() {
               <ol className="flex flex-wrap gap-x-4 gap-y-2 text-xs" aria-label="Career progress">{chapters.map((chapter, i) => <li key={chapter.k} aria-current={chapter.k === step ? "step" : undefined} className={chapter.k === step ? "text-foreground font-bold border-b-2 border-accent pb-1" : "text-muted-foreground"}>{i < idx ? "✓" : i + 1} {chapter.label}</li>)}</ol>
             </div>;
           })()}
-          <div key={step} className="animate-scale-in">
+          <div key={step} >
 
 
 
       {step === "mode" && (
-        <div className="mb-8 animate-fade-in">
+        <div className="mb-8">
           <div className="mb-5 relative">
-            {/* Halo behind title */}
-            <div className="pointer-events-none absolute inset-0 -top-10 flex justify-center">
-              <div className="w-[420px] h-[180px] bg-accent/20 blur-3xl rounded-full animate-glow-pulse" />
-            </div>
             <div className="relative inline-flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.4em] text-accent mb-4">
               <span className="h-px w-10 bg-accent/60" />
-              <Sparkles className="w-3 h-3 animate-glow-pulse" />
+              <Sparkles className="w-3 h-3" />
               Choose Your Path
-              <Sparkles className="w-3 h-3 animate-glow-pulse" />
+              <Sparkles className="w-3 h-3" />
               <span className="h-px w-10 bg-accent/60" />
             </div>
             <h2 className="serif text-2xl sm:text-3xl font-bold">Choose your office</h2>
-            <div className="flex items-center justify-center gap-3 mt-5 animate-fade-in" style={{ animationDelay: "200ms" }}>
+            <div className="flex items-center justify-center gap-3 mt-5" style={{ animationDelay: "200ms" }}>
               <div className="h-px w-12 bg-gradient-to-r from-transparent to-accent/60" />
               <p className="text-sm text-muted-foreground italic serif">Pick the seat of power you'll occupy.</p>
               <div className="h-px w-12 bg-gradient-to-l from-transparent to-accent/60" />
@@ -623,7 +635,7 @@ export default function Campaigns() {
               <Button variant="outline"
                 key={opt.key}
                 onClick={opt.onClick}
-                style={{ animationDelay: `${i * 80}ms` }}
+               
                 className="group relative h-auto whitespace-normal p-4 rounded-md text-left justify-start border-border hover:border-accent overflow-hidden"
               >
                 {/* Faint flag-fill on hover */}
@@ -636,7 +648,7 @@ export default function Campaigns() {
                   <span className="absolute top-3 right-3 text-[10px] font-bold uppercase tracking-widest bg-accent text-accent-foreground px-2 py-0.5 rounded shadow z-10">{opt.badge}</span>
                 )}
                 <div className="relative z-10">
-                  <div className={`w-14 h-10 rounded-md overflow-hidden ring-2 ${opt.ring} shadow-md mb-3 group-hover:scale-110 transition-transform bg-white`}>
+                  <div className={`w-14 h-10 rounded-md overflow-hidden ring-2 ${opt.ring} shadow-md mb-3 transition-transform bg-white`}>
                     <img src={opt.flag} alt={`${opt.title} flag`} loading="lazy" width={1024} height={1024} className="w-full h-full object-cover" />
                   </div>
                   <h3 className="serif text-xl font-bold leading-tight flex items-center gap-2">
@@ -680,12 +692,12 @@ export default function Campaigns() {
       )}
 
       {step === "form" && (
-        <Card className="paper p-8 mb-8 seal-border rounded-2xl animate-fade-in">
+        <Card className="paper p-8 mb-8 seal-border rounded-2xl">
           <div className="text-center mb-6">
             <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.35em] text-accent mb-2">
-              <Sparkles className="w-3 h-3 animate-glow-pulse" />
+              <Sparkles className="w-3 h-3" />
               {mode === "uk" ? "Kiss Hands" : mode === "potus" ? "Take the Oath" : "Confirmation"}
-              <Sparkles className="w-3 h-3 animate-glow-pulse" />
+              <Sparkles className="w-3 h-3" />
             </div>
             <h2 className="serif text-3xl sm:text-4xl font-black">
               {mode === "uk" ? "Enter No. 10" : mode === "potus" ? "Swear In" : `${DEPT_LIST.find(d => d.key === deptKey)?.short}`}
@@ -719,7 +731,7 @@ export default function Campaigns() {
                       key={p}
                       onClick={() => setParty(p)}
                       style={selected ? { background: `linear-gradient(135deg, ${c.primary}33, ${c.dark}22)`, borderColor: c.primary, boxShadow: `0 4px 18px -6px ${c.primary}80` } : { borderColor: `${c.primary}55` }}
-                      className={`p-3 rounded-lg border-2 text-sm font-semibold transition-all hover:-translate-y-0.5 hover:shadow-md relative overflow-hidden ${selected ? "scale-[1.02]" : "hover:border-opacity-100"}`}
+                      className={`p-3 rounded-lg border-2 text-sm font-semibold transition-all hover:shadow-md relative overflow-hidden ${selected ? "scale-[1.02]" : "hover:border-opacity-100"}`}
                     >
                       <span className="absolute left-0 top-0 bottom-0 w-1" style={{ background: c.primary }} />
                       {p}
@@ -733,7 +745,7 @@ export default function Campaigns() {
                       const name = window.prompt("Name your party (e.g. 'New Patriot Front'). Ideology is set by your stance answers on the next screen.", PARTIES.includes(party) ? "" : party);
                       if (name && name.trim()) setParty(name.trim().slice(0, 40));
                     }}
-                    className={`p-3 rounded-lg border-2 text-sm font-semibold transition-all hover:-translate-y-0.5 border-dashed ${!PARTIES.includes(party) ? "bg-gradient-to-br from-amber-500/30 to-amber-700/10 border-amber-500 shadow-md" : "border-amber-500/60 hover:border-amber-500"}`}
+                    className={`p-3 rounded-lg border-2 text-sm font-semibold transition-all border-dashed ${!PARTIES.includes(party) ? "bg-gradient-to-br from-amber-500/30 to-amber-700/10 border-amber-500 shadow-md" : "border-amber-500/60 hover:border-amber-500"}`}
                   >
                     ✦ {PARTIES.includes(party) ? "Custom Party" : party}
                   </button>
@@ -748,7 +760,7 @@ export default function Campaigns() {
               <div className="flex items-end justify-between mb-1">
                 <Label className="text-xs uppercase tracking-wider text-muted-foreground">{isUK ? "Constituency region" : "Home state"}</Label>
                 <span className="text-xs text-accent font-semibold">
-                  {hoverState ? <span className="animate-fade-in">📍 {hoverState}</span> : <span className="opacity-60">Selected: {state}</span>}
+                  {hoverState ? <span >📍 {hoverState}</span> : <span className="opacity-60">Selected: {state}</span>}
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-1.5">
@@ -766,19 +778,40 @@ export default function Campaigns() {
                         isSel
                           ? "bg-primary text-primary-foreground border-primary"
                           : isHov
-                          ? "bg-accent/30 border-accent/60 scale-105"
+                          ? "bg-accent/30 border-accent/60"
                           : "bg-card border-border hover:bg-accent/10 hover:border-accent/40"
                       }`}
                     >
                       {s}
                       {confirmState === s && (
-                        <span className="absolute -top-1 -right-1 text-[9px] bg-success text-success-foreground px-1 rounded-full animate-scale-in">✓</span>
+                        <span className="absolute -top-1 -right-1 text-[9px] bg-success text-success-foreground px-1 rounded-full">✓</span>
                       )}
                     </button>
                   );
                 })}
               </div>
             </div>
+
+            {mode === "potus" && (
+              <fieldset className="border-t border-border pt-5 space-y-3">
+                <legend className="text-xs uppercase tracking-wider text-muted-foreground">Running mate</legend>
+                <div>
+                  <Label htmlFor="vp-name" className="text-xs text-muted-foreground">Vice President's name {presetKey ? "(leave blank for the historical VP)" : "(leave blank to have one chosen for you)"}</Label>
+                  <Input id="vp-name" value={vpName} onChange={e => setVpName(e.target.value)} placeholder="e.g. Sen. Maria Delgado" className="mt-1" maxLength={80} />
+                </div>
+                {vpName.trim() && (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2" role="radiogroup" aria-label="Running mate background">
+                    {VP_CHOICES.map(v => (
+                      <button key={v.key} type="button" role="radio" aria-checked={vpProfile === v.key} onClick={() => setVpProfile(v.key)}
+                        className={`text-left p-3 rounded-md border text-xs transition-colors ${vpProfile === v.key ? "border-accent bg-accent/10" : "border-border hover:border-accent/50"}`}>
+                        <div className="font-semibold text-sm">{v.label}</div>
+                        <div className="text-muted-foreground mt-0.5">{v.desc}</div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </fieldset>
+            )}
 
             <div className="flex flex-wrap gap-3 pt-2">
               <Button type="submit" disabled={busy} className="bg-gradient-presidential text-primary-foreground rounded-full px-6">
@@ -792,17 +825,17 @@ export default function Campaigns() {
       )}
 
       {step === "values" && (
-        <Card className="paper p-8 mb-8 seal-border rounded-2xl animate-fade-in">
+        <Card className="paper p-8 mb-8 seal-border rounded-2xl">
           <div className="text-center mb-6">
             <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.35em] text-accent mb-2">
-              <Sparkles className="w-3 h-3 animate-glow-pulse" /> Where You Stand <Sparkles className="w-3 h-3 animate-glow-pulse" />
+              <Sparkles className="w-3 h-3" /> Where You Stand <Sparkles className="w-3 h-3" />
             </div>
             <h2 className="serif text-3xl sm:text-4xl font-black">Pick Your Battles</h2>
             <p className="text-sm text-muted-foreground mt-2 italic max-w-xl mx-auto">Your positions shape how voters, states, and groups see you. Going against your party is allowed — but costly.</p>
           </div>
           <div className="space-y-2 max-w-3xl mx-auto">
             {activeIssues.map((iss, i) => (
-              <div key={iss.key} style={{ animationDelay: `${i * 30}ms` }} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 paper p-3 rounded-lg border border-border/60 hover:border-accent/40 transition-all animate-fade-in">
+              <div key={iss.key} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 paper p-3 rounded-lg border border-border/60 hover:border-accent/40 transition-all">
                 <div className="text-sm font-semibold flex-1 min-w-0">{iss.label}</div>
                 <div className="grid grid-cols-3 sm:flex w-full sm:w-auto gap-1">
                   {([
@@ -814,7 +847,7 @@ export default function Campaigns() {
                       key={opt.v}
                       type="button"
                       onClick={() => setValues(v => ({ ...v, [iss.key]: opt.v }))}
-                      className={`text-[11px] px-2.5 py-1.5 rounded border-2 transition-all hover:-translate-y-0.5 ${
+                      className={`text-[11px] px-2.5 py-1.5 rounded border-2 transition-all ${
                         values[iss.key] === opt.v
                           ? `bg-gradient-to-br ${opt.c} shadow-md scale-105`
                           : "border-border hover:border-accent/50"
@@ -836,10 +869,10 @@ export default function Campaigns() {
       )}
 
       {step === "cabinet" && (
-        <Card className="paper p-8 mb-8 seal-border rounded-2xl animate-fade-in">
+        <Card className="paper p-8 mb-8 seal-border rounded-2xl">
           <div className="text-center mb-6">
             <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.35em] text-accent mb-2">
-              <Sparkles className="w-3 h-3 animate-glow-pulse" /> Build Your Cabinet <Sparkles className="w-3 h-3 animate-glow-pulse" />
+              <Sparkles className="w-3 h-3" /> Build Your Cabinet <Sparkles className="w-3 h-3" />
             </div>
             <h2 className="serif text-3xl sm:text-4xl font-black">Who's in the Room</h2>
             <p className="text-sm text-muted-foreground mt-2 italic">Different styles bring different competence — and very different drama.</p>
@@ -850,8 +883,8 @@ export default function Campaigns() {
                 key={a.key}
                 type="button"
                 onClick={() => setArchetype(a.key)}
-                style={{ animationDelay: `${i * 60}ms` }}
-                className={`paper p-5 rounded-xl text-left transition-all border-2 hover:-translate-y-1 hover:shadow-presidential animate-fade-in ${
+               
+                className={`paper p-5 rounded-xl text-left transition-all border-2 hover:shadow-presidential ${
                   archetype === a.key ? "border-accent shadow-presidential scale-[1.02] bg-accent/5" : "border-transparent hover:border-accent/50"
                 }`}
               >
@@ -947,11 +980,11 @@ export default function Campaigns() {
       )}
 
       {step === "preset" && (
-        <Card className="paper p-8 mb-8 seal-border rounded-2xl animate-fade-in relative overflow-hidden">
+        <Card className="paper p-8 mb-8 seal-border rounded-2xl relative overflow-hidden">
           <div className="absolute inset-0 -z-0 bg-gradient-to-br from-blue-600/5 via-transparent to-red-600/5 pointer-events-none" />
           <div className="text-center mb-6 relative">
             <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.35em] text-accent mb-2">
-              <Sparkles className="w-3 h-3 animate-glow-pulse" /> Start Your Career <Sparkles className="w-3 h-3 animate-glow-pulse" />
+              <Sparkles className="w-3 h-3" /> Start Your Career <Sparkles className="w-3 h-3" />
             </div>
             <h2 className="serif text-2xl sm:text-3xl font-bold">
               Choose your identity
@@ -963,7 +996,7 @@ export default function Campaigns() {
             <button
               type="button"
               onClick={() => { setPresetKey(null); setName(""); setStartYear(2026); setStep("form"); }}
-              className="group relative paper p-6 rounded-xl text-left border-2 border-transparent hover:border-accent transition-all hover:-translate-y-1 hover:shadow-presidential overflow-hidden"
+              className="group relative paper p-6 rounded-xl text-left border-2 border-transparent hover:border-accent transition-all hover:shadow-presidential overflow-hidden"
             >
               <div className="absolute inset-0 bg-gradient-to-br from-accent/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
               <Wand2 className="w-9 h-9 text-accent mb-3 relative" />
@@ -998,7 +1031,7 @@ export default function Campaigns() {
                     className="group relative flex items-center gap-2 text-left p-2 rounded-md border border-border hover:border-accent hover:bg-accent/5 transition-all overflow-hidden"
                   >
                     {/* Flag thumbnail */}
-                    <div className="w-9 h-7 rounded-sm overflow-hidden ring-1 ring-border shrink-0 bg-white shadow-sm group-hover:scale-110 transition-transform">
+                    <div className="w-9 h-7 rounded-sm overflow-hidden ring-1 ring-border shrink-0 bg-white shadow-sm transition-transform">
                       <img src={isUK ? flagUK : flagUS} alt={isUK ? "UK flag" : "US flag"} loading="lazy" width={1024} height={1024} className="w-full h-full object-cover" />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -1022,8 +1055,7 @@ export default function Campaigns() {
       )}
 
       {step === "year" && (
-        <Card className="paper p-8 mb-8 seal-border rounded-2xl animate-fade-in relative overflow-hidden">
-          <div className="absolute -top-20 -right-20 w-72 h-72 bg-accent/10 rounded-full blur-3xl animate-glow-pulse pointer-events-none" />
+        <Card className="paper p-8 mb-8 seal-border rounded-2xl relative overflow-hidden">
           <div className="text-center mb-6 relative">
             <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.35em] text-accent mb-2">
               <Calendar className="w-3 h-3" /> Set the Clock <Calendar className="w-3 h-3" />
@@ -1044,7 +1076,7 @@ export default function Campaigns() {
                     setStartYear(y.year);
                   }}
                   className={`relative text-left paper p-5 rounded-xl border-2 transition-all overflow-hidden ${
-                    sel ? "border-accent shadow-presidential -translate-y-0.5" : "border-transparent hover:border-accent/60"
+                    sel ? "border-accent shadow-presidential" : "border-transparent hover:border-accent/60"
                   } ${locked ? "opacity-90" : "hover:-translate-y-0.5"}`}
                 >
                   {locked && (
@@ -1055,10 +1087,19 @@ export default function Campaigns() {
                   <div className="serif text-3xl font-black text-accent">{y.year}</div>
                   <div className="font-bold text-sm mt-1">{y.label}</div>
                   <p className="text-xs text-muted-foreground mt-1.5 leading-snug">{y.blurb}</p>
+                  {!isUK && INHERITED_WARS[y.year] && (
+                    <p className="text-[11px] mt-2 text-destructive font-semibold leading-snug">⚔ Inherits: {INHERITED_WARS[y.year].join(" · ")}</p>
+                  )}
                 </button>
               );
             })}
           </div>
+          {!isUK && (
+            <label className="mt-5 flex items-start gap-3 text-sm cursor-pointer">
+              <input type="checkbox" className="mt-1 accent-[hsl(var(--accent))]" checked={inheritWars} onChange={e => setInheritWars(e.target.checked)} />
+              <span><span className="font-semibold">Inherit the wars of the era</span><span className="block text-xs text-muted-foreground">Start with the real conflicts the previous administration left behind, with historical troop levels and casualties.</span></span>
+            </label>
+          )}
           <div className="mt-6 flex flex-wrap gap-2">
             <Button onClick={() => { setScenarioKey("peacetime"); setStep("scenario"); }} className="bg-gradient-presidential text-primary-foreground">
               Next: Choose your scenario →
@@ -1070,14 +1111,26 @@ export default function Campaigns() {
       )}
 
       {step === "mods" && (
-        <Card className="paper p-8 mb-8 seal-border rounded-2xl animate-fade-in relative overflow-hidden">
-          <div className="absolute -bottom-20 -left-20 w-72 h-72 bg-primary/10 rounded-full blur-3xl animate-glow-pulse pointer-events-none" />
+        <Card className="paper p-8 mb-8 seal-border rounded-2xl relative overflow-hidden">
           <div className="text-center mb-6 relative">
             <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.35em] text-accent mb-2">
               <Settings2 className="w-3 h-3" /> Final Step <Settings2 className="w-3 h-3" />
             </div>
             <h2 className="serif text-4xl sm:text-5xl font-black">Pick Your Mods</h2>
             <p className="text-sm text-muted-foreground mt-3 italic">Bend the rules — or play it straight.</p>
+          </div>
+          <div className="mb-5 paper rounded-xl p-4 border border-border/60">
+            <div className="serif font-bold text-sm mb-1">Game pace</div>
+            <p className="text-[11px] text-muted-foreground mb-3">How much time passes each time you advance. Monthly turns move the story faster with bigger shifts per turn.</p>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Game pace">
+              {([["week", "Week by week", "Detailed, 52 turns a year"], ["month", "Month by month", "Faster, 12 turns a year"]] as const).map(([k, label, desc]) => (
+                <button key={k} type="button" role="radio" aria-checked={timeScale === k} onClick={() => setTimeScale(k)}
+                  className={`text-left p-3 rounded-md border transition-colors ${timeScale === k ? "border-accent bg-accent/10" : "border-border hover:border-accent/50"}`}>
+                  <div className="font-semibold text-sm">{label}</div>
+                  <div className="text-xs text-muted-foreground">{desc}</div>
+                </button>
+              ))}
+            </div>
           </div>
           <div className="mb-5 paper rounded-xl p-4 border border-border/60 relative">
             <div className="flex items-baseline justify-between mb-1">
@@ -1140,7 +1193,7 @@ export default function Campaigns() {
                     if (lockedPrem) { setPremiumLock({ feature: m.label }); return; }
                     setMods(s => ({ ...s, [m.key]: !on }));
                   }}
-                  className={`relative text-left paper p-4 rounded-xl border-2 transition-all hover:-translate-y-0.5 overflow-hidden ${
+                  className={`relative text-left paper p-4 rounded-xl border-2 transition-all overflow-hidden ${
                     on ? "border-accent shadow-presidential bg-accent/5" : "border-transparent hover:border-accent/40"
                   }`}
                 >
@@ -1206,7 +1259,7 @@ export default function Campaigns() {
               <div
                 key={c.id}
                 style={{ ...stripeStyle, animationDelay: `${idx * 40}ms` }}
-                className={`paper p-5 rounded-lg hover:shadow-presidential hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-between gap-3 group border-l-4 ${isSec ? "border-l-accent/60" : ""} animate-fade-in`}
+                className={`paper p-5 rounded-lg hover:shadow-presidential transition-all duration-200 flex items-center justify-between gap-3 group border-l-4 ${isSec ? "border-l-accent/60" : ""}`}
               >
                 <button onClick={() => navigate(`/oval/${c.id}`)} className="text-left flex-1 min-w-0 flex items-center gap-4">
                   <div className="text-3xl shrink-0 w-12 h-12 rounded-full bg-secondary flex items-center justify-center ring-2 ring-border group-hover:ring-accent transition-colors">
