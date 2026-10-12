@@ -8,6 +8,13 @@
       "when": 1791792289883,
       "tag": "0000_cabinet_work_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1791795269365,
+      "tag": "0001_cabinet_hidden_competence",
+      "breakpoints": true
     }
   ]
 }
