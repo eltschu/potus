@@ -536,6 +536,7 @@ Deno.serve(async (req) => {
     }
 
     return await localeStore.run({ country, mods, memory, dateLine }, async () => {
+      if (action === "generate_vp_options") return json(await generateVpOptions(payload));
       if (action === "seed_cabinet") return json(await seedCabinet(supabase, payload.campaign_id, payload.archetype, payload.values_positions, payload.historical_context, payload.preset_key));
       if (action === "seed_world") return json(await seedWorld(supabase, payload.campaign_id, payload.historical_context, payload.preset_key, payload.custom_scenario_prompt, payload.start_year));
       if (action === "advance_week") {
@@ -858,6 +859,28 @@ const VP_PROFILES: Record<string, { persona: string; loyalty: number; competence
   rival: { persona: "former primary rival", loyalty: 45, competence: 76, backstory: (n, p) => `${n} fought the President hard for the ${p} nomination before joining the ticket to unite the party. Capable, ambitious and not personally close to the President.` },
 };
 
+async function generateVpOptions(p: any) {
+  const year = Number(p.start_year) || 2026;
+  const party = String(p.party || "Independent").slice(0, 40);
+  const pres = String(p.president_name || "the President").slice(0, 80);
+  const home = String(p.home_state || "").slice(0, 40);
+  const values = p.values_positions ? JSON.stringify(p.values_positions).slice(0, 800) : "";
+  const keys = Object.keys(VP_PROFILES).join(", ");
+  const out: any = await callAI([
+    { role: "system", content: `You create fictional but era-plausible U.S. vice-presidential running mates. The year is ${year}. Names, careers and references must fit ${year}; never use real living politicians.` },
+    { role: "user", content: `President: ${pres} (${party} Party, from ${home}). Values: ${values}\nGenerate exactly 3 very different running mates. Return JSON {"options":[{"name","age","home_state","profile" (one of: ${keys}),"title" (current/former office),"bio" (3 sentences),"strengths" (2 short items),"weaknesses" (2 short items),"ticket_effect" (one short sentence on electoral effect)}]}. Use three different profiles and home states.` },
+  ], { json: true, max_tokens: 1400, fast: true });
+  const opts = (Array.isArray(out?.options) ? out.options : []).slice(0, 3).map((o: any) => ({
+    name: String(o.name || "").slice(0, 80), age: Number(o.age) || null, home_state: String(o.home_state || "").slice(0, 40),
+    profile: VP_PROFILES[o.profile] ? o.profile : "senator", title: String(o.title || "").slice(0, 120), bio: String(o.bio || "").slice(0, 700),
+    strengths: (Array.isArray(o.strengths) ? o.strengths : []).slice(0, 3).map((x: any) => String(x).slice(0, 80)),
+    weaknesses: (Array.isArray(o.weaknesses) ? o.weaknesses : []).slice(0, 3).map((x: any) => String(x).slice(0, 80)),
+    ticket_effect: String(o.ticket_effect || "").slice(0, 200),
+  })).filter((o: any) => o.name);
+  if (opts.length < 3) throw new HttpError("Couldn't generate running mates. Please retry.", 503);
+  return { options: opts };
+}
+
 async function seedCabinet(supabase: any, campaignId: string, archetype?: string, valuesPositions?: Record<string, string>, historicalContext?: string, presetKey?: string | null) {
   const { data: c } = await supabase.from("campaigns").select("*").eq("id", campaignId).single();
   if (!c) throw new Error("Campaign not found");
@@ -882,7 +905,8 @@ async function seedCabinet(supabase: any, campaignId: string, archetype?: string
     const prof = VP_PROFILES[chosenVp.profile] || VP_PROFILES.senator;
     await supabase.from("cabinet_members").upsert({
       campaign_id: campaignId, role: "Vice President", name: String(chosenVp.name).slice(0, 80),
-      persona: prof.persona, backstory: prof.backstory(String(chosenVp.name), c.party),
+      persona: chosenVp.title ? `${prof.persona}; ${String(chosenVp.title).slice(0, 120)}` : prof.persona,
+      backstory: chosenVp.bio ? String(chosenVp.bio).slice(0, 700) : prof.backstory(String(chosenVp.name), c.party),
       category: "cabinet", appointable: true, appointed: true,
       approval: prof.loyalty, competence: prof.competence, vacant: false,
     }, { onConflict: "campaign_id,role", ignoreDuplicates: true });
