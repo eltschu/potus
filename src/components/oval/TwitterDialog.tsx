@@ -7,6 +7,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Heart, Repeat2, MessageCircle, Loader as Loader2, Share, ChartBar as BarChart2, X as XIcon, ArrowLeft, CalendarDays, Sparkles, Pencil, Check, Image as ImageIcon } from "lucide-react";
 import { VerifiedX, VerifiedGold } from "@/components/icons/VerifiedX";
 import { useIsUltimate } from "@/hooks/useIsUltimate";
+import flagUSImg from "@/assets/flag-us.png";
+import flagUKImg from "@/assets/flag-uk.png";
+import eagleFlagImg from "@/assets/pfp-eagle-flag.jpg";
 import { toast } from "sonner";
 
 // === Verified badge ===
@@ -24,8 +27,11 @@ function deriveKind(t: any): string {
   return "none";
 }
 
-// Patriotic POTUS avatar presets (each = DiceBear seed + gradient bg).
-const POTUS_AVATAR_PRESETS = [
+// Patriotic POTUS avatar presets (photo presets use `url`; others = DiceBear seed + gradient bg).
+const POTUS_AVATAR_PRESETS: { id: string; seed: string; bg: string; url?: string }[] = [
+  { id: "old-glory", seed: "", bg: "", url: flagUSImg },
+  { id: "eagle-flag", seed: "", bg: "", url: eagleFlagImg },
+  { id: "union-flag", seed: "", bg: "", url: flagUKImg },
   { id: "eagle",    seed: "Eagle-1",     bg: "1d4ed8,1e3a8a" },
   { id: "stars",    seed: "Stars-2",     bg: "b91c1c,7f1d1d" },
   { id: "liberty",  seed: "Liberty-3",   bg: "ffffff,e5e7eb" },
@@ -58,7 +64,8 @@ const POTUS_BANNER_PRESETS = [
   { id: "af1",          label: "Air Force One", seed: "potus-airforce1-688" },
 ];
 
-function potusAvatarUrl(preset: { seed: string; bg: string }) {
+function potusAvatarUrl(preset: { seed: string; bg: string; url?: string }) {
+  if (preset.url) return preset.url;
   return `https://api.dicebear.com/9.x/notionists/svg?seed=${encodeURIComponent(preset.seed)}&backgroundType=gradientLinear&backgroundColor=${preset.bg}&radius=50`;
 }
 function potusBannerUrl(preset: { seed: string }) {
@@ -140,7 +147,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
   const [bannerPicker, setBannerPicker] = useState(false);
 
   const { isUltimate } = useIsUltimate();
-  const initialPfp = campaign?.mods?.potus_avatar || "eagle";
+  const initialPfp = campaign?.mods?.potus_avatar || (campaign?.country === "UK" ? "union-flag" : "old-glory");
   const initialBanner = campaign?.mods?.potus_banner || "capitol-dome";
   const initialPfpUrl = campaign?.mods?.potus_avatar_url || null;
   const initialBannerUrl = campaign?.mods?.potus_banner_url || null;
