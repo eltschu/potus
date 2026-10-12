@@ -706,6 +706,24 @@ export default function Campaigns() {
         </Card>
       )}
 
+      {["form","values","cabinet","year","scenario","mods"].includes(step) && (
+        <div className="mb-3 flex flex-wrap items-center gap-1.5 text-[11px]" aria-label="Your choices so far">
+          <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-muted-foreground mr-1">Your choices</span>
+          {[
+            name.trim() && `👤 ${name.trim()}`,
+            `🏛 ${party}`,
+            `📍 ${state}`,
+            ["cabinet","year","scenario","mods"].includes(step) && `⚖ ${Object.values(values).filter(v => v !== "neutral").length} stances`,
+            ["year","scenario","mods"].includes(step) && `🧑‍💼 ${CABINET_ARCHETYPES.find(a => a.key === archetype)?.label ?? ""}`,
+            ["scenario","mods"].includes(step) && `📅 ${startYear}`,
+            step === "mods" && `🌐 ${activeScenarios.find(x => x.key === scenarioKey)?.label ?? (scenarioKey === "__custom__" ? "Custom scenario" : "")}`,
+            step === "mods" && (timeScale === "month" ? "⏱ Monthly" : "⏱ Weekly"),
+          ].filter(Boolean).map((t, i) => (
+            <span key={i} className="pick-chip">{t as string}</span>
+          ))}
+        </div>
+      )}
+
       {step === "form" && (
         <Card className="paper p-8 mb-8 seal-border rounded-2xl animate-fade-in">
           <div className="text-center mb-6">
@@ -744,9 +762,10 @@ export default function Campaigns() {
                     <button
                       type="button"
                       key={p}
+                      data-picked={selected}
                       onClick={() => setParty(p)}
                       style={selected ? { background: `linear-gradient(135deg, ${c.primary}33, ${c.dark}22)`, borderColor: c.primary, boxShadow: `0 4px 18px -6px ${c.primary}80` } : { borderColor: `${c.primary}55` }}
-                      className={`p-3 rounded-lg border-2 text-sm font-semibold transition-all hover:-translate-y-0.5 hover:shadow-md relative overflow-hidden ${selected ? "scale-[1.02]" : "hover:border-opacity-100"}`}
+                      className={`pick p-3 rounded-lg border-2 text-sm font-semibold transition-all hover:-translate-y-0.5 hover:shadow-md relative overflow-hidden ${selected ? "scale-[1.02]" : "hover:border-opacity-100"}`}
                     >
                       <span className="absolute left-0 top-0 bottom-0 w-1" style={{ background: c.primary }} />
                       {p}
@@ -775,7 +794,7 @@ export default function Campaigns() {
               <div className="flex items-end justify-between mb-1">
                 <Label className="text-xs uppercase tracking-wider text-muted-foreground">{isUK ? "Constituency region" : "Home state"}</Label>
                 <span className="text-xs text-accent font-semibold">
-                  {hoverState ? <span className="animate-fade-in">📍 {hoverState}</span> : <span className="opacity-60">Selected: {state}</span>}
+                  {hoverState ? <span className="animate-fade-in">📍 {hoverState}</span> : <span className="pick-chip">★ {state}</span>}
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-1.5">
@@ -786,21 +805,19 @@ export default function Campaigns() {
                     <button
                       type="button"
                       key={s}
+                      data-picked={isSel}
                       onMouseEnter={() => setHoverState(s)}
                       onMouseLeave={() => setHoverState(null)}
                       onClick={() => { setState(s); setConfirmState(s); setTimeout(() => setConfirmState(null), 1200); }}
-                      className={`relative text-[11px] font-semibold px-2 py-2 rounded-md transition-all duration-200 border ${
+                      className={`pick-state relative text-[11px] font-semibold px-2 py-2 rounded-md transition-all duration-200 border ${
                         isSel
-                          ? "bg-primary text-primary-foreground border-primary"
+                          ? "border-transparent"
                           : isHov
                           ? "bg-accent/30 border-accent/60"
                           : "bg-card border-border hover:bg-accent/10 hover:border-accent/40"
                       }`}
                     >
                       {s}
-                      {confirmState === s && (
-                        <span className="absolute -top-1 -right-1 text-[9px] bg-success text-success-foreground px-1 rounded-full animate-scale-in">✓</span>
-                      )}
                     </button>
                   );
                 })}
@@ -840,10 +857,11 @@ export default function Campaigns() {
                     <button
                       key={opt.v}
                       type="button"
+                      data-picked={values[iss.key] === opt.v}
                       onClick={() => setValues(v => ({ ...v, [iss.key]: opt.v }))}
                       className={`text-[11px] px-2.5 py-1.5 rounded border-2 transition-all hover:-translate-y-0.5 ${
                         values[iss.key] === opt.v
-                          ? `bg-gradient-to-br ${opt.c} shadow-md scale-105`
+                          ? `bg-gradient-to-br ${opt.c} shadow-md scale-105 font-bold ring-2 ring-foreground/30`
                           : "border-border hover:border-accent/50"
                       }`}
                     >
@@ -876,9 +894,10 @@ export default function Campaigns() {
               <button
                 key={a.key}
                 type="button"
+                data-picked={archetype === a.key}
                 onClick={() => setArchetype(a.key)}
                
-                className={`paper p-5 rounded-xl text-left transition-all border-2 hover:-translate-y-1 hover:shadow-presidential animate-fade-in ${
+                className={`pick paper p-5 rounded-xl text-left transition-all border-2 hover:-translate-y-1 hover:shadow-presidential animate-fade-in ${
                   archetype === a.key ? "border-accent shadow-presidential scale-[1.02] bg-accent/5" : "border-transparent hover:border-accent/50"
                 }`}
               >
@@ -912,12 +931,13 @@ export default function Campaigns() {
                 <button
                   key={s.key}
                   type="button"
+                  data-picked={sel}
                   onClick={() => {
                     if (premLocked) { setPremiumLock({ feature: `${s.label} Scenario` }); return; }
                     if (yearLocked) { toast.error(`${s.label} only available starting in ${s.years!.join(" or ")}.`); return; }
                     setScenarioKey(s.key);
                   }}
-                  className={`relative paper p-5 rounded-md text-left transition-all border-2 overflow-hidden ${
+                  className={`pick relative paper p-5 rounded-md text-left transition-all border-2 overflow-hidden ${
                     sel ? "border-accent shadow-presidential" : "border-transparent hover:border-accent/50"
                   } ${locked ? "opacity-70" : ""}`}
                 >
@@ -1066,11 +1086,12 @@ export default function Campaigns() {
                 <button
                   key={y.year}
                   type="button"
+                  data-picked={sel}
                   onClick={() => {
                     if (locked) { setPremiumLock({ feature: `Historical Year ${y.year}` }); return; }
                     setStartYear(y.year);
                   }}
-                  className={`relative text-left paper p-5 rounded-xl border-2 transition-all overflow-hidden ${
+                  className={`pick relative text-left paper p-5 rounded-xl border-2 transition-all overflow-hidden ${
                     sel ? "border-accent shadow-presidential -translate-y-0.5" : "border-transparent hover:border-accent/60"
                   } ${locked ? "opacity-90" : "hover:-translate-y-0.5"}`}
                 >
@@ -1120,8 +1141,8 @@ export default function Campaigns() {
             <p className="text-[11px] text-muted-foreground mb-3">How much time passes each time you advance. Monthly turns move the story faster with bigger shifts per turn.</p>
             <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Game pace">
               {([["week", "Week by week", "Detailed, 52 turns a year"], ["month", "Month by month", "Faster, 12 turns a year"]] as const).map(([k, label, desc]) => (
-                <button key={k} type="button" role="radio" aria-checked={timeScale === k} onClick={() => setTimeScale(k)}
-                  className={`text-left p-3 rounded-md border transition-colors ${timeScale === k ? "border-accent bg-accent/10" : "border-border hover:border-accent/50"}`}>
+                <button key={k} type="button" role="radio" aria-checked={timeScale === k} data-picked={timeScale === k} onClick={() => setTimeScale(k)}
+                  className={`pick text-left p-3 rounded-md border transition-colors ${timeScale === k ? "border-accent bg-accent/10" : "border-border hover:border-accent/50"}`}>
                   <div className="font-semibold text-sm">{label}</div>
                   <div className="text-xs text-muted-foreground">{desc}</div>
                 </button>
@@ -1184,12 +1205,13 @@ export default function Campaigns() {
                 <button
                   key={m.key}
                   type="button"
+                  data-picked={on}
                   onClick={() => {
                     if (lockedUlt) { setPremiumLock({ feature: m.label, tier: "ultimate" }); return; }
                     if (lockedPrem) { setPremiumLock({ feature: m.label }); return; }
                     setMods(s => ({ ...s, [m.key]: !on }));
                   }}
-                  className={`relative text-left paper p-4 rounded-xl border-2 transition-all hover:-translate-y-0.5 overflow-hidden ${
+                  className={`pick relative text-left paper p-4 rounded-xl border-2 transition-all hover:-translate-y-0.5 overflow-hidden ${
                     on ? "border-accent shadow-presidential bg-accent/5" : "border-transparent hover:border-accent/40"
                   }`}
                 >
@@ -1225,9 +1247,9 @@ export default function Campaigns() {
               {!vpLoading && vpOptions.length > 0 && (
                 <div className="grid sm:grid-cols-3 gap-3" role="radiogroup" aria-label="Running mate">
                   {vpOptions.map((o, i) => (
-                    <button key={o.name + i} type="button" role="radio" aria-checked={vpPick === i} onClick={() => pickVp(i)}
+                    <button key={o.name + i} type="button" role="radio" aria-checked={vpPick === i} data-picked={vpPick === i} onClick={() => pickVp(i)}
                       style={{ animationDelay: `${i * 80}ms` }}
-                      className={`text-left p-3 rounded-lg border-2 text-xs transition-all hover:-translate-y-0.5 hover:shadow-md animate-fade-in ${vpPick === i ? "border-accent bg-accent/10 scale-[1.02]" : "border-border hover:border-accent/50"}`}>
+                      className={`pick text-left p-3 rounded-lg border-2 text-xs transition-all hover:-translate-y-0.5 hover:shadow-md animate-fade-in ${vpPick === i ? "border-accent bg-accent/10 scale-[1.02]" : "border-border hover:border-accent/50"}`}>
                       <div className="serif font-bold text-sm">{o.name}</div>
                       <div className="text-muted-foreground">{o.title}{o.age ? ` · ${o.age}` : ""}{o.home_state ? ` · ${o.home_state}` : ""}</div>
                       <p className="mt-2 leading-snug">{o.bio}</p>

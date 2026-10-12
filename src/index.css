@@ -14,6 +14,9 @@
     --popover: 38 28% 98%;
     --popover-foreground: 220 35% 12%;
 
+    --flag-red: 355 78% 46%;
+    --flag-blue: 218 80% 34%;
+    --flag-white: 0 0% 100%;
     --primary: 220 55% 18%;            /* presidential navy */
     --primary-foreground: 38 32% 96%;
     --primary-glow: 220 65% 32%;
@@ -124,6 +127,41 @@
     background: hsl(var(--card));
     box-shadow: var(--shadow-paper);
   }
+  /* American-style selection highlight (red / white / blue) */
+  .pick[data-picked="true"] {
+    position: relative;
+    box-shadow:
+      0 0 0 2px hsl(var(--flag-blue)),
+      0 0 0 3.5px hsl(var(--flag-white)),
+      0 0 0 5px hsl(var(--flag-red)),
+      0 12px 28px -12px hsl(var(--flag-blue) / 0.7);
+  }
+  .pick[data-picked="true"]::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; pointer-events: none;
+    background: linear-gradient(90deg, hsl(var(--flag-red)) 0 33%, hsl(var(--flag-white)) 33% 66%, hsl(var(--flag-blue)) 66% 100%);
+  }
+  .pick[data-picked="true"]::after {
+    content: "✓"; position: absolute; right: 0.5rem; bottom: 0.5rem; width: 1.4rem; height: 1.4rem;
+    display: grid; place-items: center; border-radius: 9999px; font-size: 0.8rem; font-weight: 900; line-height: 1;
+    color: hsl(var(--flag-white)); background: linear-gradient(135deg, hsl(var(--flag-blue)), hsl(var(--flag-red)));
+    box-shadow: 0 0 0 2px hsl(var(--flag-white)); pointer-events: none; animation: pick-pop .25s ease-out;
+  }
+  .pick-state { border-color: hsl(var(--flag-blue) / 0.35); }
+  .pick-state:not([data-picked="true"]):hover { border-color: hsl(var(--flag-red) / 0.7); background: hsl(var(--flag-blue) / 0.12); }
+  .pick-state[data-picked="true"] {
+    color: hsl(var(--flag-white)); font-weight: 800;
+    background: linear-gradient(135deg, hsl(var(--flag-blue)) 0%, hsl(var(--flag-blue)) 45%, hsl(var(--flag-red)) 100%);
+    box-shadow: 0 0 0 2px hsl(var(--flag-white)), 0 0 0 3.5px hsl(var(--flag-red)), 0 6px 16px -6px hsl(var(--flag-blue) / 0.8);
+    transform: translateY(-1px) scale(1.04); z-index: 1;
+  }
+  .pick-state[data-picked="true"]::before { content: "★ "; }
+  .pick-chip {
+    display: inline-flex; align-items: center; gap: .25rem; padding: .15rem .55rem; border-radius: 9999px; font-weight: 700;
+    color: hsl(var(--flag-white));
+    background: linear-gradient(135deg, hsl(var(--flag-blue)), hsl(var(--flag-blue) / 0.85) 55%, hsl(var(--flag-red)));
+    box-shadow: 0 0 0 1px hsl(var(--flag-white) / 0.5);
+    animation: pick-pop .25s ease-out;
+  }
   .presidential-bg {
     background-color: hsl(220 50% 14%);
     background-image: var(--gradient-presidential);
@@ -213,3 +251,5 @@
 
 
 
+
+@keyframes pick-pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
