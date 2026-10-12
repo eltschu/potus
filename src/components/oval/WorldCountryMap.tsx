@@ -1,4 +1,5 @@
-import { memo, useMemo } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
+import { geoArea } from "d3-geo";
 import { ComposableMap, Geographies, Geography } from "react-simple-maps";
 import { countryAliasesForYear } from "@/lib/eras";
 
@@ -14,6 +15,24 @@ function historicalGeoUrl(year: number): string {
   for (const y of HIST_YEARS) if (Math.abs(y - year) < Math.abs(best - year)) best = y;
   return `https://raw.githubusercontent.com/aourednik/historical-basemaps/master/geojson/world_${best}.geojson`;
 }
+
+// Historical basemaps use the opposite ring winding to d3, so some countries
+// (e.g. Chile) render as "the whole world except Chile" and swallow clicks on the sea.
+// Reverse any polygon whose spherical area exceeds a hemisphere, and drop empties.
+function fixWinding(fc: any) {
+  const feats = (fc?.features || []).filter((f: any) => f?.geometry && (f.properties?.NAME || f.properties?.name));
+  for (const f of feats) {
+    const g = f.geometry;
+    const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+    for (const poly of polys) {
+      if (poly[0] && geoArea({ type: "Polygon", coordinates: [poly[0]] } as any) > 2 * Math.PI) {
+        for (let i = 0; i < poly.length; i++) poly[i] = [...poly[i]].reverse();
+      }
+    }
+  }
+  return { ...fc, features: feats.filter((f: any) => geoArea(f) < 2 * Math.PI) };
+}
+const geoCache: Record<string, any> = {};
 
 const ALIASES: Record<string, string> = {
   "United States of America": "United States",
@@ -73,6 +92,16 @@ const WorldCountryMapImpl = ({ actors, conflicts, onSelect, year, flags, selfCou
 
   const eraAlias = useMemo(() => (year ? countryAliasesForYear(year, flags || {}) : {}), [year, flags]);
   const geoUrl = useMemo(() => historicalGeoUrl(year ?? 0), [year]);
+  const isHist = geoUrl !== MODERN_GEO;
+  const [histGeo, setHistGeo] = useState<any>(geoCache[geoUrl] || null);
+  useEffect(() => {
+    if (!isHist) return;
+    if (geoCache[geoUrl]) { setHistGeo(geoCache[geoUrl]); return; }
+    let live = true;
+    fetch(geoUrl).then(r => r.json()).then(j => { geoCache[geoUrl] = fixWinding(j); if (live) setHistGeo(geoCache[geoUrl]); }).catch(() => {});
+    return () => { live = false; };
+  }, [geoUrl, isHist]);
+  const geography = isHist ? histGeo : geoUrl;
 
   return (
     <div className="w-full bg-zinc-950 border border-zinc-800 rounded p-2">
@@ -88,7 +117,7 @@ const WorldCountryMapImpl = ({ actors, conflicts, onSelect, year, flags, selfCou
         height={440}
         style={{ width: "100%", height: "auto" }}
       >
-        <Geographies geography={geoUrl}>
+        {geography && <Geographies geography={geography}>
           {({ geographies }) =>
             geographies.map((geo) => {
               const raw = (geo.properties.name || geo.properties.NAME || geo.properties.name_en || "") as string;
@@ -122,7 +151,7 @@ const WorldCountryMapImpl = ({ actors, conflicts, onSelect, year, flags, selfCou
               );
             })
           }
-        </Geographies>
+        </Geographies>}
       </ComposableMap>
       <div className="flex items-center justify-center gap-3 mt-2 text-[10px] text-zinc-500 flex-wrap">
         <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: "hsl(212 85% 38%)", border: "1px solid hsl(45 95% 60%)" }} /> {selfCountry}</span>
