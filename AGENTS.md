@@ -1,4 +1,5 @@
 # UI layout rules
+- Intelligence has a dedicated map-led dialog and deterministic, week-stepped logic persisted in campaign mods; authorizations revalidate saved state, and classified assessments never imply public victories.
 - Shared dialogs own viewport bounds; flex dialogs scroll their content panels while simple dialogs scroll as a whole, preventing competing scroll areas.
 - Career headers place identity and status on separate rows on narrow screens so player names remain visible.
 - Tooltips render in a viewport-bounded portal so contextual hints cannot widen scrollable dialogs.
