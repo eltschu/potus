@@ -32,7 +32,7 @@ export const HistoryDialog = ({ campaign, onClose }: any) => {
                 {L.code === "UK" ? "Cabinet Office · Declassified Weekly Records" : "National Archives · Declassified Weekly Records"}
               </p>
             </div>
-            <div className="ml-auto text-right shrink-0">
+            <div className="ml-auto text-right shrink-0 w-full sm:w-auto">
               <div className="text-[10px] uppercase tracking-wider text-[hsl(38,28%,92%)]/50">Term</div>
               <div className="serif text-lg font-bold text-[hsl(42,75%,48%)]">{campaign.term_number}</div>
             </div>
@@ -74,7 +74,7 @@ export const HistoryDialog = ({ campaign, onClose }: any) => {
                         </div>
                       </div>
 
-                      <div className="flex items-start justify-between gap-4 relative">
+                      <div className="flex flex-col-reverse sm:flex-row items-start justify-between gap-4 relative">
                         <div className="flex-1 min-w-0">
                           {/* File header */}
                           <div className="flex items-center gap-2 mb-2">
@@ -84,10 +84,10 @@ export const HistoryDialog = ({ campaign, onClose }: any) => {
                             </span>
                           </div>
 
-                          <p className="text-sm leading-relaxed text-foreground pr-16">{w.summary}</p>
+                          <p className="text-sm leading-relaxed text-foreground">{w.summary}</p>
 
                           {/* Footer metadata */}
-                          <div className="flex items-center gap-3 mt-3 pt-2 border-t border-dashed border-[hsl(38,18%,80%)]">
+                          <div className="flex flex-wrap items-center gap-3 mt-3 pt-2 border-t border-dashed border-[hsl(38,18%,80%)]">
                             <span className="text-[10px] text-muted-foreground/60">
                               Filed Week {w.week}
                             </span>
