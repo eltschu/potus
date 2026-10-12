@@ -162,6 +162,21 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
     setPicker(null); setActive(null); loadMembers();
   };
 
+  const requestVpResignation = async (m: any) => {
+    if (!confirm(`Privately ask ${m.name} to resign as Vice President? They may refuse, and word may leak.`)) return;
+    const { error } = await supabase.functions.invoke("potus-ai", {
+      body: { action: "sack", campaign_id: campaign.id, member_id: m.id },
+    });
+    if (error) {
+      let msg = error.message;
+      try { const j = await (error as any).context?.json?.(); if (j?.error) msg = j.error; } catch { /* keep default */ }
+      return toast.error(msg);
+    }
+    toast.success(`${m.name} has resigned. Nominate a new Vice President for Senate and House confirmation.`);
+    setActive(null); loadMembers();
+    openPicker(m.role);
+  };
+
   const sack = async (m: any) => {
     if (!confirm(`Sack ${m.name} (${m.role})? You'll need to pick a replacement from the candidate pool.`)) return;
     const { error } = await supabase.functions.invoke("potus-ai", {
@@ -173,7 +188,6 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
     openPicker(m.role);
   };
 
-  const apprColor = (a: number) => a >= 60 ? "bg-success" : a >= 45 ? "bg-accent" : a >= 30 ? "bg-destructive/60" : "bg-destructive";
 
   return (
     <Dialog open onOpenChange={onClose}>
@@ -277,13 +291,6 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
                               <div className="text-[10px] uppercase tracking-wider text-accent/80 font-semibold truncate mt-0.5">{m.persona}</div>
                             </div>
                           </div>
-                          <div className="flex items-center gap-2 mt-2 pt-2 border-t border-dashed border-border">
-                            <span className="text-[9px] uppercase tracking-wider text-muted-foreground shrink-0">Approval</span>
-                            <div className="h-1.5 bg-muted rounded flex-1 overflow-hidden">
-                              <div className={`h-full ${apprColor(Number(m.approval))}`} style={{ width: `${m.approval}%` }} />
-                            </div>
-                            <span className="text-[10px] font-bold tabular-nums">{Math.round(Number(m.approval))}</span>
-                          </div>
                         </Card>
                       );
                     })}
@@ -301,13 +308,6 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
           <div className="flex-1 overflow-y-auto p-5 space-y-4">
             <div className="flex items-center gap-3">
               <div className="text-[10px] uppercase tracking-wider text-accent font-semibold">{active.role}</div>
-              <div className="flex items-center gap-2 ml-auto">
-                <span className="text-[10px] text-muted-foreground">Approval</span>
-                <div className="h-2 w-24 bg-muted rounded overflow-hidden">
-                  <div className={`h-full ${apprColor(Number(active.approval))}`} style={{ width: `${active.approval}%` }} />
-                </div>
-                <span className="text-xs font-bold">{Math.round(Number(active.approval))}</span>
-              </div>
             </div>
 
             <Card className="paper p-4">
@@ -360,10 +360,15 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
                 </>
               )}
               {active.role === "Vice President" && (
+<>
+                <Button variant="outline" onClick={() => requestVpResignation(active)}>
+                  <UserX className="w-4 h-4 mr-2" /> Ask for resignation
+                </Button>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground italic px-3 py-2 border border-dashed border-border rounded">
                   <Lock className="w-3.5 h-3.5" />
-                  Elected on the same ticket — only Congress can remove the VP (impeachment).
+                  You can't fire an elected VP — they may refuse to step down.
                 </div>
+                </>
               )}
             </div>
           </div>
