@@ -93,18 +93,18 @@ export default function Secretary({ campaign: campaignProp }: { campaign?: any }
   return (
     <main className="min-h-screen pb-24">
       <header className={`${dept.theme.headerClass} sticky top-0 z-30 text-primary-foreground`}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0 w-full sm:w-auto sm:flex-1">
             <button onClick={() => navigate("/campaigns")} className="text-primary-foreground/70 hover:text-primary-foreground shrink-0">
               <ArrowLeft className="w-5 h-5" />
             </button>
             <div className="text-3xl shrink-0">{dept.theme.sealEmoji}</div>
             <div className="min-w-0">
-              <h1 className="serif text-lg sm:text-xl font-bold truncate">{dept.short} {campaign.player_name}</h1>
-              <p className="text-xs opacity-70 truncate">{dept.buildingName} · serving Pres. {campaign.president_name} · Week {campaign.current_week}</p>
+              <h1 className="serif text-lg sm:text-xl font-bold break-words">{dept.short} {campaign.player_name}</h1>
+              <p className="text-xs opacity-70">{dept.buildingName} · serving Pres. {campaign.president_name} · Week {campaign.current_week}</p>
             </div>
           </div>
-          <div className="flex gap-4 shrink-0 text-right">
+          <div className="flex gap-4 shrink-0 text-right ml-auto">
             <div>
               <div className={`text-2xl serif font-bold ${presApproval < 30 ? "text-destructive" : "text-accent"}`}>{presApproval}%</div>
               <div className="text-[10px] uppercase tracking-wider opacity-70">POTUS approval of you</div>

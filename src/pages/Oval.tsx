@@ -230,18 +230,18 @@ export default function Oval() {
   return (
     <main className="min-h-screen pb-24">
       <header className="presidential-bg border-b border-accent/30 sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0 w-full sm:w-auto sm:flex-1">
             <button onClick={() => navigate("/campaigns")} className="text-primary-foreground/70 hover:text-primary-foreground shrink-0">
               <ArrowLeft className="w-5 h-5" />
             </button>
             <NationalSeal country={campaign.country} className="w-10 h-10 shrink-0" />
             <div className="min-w-0">
-              <h1 className="serif text-lg sm:text-xl font-bold text-primary-foreground truncate">{L.leaderTitle} {campaign.president_name}</h1>
-              <p className="text-xs text-primary-foreground/60 truncate">{campaign.party} · {campaign.home_state} · {L.code === "UK" ? "" : `Term ${campaign.term_number} · `}Week {campaign.current_week}, {displayYear}{isPremium && <span className="ml-2 px-1 py-0.5 rounded bg-accent/20 text-accent text-[9px] font-bold uppercase tracking-wider">Premium</span>}</p>
+              <h1 className="serif text-lg sm:text-xl font-bold text-primary-foreground break-words">{L.leaderTitle} {campaign.president_name}</h1>
+              <p className="text-xs text-primary-foreground/60">{campaign.party} · {campaign.home_state} · {L.code === "UK" ? "" : `Term ${campaign.term_number} · `}Week {campaign.current_week}, {displayYear}{isPremium && <span className="ml-2 px-1 py-0.5 rounded bg-accent/20 text-accent text-[9px] font-bold uppercase tracking-wider">Premium</span>}</p>
             </div>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-3 shrink-0 ml-auto">
             <ViewModeSwitcher compact />
             <div className="text-right">
               <div className="text-2xl sm:text-3xl serif font-bold text-accent">{Math.round(campaign.approval)}%</div>
