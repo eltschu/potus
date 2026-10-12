@@ -50,6 +50,7 @@ import { useIsPremium } from "@/hooks/useIsPremium";
 import { useIsUltimate } from "@/hooks/useIsUltimate";
 import { getLocale } from "@/lib/locale";
 import { yearOf, spaceProgramAvailable } from "@/lib/eras";
+import { turnLabel, turnNoun } from "@/lib/turns";
 import { mediumForYear } from "@/lib/orgs";
 import { useHighlightSettings } from "@/lib/uiSettings";
 import { withMilitaryDefaults } from "@/lib/militaryDefaults";
@@ -238,7 +239,7 @@ export default function Oval() {
             <NationalSeal country={campaign.country} className="w-10 h-10 shrink-0" />
             <div className="min-w-0">
               <h1 className="serif text-lg sm:text-xl font-bold text-primary-foreground break-words">{L.leaderTitle} {campaign.president_name}</h1>
-              <p className="text-xs text-primary-foreground/60">{campaign.party} · {campaign.home_state} · {L.code === "UK" ? "" : `Term ${campaign.term_number} · `}Week {campaign.current_week}, {displayYear}{isPremium && <span className="ml-2 px-1 py-0.5 rounded bg-accent/20 text-accent text-[9px] font-bold uppercase tracking-wider">Premium</span>}</p>
+              <p className="text-xs text-primary-foreground/60">{campaign.party} · {campaign.home_state} · {L.code === "UK" ? "" : `Term ${campaign.term_number} · `}{turnLabel(campaign)}{isPremium && <span className="ml-2 px-1 py-0.5 rounded bg-accent/20 text-accent text-[9px] font-bold uppercase tracking-wider">Premium</span>}</p>
             </div>
           </div>
           <div className="flex items-center gap-3 shrink-0 ml-auto">
@@ -277,7 +278,7 @@ export default function Oval() {
           <section className="lg:col-span-2 space-y-4">
             <div>
               <h2 className="serif text-2xl font-bold mb-1">{L.code === "UK" ? "The Cabinet Room" : "The Resolute Desk"}</h2>
-              <p className="text-sm text-muted-foreground">Make decisions for week {campaign.current_week}, then advance time.</p>
+              <p className="text-sm text-muted-foreground">Make decisions for this {turnNoun(campaign)}, then advance time.</p>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-3">
@@ -357,12 +358,12 @@ export default function Oval() {
             <Card className="paper p-5 relative overflow-hidden">
               <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-accent to-transparent" />
               <div className="flex items-center gap-2 text-sm font-semibold mb-2">
-                <Calendar className="w-4 h-4 text-accent" /> Week {campaign.current_week}, {displayYear}
+                <Calendar className="w-4 h-4 text-accent" /> {turnLabel(campaign)}
               </div>
               <p className="text-xs text-muted-foreground mb-4">
                 {decisions.length === 0
                   ? "No decisions queued. The country drifts. Take action, or roll the dice."
-                  : `${decisions.length} decision${decisions.length === 1 ? "" : "s"} queued for this week.`}
+                  : `${decisions.length} decision${decisions.length === 1 ? "" : "s"} queued for this ${turnNoun(campaign)}.`}
               </p>
               <button
                 onClick={advanceWeek}
@@ -377,7 +378,7 @@ export default function Oval() {
                   ) : (
                     <>
                       <FastForward className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-                      Advance {realAdmin && skipWeeks > 1 ? `${skipWeeks} Weeks` : "1 Week"}
+                      Advance {realAdmin && skipWeeks > 1 ? `${skipWeeks} turns` : `1 ${turnNoun(campaign) === "month" ? "Month" : "Week"}`}
                     </>
                   )}
                 </div>

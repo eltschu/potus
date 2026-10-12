@@ -17,6 +17,7 @@ import { SecAgendaCard } from "@/components/secretary/SecAgendaCard";
 import { SecDeptStats } from "@/components/secretary/SecDeptStats";
 import { SecWeekResultDialog } from "@/components/secretary/SecWeekResultDialog";
 import { SecDeptBoard } from "@/components/secretary/SecDeptBoard";
+import { turnLabel, turnNoun } from "@/lib/turns";
 import { StatsRibbon } from "@/components/oval/StatsRibbon";
 import { SituationRoomDialog } from "@/components/oval/SituationRoomDialog";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -114,7 +115,7 @@ export default function Secretary({ campaign: campaignProp }: { campaign?: any }
             <div className="text-3xl shrink-0">{dept.theme.sealEmoji}</div>
             <div className="min-w-0">
               <h1 className="serif text-lg sm:text-xl font-bold break-words">{dept.short} {campaign.player_name}</h1>
-              <p className="text-xs opacity-70">{dept.buildingName} · serving Pres. {campaign.president_name} · Week {campaign.current_week}</p>
+              <p className="text-xs opacity-70">{dept.buildingName} · serving Pres. {campaign.president_name} · {turnLabel(campaign)}</p>
             </div>
           </div>
           <div className="flex gap-4 shrink-0 text-right ml-auto">
@@ -208,13 +209,13 @@ export default function Secretary({ campaign: campaignProp }: { campaign?: any }
           <aside className="space-y-4">
             <Card className="paper p-5">
               <div className="flex items-center gap-2 text-sm font-semibold mb-2">
-                <Calendar className="w-4 h-4 text-accent" /> Week {campaign.current_week}
+                <Calendar className="w-4 h-4 text-accent" /> {turnLabel(campaign)}
               </div>
               <p className="text-xs text-muted-foreground mb-4">
                 The president expects results. Take action this week, then advance.
               </p>
               <Button onClick={advanceWeek} disabled={advancing || sacked || incomplete || preparing} className="w-full bg-gradient-gold text-accent-foreground shadow-gold">
-                {advancing ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Simulating…</> : <><FastForward className="w-4 h-4 mr-2" /> Advance 1 Week</>}
+                {advancing ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Simulating…</> : <><FastForward className="w-4 h-4 mr-2" /> Advance 1 {turnNoun(campaign) === "month" ? "Month" : "Week"}</>}
               </Button>
             </Card>
 
