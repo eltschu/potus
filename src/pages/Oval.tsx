@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { NationalSeal } from "@/components/NationalSeal";
-import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2, Sparkles, Rocket, Shield, Radio as RadioIcon, Tv as TvIcon, Handshake, Users2 } from "lucide-react";
+import { ArrowLeft, Twitter, Users, BarChart3, Globe, Building2, Calendar, FastForward, FileText, Megaphone, Loader2, Crosshair, Landmark, Vote, Mail, Globe2, Sparkles, Rocket, Shield, Radio as RadioIcon, Tv as TvIcon, Handshake, Users2, Scale, Eye } from "lucide-react";
 import { LobbiesDialog } from "@/components/oval/LobbiesDialog";
 import { applyLobbyWeek, lobbiesActiveInEra } from "@/lib/lobbies";
 import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
@@ -35,6 +35,9 @@ import { EventResponseDialog } from "@/components/oval/EventResponseDialog";
 import { ElectionMinigame } from "@/components/oval/ElectionMinigame";
 import { CheatConsole } from "@/components/oval/CheatConsole";
 import { SpaceAgencyDialog } from "@/components/oval/SpaceAgencyDialog";
+import { CourtDialog, IntelDialog } from "@/components/oval/CourtIntelDialogs";
+import { resolveCourtTurn, courtContext } from "@/lib/court";
+import { resolveIntelTurn, intelContext } from "@/lib/intel";
 import { GroupChatsDialog } from "@/components/oval/GroupChatsDialog";
 import { Af1MeetingDialog } from "@/components/oval/Af1MeetingDialog";
 import { loadAf1, saveAf1, hasAf1Mod } from "@/lib/af1";
@@ -119,7 +122,9 @@ export default function Oval() {
     }
   }, [campaign, showResult, af1Meeting]);
 
-  const buildSpaceContext = (): string | undefined => spaceContext(campaign?.mods?.space);
+  const buildSpaceContext = (): string | undefined => [spaceContext(campaign?.mods?.space), campaign?.mods?.supreme_court ? courtContext(campaign?.mods?.court) : undefined, campaign?.mods?.spy_mode ? intelContext(campaign?.mods?.intel) : undefined].filter(Boolean).join("\n\n") || undefined;
+  const [courtOpen, setCourtOpen] = useState(false);
+  const [intelOpen, setIntelOpen] = useState(false);
 
   const advanceWeek = async () => {
     setAdvancing(true);
@@ -155,6 +160,29 @@ export default function Oval() {
             approval: Math.max(0, Math.min(100, Number(fresh.approval) + out.approvalDelta)),
           }).eq("id", id);
           out.events.forEach(e => (e.tone === "good" ? toast.success : toast.error)(e.text));
+        }
+      } catch { /* non-fatal */ }
+      // Supreme Court & intelligence mods: resolve the elapsed game time.
+      try {
+        const { data: fresh } = await supabase.from("campaigns").select("mods, approval, current_week, game_status, party, stats").eq("id", id).maybeSingle();
+        const fm: any = fresh?.mods || {};
+        if (fresh && fresh.game_status === "active" && (fm.court || fm.intel)) {
+          const span = turnWeeks(fresh);
+          const from = fresh.current_week - span;
+          let delta = 0; const next = { ...fm }; const evs: any[] = [];
+          if (fm.supreme_court && fm.court && (fm.court.last_week ?? 0) < fresh.current_week) {
+            const { data: law } = await supabase.from("bills").select("title").eq("campaign_id", id).eq("status", "signed").order("week_resolved", { ascending: false }).limit(1).maybeSingle();
+            const o = resolveCourtTurn(fm.court, from, span, { party: fresh.party, senateSupport: Number((fresh.stats as any)?.senate_support ?? 50), recentLaw: law?.title });
+            next.court = o.state; delta += o.approvalDelta; evs.push(...o.events);
+          }
+          if (fm.spy_mode && fm.intel && (fm.intel.last_week ?? 0) < fresh.current_week) {
+            const o = resolveIntelTurn(fm.intel, from, span);
+            next.intel = o.state; delta += o.approvalDelta; evs.push(...o.events);
+          }
+          if (evs.length || next.court !== fm.court || next.intel !== fm.intel) {
+            await supabase.from("campaigns").update({ mods: next, approval: Math.max(0, Math.min(100, Number(fresh.approval) + delta)) }).eq("id", id);
+            evs.forEach(e => (e.tone === "bad" ? toast.error : toast.success)(e.text));
+          }
         }
       } catch { /* non-fatal */ }
       // Weekly lobby cycle: recompute standings & apply endorsement/opposition effects.
@@ -336,6 +364,12 @@ export default function Oval() {
               {godOrAdmin && (
                 <ActionTile icon={Sparkles} label={mods.admin_mode ? "Admin Console" : "God Mode"} desc="Edit your stats. Bend the simulation." onClick={lock(() => setCheatOpen(true))} highlight />
               )}
+              {!!mods.supreme_court && (
+                <ActionTile icon={Scale} label="Supreme Court" desc="Justices, vacancies, nominations and rulings." onClick={lock(() => setCourtOpen(true))} />
+              )}
+              {!!mods.spy_mode && (
+                <ActionTile icon={Eye} label="Intelligence" desc="Authorize covert operations. Mind the leaks." onClick={lock(() => setIntelOpen(true))} />
+              )}
               {spaceProgramAvailable(displayYear) && !!mods.space_agency && (
                 <button
                   onClick={lock(() => { if (!isUltimate) { setPremiumLock({ feature: "Space Agency Command", tier: "ultimate" }); return; } setSpaceOpen(true); })}
@@ -487,6 +521,8 @@ export default function Oval() {
       {premiumLock && <PremiumLockDialog feature={premiumLock.feature} tier={premiumLock.tier} onClose={() => setPremiumLock(null)} />}
       {electionGame && <ElectionMinigame campaign={campaign} onClose={() => setElectionGame(false)} onChange={load} />}
       {cheatOpen && <CheatConsole campaign={campaign} isAdmin={!!mods.admin_mode} onClose={() => setCheatOpen(false)} onChange={load} />}
+      {courtOpen && <CourtDialog campaign={campaign} onClose={() => { setCourtOpen(false); load?.(); }} />}
+      {intelOpen && <IntelDialog campaign={campaign} onClose={() => { setIntelOpen(false); load?.(); }} />}
       {spaceOpen && <SpaceAgencyDialog campaign={campaign} onClose={() => setSpaceOpen(false)} />}
 
       <AlertDialog open={rateLimited} onOpenChange={setRateLimited}>
