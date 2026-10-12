@@ -3229,7 +3229,7 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
 
   // Active events with TTL
   const sevTtl: Record<string, number> = { minor: 2, moderate: 3, major: 4, crisis: 5 };
-  const nextWeekNum = week + 1;
+  const nextWeekNum = week + step;
   const norm = (s: any) => String(s || "").toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
   const existingTitles = new Set<string>([
     ...((c.active_events || []) as any[]).map((e: any) => norm(e?.title)),
