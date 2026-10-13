@@ -442,6 +442,37 @@ async function streamResponses(body: any): Promise<string> {
   throw new HttpError("The AI is busy right now. Try again in a moment.", 429);
 }
 
+const GEMINI_MODEL = "gemini-2.5-flash";
+async function streamGemini(msgs: any[], structured: boolean, limit: number): Promise<string> {
+  const key = Deno.env.get("GOOGLE_API_KEY")!;
+  const system = msgs.filter((m: any) => m.role === "system").map((m: any) => m.content).join("\n\n");
+  const contents = msgs.filter((m: any) => m.role !== "system").map((m: any) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: String(m.content) }] }));
+  if (!contents.length) contents.push({ role: "user", parts: [{ text: "Proceed." }] });
+  const body: any = {
+    systemInstruction: { parts: [{ text: system }] },
+    contents,
+    generationConfig: { maxOutputTokens: Math.max(2048, limit * 3), thinkingConfig: { thinkingBudget: 0 }, ...(structured ? { responseMimeType: "application/json" } : {}) },
+  };
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:streamGenerateContent?alt=sse`, {
+    method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const reader = res.body!.getReader(); const dec = new TextDecoder();
+  let buf = "", out = "";
+  while (true) {
+    const { value, done } = await reader.read(); if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf("\n")) !== -1) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line.startsWith("data:")) continue;
+      try { const ev = JSON.parse(line.slice(5)); out += (ev.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join(""); } catch { /* partial */ }
+    }
+  }
+  if (!out.trim()) throw new Error("Gemini returned empty text");
+  return out;
+}
+
 async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?: boolean; max_tokens?: number; country?: string | null } = {}) {
   const country = opts.country ?? currentCountry();
   const mods = currentMods();
@@ -471,6 +502,15 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
     include: ["reasoning.encrypted_content"],
   };
   if (structured) body.text = { format: { type: "json_object" } };
+
+  // Prefer the user's own Gemini key; fall back to the built-in AI on any failure.
+  if (Deno.env.get("GOOGLE_API_KEY")) {
+    try {
+      const gText = await streamGemini(chatMessages, structured, limit);
+      if (!structured) return gText;
+      return parseJsonContent(gText);
+    } catch (e) { console.log("Gemini failed, falling back to built-in AI:", String((e as any)?.message || e).slice(0, 200)); }
+  }
 
   const text = await streamResponses(body);
   if (!structured) return text;
@@ -3488,11 +3528,8 @@ ${voterSlim.map((v, i) => `${i + 1}. ${v}`).join("\n")}
 
   // Auto-sign any bills the President didn't act on this week, then queue ONE new bill for next week.
   try { await autoSignPendingBills(supabase, campaignId, week); } catch (e) { console.error("autoSignPendingBills error:", e); }
-  // Independent post-round work shares settled stats; keep both awaited before returning.
-  await Promise.all([
-    generateWeeklyBill(supabase, campaignId).catch((e) => console.error("generateWeeklyBill error:", e)),
-    weeklyAmbientTweets(supabase, campaignId).catch((e) => console.error("weeklyAmbientTweets error:", e)),
-  ]);
+  // Ambient X posts are generated on demand when the player opens X (saves tokens per round).
+  await generateWeeklyBill(supabase, campaignId).catch((e) => console.error("generateWeeklyBill error:", e));
 
   return { ok: true, week, result, election, game_status: postGameStatus };
 }
