@@ -175,7 +175,12 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
     setTweets(tws || []);
     setXUsers(users || []);
   };
-  useEffect(() => { load(); }, [campaign.id]);
+  useEffect(() => {
+    load();
+    // Ambient posts are generated only when X is opened (once per week, server-skipped if present).
+    supabase.functions.invoke("potus-ai", { body: { action: "weekly_ambient_tweets", campaign_id: campaign.id } })
+      .then(({ data }) => { if (data?.ok && !data?.skipped) load(); });
+  }, [campaign.id]);
 
   useEffect(() => { if (cabinetHandle) { setViewingHandle(cabinetHandle); setProfileTab("posts"); } }, [cabinetHandle]);
 
