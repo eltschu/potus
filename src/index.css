@@ -278,3 +278,36 @@
 
 
 @keyframes pick-pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* Optional, layout-stable motion. Colors remain tied to the existing theme. */
+@keyframes vibrant-enter {
+  from { opacity: 0; filter: brightness(.85); }
+  to { opacity: 1; filter: brightness(1); }
+}
+@keyframes vibrant-selection {
+  0%, 100% { box-shadow: 0 0 0 2px hsl(var(--flag-blue)), 0 0 0 3.5px hsl(var(--flag-white)), 0 0 0 5px hsl(var(--flag-red)), 0 8px 20px -12px hsl(var(--flag-blue) / .35); }
+  50% { box-shadow: 0 0 0 2px hsl(var(--flag-blue)), 0 0 0 3.5px hsl(var(--flag-white)), 0 0 0 5px hsl(var(--flag-red)), 0 12px 28px -8px hsl(var(--flag-red) / .5); }
+}
+@keyframes vibrant-seal {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+.vibrant-motion .dialog-content[data-state="open"] { animation: vibrant-enter .35s ease-out both; }
+.vibrant-motion .pick[data-picked="true"] { animation: vibrant-selection 3s ease-in-out infinite; }
+.vibrant-motion .seal-border { background-size: 100% 100%, 200% 200%; animation: vibrant-seal 7s ease-in-out infinite; }
+.vibrant-motion [data-ui-button], .vibrant-motion .pick, .vibrant-motion .pick-state {
+  transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease, border-color .2s ease;
+}
+@media (hover: hover) {
+  .vibrant-motion [data-ui-button]:not(:disabled):not([aria-disabled="true"]):hover { transform: translateY(-2px); }
+}
+.vibrant-motion [data-ui-button]:not(:disabled):active { transform: scale(.97); }
+/* Loading spinners remain functional; decorative motion and delayed entrances stop. */
+.motion-off *:not(.animate-spin), .motion-off *::before, .motion-off *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

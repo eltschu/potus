@@ -14,6 +14,7 @@ import Campaigns from "./pages/Campaigns";
 import CampaignRouter from "./pages/CampaignRouter";
 import NotFound from "./pages/NotFound.tsx";
 import { PremiumSkin } from "@/components/PremiumSkin";
+import { MotionSettings } from "@/components/MotionSettings";
 
 
 const queryClient = new QueryClient();
@@ -26,6 +27,7 @@ const App = () => (
       <BrowserRouter>
         <AuthProvider>
           <PremiumSkin />
+          <MotionSettings />
           <Routes>
 
             <Route path="/" element={<Landing />} />

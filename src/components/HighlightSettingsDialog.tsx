@@ -20,6 +20,10 @@ export const HighlightSettingsDialog = ({ open, onClose }: { open: boolean; onCl
         </DialogHeader>
 
         <div className="space-y-5 pt-2">
+          <div className="flex items-center justify-between gap-4 border-b pb-4">
+            <label htmlFor="vibrant-animations" className="font-semibold text-sm">Vibrant Animations</label>
+            <Switch id="vibrant-animations" checked={settings.animationsEnabled} onCheckedChange={(v) => save({ animationsEnabled: v })} />
+          </div>
           <div className="flex items-center justify-between p-3 rounded-md border bg-card">
             <div>
               <div className="font-semibold text-sm">Button Highlights</div>
