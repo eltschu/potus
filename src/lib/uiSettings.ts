@@ -4,13 +4,14 @@ const KEY = "ui_highlight_settings_v1";
 
 export type HighlightSettings = {
   enabled: boolean;
+  animationsEnabled: boolean;
   color: string; // hsl triplet e.g. "45 95% 55%"
   colorSecondary?: string; // for gradients (ultimate)
 };
 
 // Ultimate default = purple/violet. Premium is forced to gold regardless of saved value.
-export const DEFAULT_HIGHLIGHTS: HighlightSettings = { enabled: true, color: "270 80% 65%", colorSecondary: "220 85% 55%" };
-export const PREMIUM_GOLD: HighlightSettings = { enabled: true, color: "45 95% 55%", colorSecondary: "42 90% 50%" };
+export const DEFAULT_HIGHLIGHTS: HighlightSettings = { enabled: true, animationsEnabled: true, color: "270 80% 65%", colorSecondary: "220 85% 55%" };
+export const PREMIUM_GOLD: HighlightSettings = { enabled: true, animationsEnabled: true, color: "45 95% 55%", colorSecondary: "42 90% 50%" };
 
 function read(): HighlightSettings {
   try {

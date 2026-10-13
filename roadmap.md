@@ -1,4 +1,5 @@
 # Setup, pace, cabinet loyalty and space
+- [x] Add vibrant dialog transitions, animated selection highlights and button feedback with a persisted UI Settings toggle and reduced-motion support.
 - [x] Rework Intelligence into a blue map-led briefing room with realistic collection, oversight and consequences; signed-in map selection, saved tasking, reopening and recall verified; turn rules covered by automated tests (no live career turn advanced).
 - [x] Smoother career setup (removed staggered/pulsing animations and blur halos).
 - [x] Week-by-week or month-by-month pace toggle.
