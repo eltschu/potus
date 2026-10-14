@@ -4996,6 +4996,7 @@ Active conflicts: ${JSON.stringify(((c.active_events || []) as any[]).slice(0, 4
   }
   const newApproval = clamp((Number(c.approval) || 50) + (r.approval_delta || -30), 0, 100);
 
+  const { data: actors } = await supabase.from("world_actors").select("id, country, relation").eq("campaign_id", campaign_id).eq("kind", "country");
   // Persisted enemy stockpile devastation — scales with yield. A modern 300kt warhead
   // on a military hub erases entire divisions. Survives across campaigns.
   try {
@@ -5019,12 +5020,47 @@ Active conflicts: ${JSON.stringify(((c.active_events || []) as any[]).slice(0, 4
     }
   } catch (e) { console.error("nuke enemy stockpile:", e); }
 
-
+  // The strike hits the war itself: enemy forces, casualties, escalation and the war log.
+  let conflictHit: any = null;
+  try {
+    const { data: openWars } = await supabase.from("conflicts")
+      .select("id, enemy, escalation, enemy_forces, enemy_casualties, civilian_casualties, summary, status")
+      .eq("campaign_id", campaign_id).in("status", ["active", "escalated", "ceasefire", "de-escalated"]);
+    const tgt = String(target).toLowerCase();
+    const hit = (openWars || []).find((w: any) => w.id === payload.conflict_id)
+      || (openWars || []).find((w: any) => String(w.enemy).toLowerCase().includes(tgt) || tgt.includes(String(w.enemy).toLowerCase()));
+    if (hit) {
+      const f: any = { ...(hit.enemy_forces || {}) };
+      const main = r.target_destroyed ? 1 : 0.6;
+      const cut = (k: string, frac: number) => { if (f[k] != null) f[k] = Math.max(0, Math.floor(Number(f[k] || 0) * (1 - Math.min(frac * main, 0.7)))); };
+      cut("troops", 0.12 * yieldMult);
+      cut("tanks", 0.16 * yieldMult);
+      cut("aircraft", 0.18 * yieldMult);
+      cut("ships", 0.08 * yieldMult);
+      cut("artillery", 0.14 * yieldMult);
+      const retalNuclear = r.retaliation?.retaliation_kind === "nuclear";
+      const esc = clamp(Math.max(Number(hit.escalation) || 0, 60) + (retalNuclear ? 30 : r.retaliation?.will_retaliate ? 18 : 8), 0, 100);
+      await supabase.from("conflicts").update({
+        enemy_forces: f,
+        enemy_casualties: Number(hit.enemy_casualties || 0) + Number(r.enemy_casualties || 0),
+        civilian_casualties: Number(hit.civilian_casualties || 0) + Number(r.civilian_casualties || 0),
+        escalation: esc,
+        status: hit.status === "ceasefire" || hit.status === "de-escalated" ? "escalated" : hit.status,
+        summary: String(r.strike_summary || hit.summary || "").slice(0, 600),
+        updated_at: new Date().toISOString(),
+      }).eq("id", hit.id);
+      await supabase.from("conflict_events").insert({
+        campaign_id, conflict_id: hit.id, week, kind: "us",
+        title: `US nuclear strike on ${target}`, description: r.strike_summary, status: "logged",
+      });
+      conflictHit = { id: hit.id, enemy: hit.enemy, escalation: esc };
+    }
+  } catch (e) { console.error("nuke conflict update:", e); }
 
   // Hammer relations for all key actors named, and apply a -8 baseline to every country.
-  const { data: actors } = await supabase.from("world_actors").select("id, country, relation").eq("campaign_id", campaign_id).eq("kind", "country");
+  const { data: actors2 } = await supabase.from("world_actors").select("id, country, relation").eq("campaign_id", campaign_id).eq("kind", "country");
   const reactionMap = new Map((r.leader_reactions || []).map((x: any) => [(x.country || "").toLowerCase(), x.relation_delta]));
-  for (const a of (actors || [])) {
+  for (const a of (actors2 || actors || [])) {
     const delta = (reactionMap.get((a.country || "").toLowerCase()) as number) ?? -8;
     await supabase.from("world_actors").update({
       relation: clamp((a.relation || 50) + delta, 0, 100),
@@ -5095,7 +5131,7 @@ Active conflicts: ${JSON.stringify(((c.active_events || []) as any[]).slice(0, 4
     updated_at: new Date().toISOString(),
   }).eq("id", campaign_id);
 
-  return { ok: true, result: r, new_conflict_id: newConflictId };
+  return { ok: true, result: r, new_conflict_id: newConflictId, conflict_hit: conflictHit, approval_after: newApproval };
 }
 
 
