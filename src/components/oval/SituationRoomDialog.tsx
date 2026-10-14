@@ -1099,6 +1099,7 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
   const [terms, setTerms] = useState("");
   const [busy, setBusy] = useState(false);
   const [nukeBusy, setNukeBusy] = useState(false);
+  const [strikeReport, setStrikeReport] = useState<any>(null);
 
   const [commit, setCommit] = useState<Record<string, number>>({});
   useEffect(() => { setCommit({}); }, [actionType, conflict?.id]);
@@ -1139,6 +1140,7 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
       body: {
         action: "nuclear_strike",
         campaign_id: campaign.id,
+        conflict_id: conflict.id,
         target: conflict.enemy,
         target_type: "state",
         justification: justification.trim(),
@@ -1148,7 +1150,7 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
     setNukeBusy(false);
     if (error) return toast.error(error.message);
     if (data?.error) return toast.error(data.error);
-    toast.success("Strike authorized. The world reacts.");
+    setStrikeReport(data);
     onChange();
   };
 
@@ -1269,6 +1271,7 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
       )}
 
       {isLive && <NuclearOption conflict={conflict} mil={mil} nukeBusy={nukeBusy} launchNuke={launchNuke} />}
+      {strikeReport && <StrikeReportDialog report={strikeReport} target={conflict.enemy} onClose={() => setStrikeReport(null)} />}
 
       {isLive && (
         <div className="bg-zinc-900 border border-emerald-700/40 rounded p-3 space-y-2">
@@ -1453,5 +1456,38 @@ function StrategicLauncher({ campaign, conflict, onChange }: any) {
       <Button onClick={() => setOpen(true)} className="w-full bg-amber-600 hover:bg-amber-500 text-black font-bold">Open strategic theater map</Button>
       {open && <StrategicWarDialog campaign={campaign} conflict={conflict} onClose={() => { setOpen(false); onChange?.(); }} />}
     </>
+  );
+}
+
+
+function StrikeReportDialog({ report, target, onClose }: any) {
+  const r = report?.result || {};
+  const fmt = (n: any) => Number(n || 0).toLocaleString();
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-lg bg-zinc-950 border-red-800/60 text-zinc-100">
+        <div className="space-y-3 max-h-[75vh] overflow-y-auto pr-1">
+          <div className="flex items-center gap-2 text-red-400 font-bold uppercase tracking-widest text-sm"><Atom className="w-4 h-4" /> Nuclear strike on {target}</div>
+          <p className="text-sm leading-relaxed">{r.strike_summary}</p>
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="bg-zinc-900 rounded p-2"><div className="text-zinc-500">Enemy casualties</div><div className="font-bold text-red-300">{fmt(r.enemy_casualties)}</div></div>
+            <div className="bg-zinc-900 rounded p-2"><div className="text-zinc-500">Civilian casualties</div><div className="font-bold text-red-300">{fmt(r.civilian_casualties)}</div></div>
+            <div className="bg-zinc-900 rounded p-2"><div className="text-zinc-500">Target destroyed</div><div className="font-bold">{r.target_destroyed ? "Yes" : "Partly"}</div></div>
+            <div className="bg-zinc-900 rounded p-2"><div className="text-zinc-500">Approval change</div><div className="font-bold text-amber-300">{Math.round(Number(r.approval_delta || 0))}</div></div>
+          </div>
+          {r.retaliation && (
+            <div className="bg-zinc-900 border border-red-900/50 rounded p-2 text-xs">
+              <div className="uppercase tracking-widest text-[10px] text-red-400 font-bold">Retaliation: {r.retaliation.will_retaliate ? r.retaliation.retaliation_kind : "none expected"}</div>
+              <p className="mt-1">{r.retaliation.retaliation_summary}</p>
+            </div>
+          )}
+          {(r.leader_reactions || []).slice(0, 4).map((l: any, i: number) => (
+            <div key={i} className="text-xs border-l-2 border-zinc-700 pl-2"><span className="font-bold">{l.country}:</span> <span className="italic text-zinc-400">"{l.quote}"</span></div>
+          ))}
+          {(r.headlines || []).length > 0 && <ul className="text-xs list-disc pl-4 text-zinc-400">{r.headlines.map((h: string, i: number) => <li key={i}>{h}</li>)}</ul>}
+          <Button onClick={onClose} className="w-full">Close</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
