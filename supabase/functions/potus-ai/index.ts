@@ -5050,7 +5050,7 @@ Active conflicts: ${JSON.stringify(((c.active_events || []) as any[]).slice(0, 4
         updated_at: new Date().toISOString(),
       }).eq("id", hit.id);
       await supabase.from("conflict_events").insert({
-        campaign_id, conflict_id: hit.id, week, kind: "us",
+        campaign_id, conflict_id: hit.id, week, kind: "world",
         title: `US nuclear strike on ${target}`, description: r.strike_summary, status: "logged",
       });
       conflictHit = { id: hit.id, enemy: hit.enemy, escalation: esc };
