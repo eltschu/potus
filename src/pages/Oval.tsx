@@ -247,7 +247,7 @@ export default function Oval() {
       // Weekly lobby cycle: recompute standings & apply endorsement/opposition effects.
       try {
         const { data: fresh } = await supabase.from("campaigns").select("*").eq("id", id).maybeSingle();
-        if (fresh && fresh.game_status === "active") {
+        if (fresh && fresh.game_status === "active" && (fresh.mods as any)?.lobbies !== false) {
           const eff = await applyLobbyWeek(fresh);
           if (Math.abs(eff.approvalDelta) > 0.2 || eff.fundsDelta !== 0) {
             const parts: string[] = [];
@@ -399,7 +399,7 @@ export default function Oval() {
               <ActionTile icon={BarChart3} label="Economy & Stats" desc={`GDP, debt, inflation, polling, ${L.legislature.toLowerCase()}.`} onClick={() => setOpenDialog("stats")} />
               <ActionTile icon={Globe} label="Foreign Relations" desc="Chat with world heads of state — every nation." onClick={() => setOpenDialog("foreign")} />
               <ActionTile icon={Globe2} label="United Nations" desc="Sponsor resolutions, vote, brief your UN Ambassador." onClick={() => setOpenDialog("un")} />
-              {lobbiesActiveInEra(campaign.country || "US", campaign.start_year + Math.floor((campaign.current_week - 1) / 52)) && (
+              {mods.lobbies !== false && lobbiesActiveInEra(campaign.country || "US", campaign.start_year + Math.floor((campaign.current_week - 1) / 52)) && (
                 <ActionTile icon={Users2} label="Lobbies & Groups" desc="NRA, unions, tech, faith, oil, greens — see who's backing you." onClick={() => setOpenDialog("lobbies")} highlight />
               )}
               

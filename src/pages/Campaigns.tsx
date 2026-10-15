@@ -58,6 +58,7 @@ type ModFlags = {
   supreme_court?: boolean;
   strategic_mode?: boolean;
   natural_disasters?: boolean;
+  lobbies?: boolean;
   congress_support?: number; // 0 = no presence, 50 = neutral split, 100 = supermajority
 };
 
@@ -267,7 +268,7 @@ export default function Campaigns() {
   const [customScenarioOpen, setCustomScenarioOpen] = useState(false);
   const [startYear, setStartYear] = useState<number>(2026);
   const [presetKey, setPresetKey] = useState<string | null>(null);
-  const [mods, setMods] = useState<ModFlags>({ election_minigame: true });
+  const [mods, setMods] = useState<ModFlags>({ election_minigame: true, lobbies: true });
   const [timeScale, setTimeScale] = useState<"week" | "month">("week");
   const [inheritWars, setInheritWars] = useState(true);
   const [vpName, setVpName] = useState("");
@@ -1200,6 +1201,7 @@ export default function Campaigns() {
               { key: "paranormal", label: "Paranormal", desc: "UFOs, cryptids, occult briefings from Area 51. Weekly weird intel drops. Ultimate only.", emoji: "👽", premium: false, ultimate: true },
               { key: "spy_mode", label: "Spy & Intelligence", desc: "Covert operations, moles, defectors, leaks and foreign coups. Every op carries exposure risk.", emoji: "🕵️", premium: false, ultimate: false },
               { key: "supreme_court", label: "Supreme Court", desc: "Justices retire or die, you nominate replacements, and landmark rulings can strike down your laws.", emoji: "⚖️", premium: false, ultimate: false },
+              { key: "lobbies", label: "Lobbies & Interest Groups", desc: "Unions, industry, faith and advocacy groups track your record. Endorsers lift approval and funds; opponents run attack ads.", emoji: "🤝", premium: false, ultimate: false },
               { key: "natural_disasters", label: "Natural Disasters", desc: "Hurricanes, earthquakes, wildfires and floods strike in season. Declare disasters, deploy troops, visit, and ask Congress for funds.", emoji: "🌪️", premium: false, ultimate: false },
               { key: "strategic_mode", label: "Strategic Mode", desc: "Wars get a regional map with cities. Form armored divisions, air wings and carrier groups and order operations region by region. Ultimate only.", emoji: "🗺️", premium: false, ultimate: true },
               { key: "nsfw_mode", label: "NSFW Mode", desc: "Adult filter off: crude language, sex scandals, drug references, mature humor in news & events. 18+. Ultimate only.", emoji: "🔞", premium: false, ultimate: true },
