@@ -3,7 +3,7 @@ const FILES: Record<string, string> = {
   washington: "Gilbert_Stuart_Williamstown_Portrait_of_George_Washington.jpg",
   lincoln: "Abraham_Lincoln_O-77_matte_collodion_print.jpg",
   tr: "President_Roosevelt_-_Pach_Bros.jpg",
-  wilson: "President_Woodrow_Wilson_(cropped).jpg",
+  wilson: "President_Woodrow_Wilson_portrait_December_2_1912.jpg",
   fdr: "FDR_1944_Color_Portrait.jpg",
   truman: "TRUMAN_58-766-06_(cropped).jpg",
   eisenhower: "Dwight_D._Eisenhower,_official_photo_portrait,_May_29,_1959.jpg",

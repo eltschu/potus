@@ -10,6 +10,7 @@ import { useIsUltimate } from "@/hooks/useIsUltimate";
 import flagUSImg from "@/assets/flag-us.png";
 import flagUKImg from "@/assets/flag-uk.png";
 import eagleFlagImg from "@/assets/pfp-eagle-flag.jpg";
+import { presetPortraitUrl } from "@/lib/portraits";
 import eagleBannerImg from "@/assets/banner-eagle-flag.jpg";
 import { toast } from "sonner";
 
@@ -156,7 +157,10 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
   const initialBannerUrl = campaign?.mods?.potus_banner_url || null;
   const [potusAvatar, setPotusAvatar] = useState<string>(initialPfp);
   const [potusBanner, setPotusBanner] = useState<string>(initialBanner);
-  const [potusAvatarUrlCustom, setPotusAvatarUrlCustom] = useState<string | null>(initialPfpUrl);
+  // Preset real presidents get a locked official portrait that cannot be changed.
+  const lockedPortrait = campaign?.country !== "UK" ? presetPortraitUrl(campaign?.preset_key) : null;
+  const [customAvatarState, setPotusAvatarUrlCustom] = useState<string | null>(initialPfpUrl);
+  const potusAvatarUrlCustom = lockedPortrait || customAvatarState;
   const [potusBannerUrlCustom, setPotusBannerUrlCustom] = useState<string | null>(initialBannerUrl);
   const [customPfpInput, setCustomPfpInput] = useState("");
   const [customBannerInput, setCustomBannerInput] = useState("");
@@ -350,7 +354,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
                 <Avatar handle={viewingHandle} kind={kind} name={fallbackName} size={96}
                   overrideSeed={isMe ? potusAvatar : null}
                   customUrl={isMe ? potusAvatarUrlCustom : null} />
-                {isMe && (
+                {isMe && !lockedPortrait && (
                   <button onClick={() => setPfpPicker(true)}
                     className="absolute bottom-1 right-1 w-7 h-7 rounded-full bg-sky-500 hover:bg-sky-600 border-2 border-black flex items-center justify-center"
                     aria-label="Change profile picture">
