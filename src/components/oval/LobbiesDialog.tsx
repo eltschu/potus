@@ -9,6 +9,7 @@ export function LobbiesDialog({ campaign, onClose }: { campaign: any; onClose: (
   const [rows, setRows] = useState<LobbyRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
+  const [sort, setSort] = useState<"standing" | "trend" | "name">("standing");
   const [filter, setFilter] = useState<"all" | "endorsing" | "opposing" | "neutral">("all");
 
   useEffect(() => {
@@ -31,7 +32,9 @@ export function LobbiesDialog({ campaign, onClose }: { campaign: any; onClose: (
 
   const filtered = rows
     .filter(r => !q || r.name.toLowerCase().includes(q.toLowerCase()))
-    .filter(r => filter === "all" || r.stance === filter);
+    .filter(r => filter === "all" || r.stance === filter)
+    .sort((a, b) => sort === "name" ? a.name.localeCompare(b.name) : sort === "trend" ? trendOf(b) - trendOf(a) : b.standing - a.standing);
+  const impact = rows.reduce((n, r) => n + (typeof r.last_effect?.approval === "number" ? r.last_effect.approval : 0), 0);
 
   const summary = {
     endorsing: rows.filter(r => r.stance === "endorsing").length,
@@ -61,6 +64,7 @@ export function LobbiesDialog({ campaign, onClose }: { campaign: any; onClose: (
             <Chip icon={ThumbsUp} label="Endorsing" value={summary.endorsing} tone="good" />
             <Chip icon={Minus} label="Neutral" value={summary.neutral} />
             <Chip icon={ThumbsDown} label="Opposing" value={summary.opposing} tone="bad" />
+            <Chip icon={impact >= 0 ? TrendingUp : TrendingDown} label="Net approval last turn" value={`${impact >= 0 ? "+" : ""}${impact.toFixed(2)}`} tone={impact > 0.05 ? "good" : impact < -0.05 ? "bad" : undefined} />
           </div>
         </div>
 
@@ -77,6 +81,12 @@ export function LobbiesDialog({ campaign, onClose }: { campaign: any; onClose: (
                   {f}
                 </button>
               ))}
+              <select aria-label="Sort lobbies" value={sort} onChange={e => setSort(e.target.value as any)}
+                className="ml-auto text-xs h-7 rounded-md border border-border bg-background px-2">
+                <option value="standing">Sort: standing</option>
+                <option value="trend">Sort: biggest movers</option>
+                <option value="name">Sort: name</option>
+              </select>
             </div>
           </div>
 
@@ -113,7 +123,16 @@ function Chip({ icon: Icon, label, value, tone }: any) {
   );
 }
 
+const AXIS: Record<string, [string, string]> = {
+  econ: ["Wants more public spending", "Wants lower taxes and spending"], biz: ["Wary of big business", "Pro-business"],
+  labor: ["Management side", "Pro-union"], social: ["Socially progressive", "Socially conservative"],
+  religion: ["Secular", "Faith-driven"], guns: ["Gun control", "Gun rights"], immig: ["Restrict immigration", "Open to immigration"],
+  foreign: ["Restraint abroad", "Assertive abroad"], green: ["Fossil-fuel friendly", "Climate action"],
+};
+function trendOf(r: LobbyRow) { const h = r.history || []; return h.length > 1 ? h[h.length - 1].standing - h[h.length - 2].standing : 0; }
+
 function LobbyCard({ row, idx }: { row: LobbyRow; idx: number }) {
+  const [open, setOpen] = useState(false);
   const last = row.history?.[row.history.length - 1];
   const prev = row.history?.[row.history.length - 2];
   const trend = last && prev ? last.standing - prev.standing : 0;
@@ -148,6 +167,31 @@ function LobbyCard({ row, idx }: { row: LobbyRow; idx: number }) {
       <div className="mt-2 h-1.5 rounded-full bg-muted overflow-hidden">
         <div className={`h-full ${barColor} transition-all duration-500`} style={{ width: `${s}%` }} />
       </div>
+      <button onClick={() => setOpen(o => !o)} className="mt-2 text-[11px] font-semibold text-accent hover:underline" aria-expanded={open}>
+        {open ? "Hide dossier" : "Open policy dossier"}
+      </button>
+      {open && (
+        <div className="mt-2 grid gap-3 sm:grid-cols-2 text-xs">
+          <div>
+            <div className="uppercase tracking-wider text-[10px] text-muted-foreground mb-1">What they care about</div>
+            <ul className="space-y-0.5">
+              {Object.entries(row.ideology || {}).filter(([, v]) => typeof v === "number" && Math.abs(v as number) >= 0.2)
+                .sort((a, b) => Math.abs(b[1] as number) - Math.abs(a[1] as number))
+                .map(([k, v]) => <li key={k}>{(AXIS[k] || [k, k])[(v as number) > 0 ? 1 : 0]} {Math.abs(v as number) >= 0.7 ? "(strongly)" : ""}</li>)}
+            </ul>
+          </div>
+          <div>
+            <div className="uppercase tracking-wider text-[10px] text-muted-foreground mb-1">Standing history</div>
+            {(row.history || []).length < 2 ? <p className="text-muted-foreground italic">Not enough turns recorded yet.</p> : (
+              <div className="flex items-end gap-0.5 h-12" aria-label="Standing over recent turns">
+                {row.history.slice(-16).map((h, n) => (
+                  <div key={n} title={`Week ${h.week}: ${h.standing}`} className={`flex-1 rounded-sm ${h.stance === "endorsing" ? "bg-success" : h.stance === "opposing" ? "bg-destructive" : "bg-muted-foreground/50"}`} style={{ height: `${Math.max(6, h.standing)}%` }} />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
       {row.last_effect?.note && (
         <div className="mt-2 text-[11px] text-muted-foreground italic">
           Last week: {row.last_effect.note}
