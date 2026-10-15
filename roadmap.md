@@ -1,7 +1,7 @@
 # Current updates
-- [ ] Lock real portraits for preset US presidents across X feed and profiles.
-- [ ] Expand approval maps to a vivid seven-band palette.
-- [ ] Make lobbies an optional mod, retaining existing careers, and add policy dossiers, standing history, sorting and impact totals.
+- [x] Lock real portraits for preset US presidents across X feed and profiles.
+- [x] Expand approval maps to a vivid seven-band palette.
+- [x] Make lobbies an optional mod, retaining existing careers, and add policy dossiers, standing history, sorting and impact totals.
 - [ ] Verify requested flows and automated checks.
 
 # Setup, pace, cabinet loyalty and space
