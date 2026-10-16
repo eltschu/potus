@@ -505,11 +505,21 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
 
   // Prefer the user's own Gemini key; fall back to the built-in AI on any failure.
   if (Deno.env.get("GOOGLE_API_KEY")) {
+    let gText = "";
     try {
-      const gText = await streamGemini(chatMessages, structured, limit);
+      gText = await streamGemini(chatMessages, structured, limit);
       if (!structured) return gText;
       return parseJsonContent(gText);
-    } catch (e) { console.log("Gemini failed, falling back to built-in AI:", String((e as any)?.message || e).slice(0, 200)); }
+    } catch (e) {
+      // Bad JSON from Gemini: repair once on Gemini before spending built-in credits.
+      if (structured && gText) {
+        try {
+          const fixed = await streamGemini([...chatMessages, { role: "assistant", content: gText.slice(0, 4000) }, { role: "user", content: "That was not valid JSON. Return the complete answer again as ONE valid JSON object only." }], true, limit);
+          return parseJsonContent(fixed);
+        } catch { /* fall through */ }
+      }
+      console.log("Gemini failed, falling back to built-in AI:", String((e as any)?.message || e).slice(0, 200));
+    }
   }
 
   const text = await streamResponses(body);
