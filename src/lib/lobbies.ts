@@ -360,6 +360,7 @@ export async function loadOrSeedLobbies(campaign: any): Promise<LobbyRow[]> {
 export async function applyLobbyWeek(campaign: any): Promise<{ approvalDelta: number; fundsDelta: number; details: Array<{ name: string; note: string; standing: number; stance: string }> }> {
   const lobbies = await loadOrSeedLobbies(campaign);
   if (lobbies.length === 0) return { approvalDelta: 0, fundsDelta: 0, details: [] };
+  const requestNotes = await resolveRequests(campaign);
   const year = campaign.start_year + Math.floor((campaign.current_week - 1) / 52);
   const defs = new Map(lobbiesFor(campaign.country || "US", year).map(d => [d.key, d]));
   const week = campaign.current_week;
