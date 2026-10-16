@@ -13,15 +13,19 @@ export function LobbiesDialog({ campaign, onClose }: { campaign: any; onClose: (
   const [sort, setSort] = useState<"standing" | "trend" | "name">("standing");
   const [filter, setFilter] = useState<"all" | "endorsing" | "opposing" | "neutral">("all");
 
+  const [defs, setDefs] = useState<Map<string, LobbyDef>>(new Map());
+  const [requests, setRequests] = useState<LobbyRequest[]>(requestsFor(campaign));
+
   useEffect(() => {
     (async () => {
       setLoading(true);
       const r = await loadOrSeedLobbies(campaign);
       // Live-recompute so the dialog always shows current standing even if week hasn't ticked.
       const year = campaign.start_year + Math.floor((campaign.current_week - 1) / 52);
-      const defs = new Map(lobbiesFor(campaign.country || "US", year).map(d => [d.key, d]));
+      const defMap = new Map(lobbiesFor(campaign.country || "US", year).map(d => [d.key, d]));
+      setDefs(defMap);
       const live = r.map(row => {
-        const d = defs.get(row.key);
+        const d = defMap.get(row.key);
         if (!d) return row;
         const s = computeStanding(d, campaign);
         return { ...row, standing: s, stance: stanceFor(s) };
