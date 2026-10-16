@@ -203,6 +203,39 @@ function LobbyCard({ row, idx, campaign, def, request, onOffered }: { row: Lobby
           </div>
         </div>
       )}
+      {def && (
+        <div className="mt-2">
+          {request?.status === "active" ? (
+            <div className="flex items-start gap-2 p-2 rounded-md bg-accent/10 border border-accent/30 text-xs">
+              <Clock className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <span className="font-semibold">Their request:</span> {request.text}
+                <span className="text-muted-foreground"> — deliver by week {request.deadline_week}.</span>
+              </div>
+            </div>
+          ) : request?.status === "fulfilled" ? (
+            <div className="flex items-center gap-1.5 text-[11px] text-emerald-500">
+              <CheckCircle2 className="w-3.5 h-3.5" /> You came through for them. They remember.
+            </div>
+          ) : request?.status === "expired" ? (
+            <div className="flex items-center gap-1.5 text-[11px] text-rose-500">
+              <XCircle className="w-3.5 h-3.5" /> You let their request lapse. They remember that too.
+            </div>
+          ) : row.standing < 80 ? (
+            <Button size="sm" variant="outline" disabled={offering}
+              className="h-7 text-[11px] gap-1.5 border-accent/40 hover:bg-accent/10"
+              onClick={async () => {
+                setOffering(true);
+                const req = await offerFavor(campaign, def);
+                if (req) onOffered(req);
+                setOffering(false);
+              }}>
+              {offering ? <Loader2 className="w-3 h-3 animate-spin" /> : <Gift className="w-3 h-3" />}
+              Offer a favor
+            </Button>
+          ) : null}
+        </div>
+      )}
       {row.last_effect?.note && (
         <div className="mt-2 text-[11px] text-muted-foreground italic">
           Last week: {row.last_effect.note}
