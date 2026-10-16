@@ -141,8 +141,9 @@ const AXIS: Record<string, [string, string]> = {
 };
 function trendOf(r: LobbyRow) { const h = r.history || []; return h.length > 1 ? h[h.length - 1].standing - h[h.length - 2].standing : 0; }
 
-function LobbyCard({ row, idx }: { row: LobbyRow; idx: number }) {
+function LobbyCard({ row, idx, campaign, def, request, onOffered }: { row: LobbyRow; idx: number; campaign: any; def?: LobbyDef; request?: LobbyRequest; onOffered: (r: LobbyRequest) => void }) {
   const [open, setOpen] = useState(false);
+  const [offering, setOffering] = useState(false);
   const last = row.history?.[row.history.length - 1];
   const prev = row.history?.[row.history.length - 2];
   const trend = last && prev ? last.standing - prev.standing : 0;
