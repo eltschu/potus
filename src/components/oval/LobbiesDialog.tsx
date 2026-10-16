@@ -99,7 +99,12 @@ export function LobbiesDialog({ campaign, onClose }: { campaign: any; onClose: (
             <div className="py-16 text-center text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin inline mr-2" />Reading K Street cables…</div>
           ) : (
             <div className="space-y-2">
-              {filtered.map((r, i) => <LobbyCard key={r.id} row={r} idx={i} />)}
+              {filtered.map((r, i) => (
+                <LobbyCard key={r.id} row={r} idx={i} campaign={campaign} def={defs.get(r.key)}
+                  request={requests.find(x => x.lobby_key === r.key && x.status === "active")
+                    || [...requests].reverse().find(x => x.lobby_key === r.key)}
+                  onOffered={(req) => setRequests(prev => [...prev, req])} />
+              ))}
               {filtered.length === 0 && <p className="text-sm text-muted-foreground italic text-center py-6">No lobbies match.</p>}
             </div>
           )}
