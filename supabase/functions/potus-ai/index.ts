@@ -389,6 +389,10 @@ class HttpError extends Error {
 const LOVABLE_MODEL = "openai/gpt-6-astra";
 const LOVABLE_RESPONSES_URL = "https://ai.gateway.lovable.dev/v1/responses";
 
+function getGeminiKey(): string | undefined {
+  return Deno.env.get("GEMINI_API_KEY") || Deno.env.get("GOOGLE_API_KEY");
+}
+
 // Per-request memory block injected into every AI call (set by dispatcher).
 function currentMemory(): string { return (localeStore.getStore() as any)?.memory || ""; }
 
@@ -444,7 +448,8 @@ async function streamResponses(body: any): Promise<string> {
 
 const GEMINI_MODEL = "gemini-2.5-flash";
 async function streamGemini(msgs: any[], structured: boolean, limit: number): Promise<string> {
-  const key = Deno.env.get("GOOGLE_API_KEY")!;
+  const key = getGeminiKey();
+  if (!key) throw new Error("Gemini API key is not configured.");
   const system = msgs.filter((m: any) => m.role === "system").map((m: any) => m.content).join("\n\n");
   const contents = msgs.filter((m: any) => m.role !== "system").map((m: any) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: String(m.content) }] }));
   if (!contents.length) contents.push({ role: "user", parts: [{ text: "Proceed." }] });
@@ -503,15 +508,13 @@ async function callAI(messages: any[], opts: { json?: boolean; tool?: any; fast?
   };
   if (structured) body.text = { format: { type: "json_object" } };
 
-  // Prefer the user's own Gemini key; fall back to the built-in AI on any failure.
-  if (Deno.env.get("GOOGLE_API_KEY")) {
+  if (getGeminiKey()) {
     let gText = "";
     try {
       gText = await streamGemini(chatMessages, structured, limit);
       if (!structured) return gText;
       return parseJsonContent(gText);
     } catch (e) {
-      // Bad JSON from Gemini: repair once on Gemini before spending built-in credits.
       if (structured && gText) {
         try {
           const fixed = await streamGemini([...chatMessages, { role: "assistant", content: gText.slice(0, 4000) }, { role: "user", content: "That was not valid JSON. Return the complete answer again as ONE valid JSON object only." }], true, limit);
