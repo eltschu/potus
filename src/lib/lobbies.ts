@@ -196,7 +196,113 @@ export function computeStanding(def: LobbyDef, campaign: any): number {
   // approval halo: everyone likes winners slightly more
   base += ((campaign.approval ?? 50) - 50) * 0.1;
 
+  // favors granted / promises broken shift standing durably
+  base += Number(campaign?.mods?.lobby_standing_adjust?.[def.key] ?? 0);
+
   return Math.round(Math.max(0, Math.min(100, base)));
+}
+
+// ─── Favors & requests ──────────────────────────────────
+// The player offers a favor; the lobby answers with a concrete request tied to
+// its ideology. Fulfilling it (a matching decision/statement before the
+// deadline) durably raises standing; letting it expire costs standing.
+export type LobbyRequest = {
+  id: string;
+  lobby_key: string;
+  lobby_name: string;
+  text: string;
+  keywords: string[];
+  offered_week: number;
+  deadline_week: number;
+  status: "active" | "fulfilled" | "expired";
+};
+
+const REQUEST_TEMPLATES: Record<string, { text: string; keywords: string[] }> = {
+  econ:    { text: "Take a public stand for lower taxes and free enterprise", keywords: ["tax", "deregulat", "business", "free market", "enterprise"] },
+  social:  { text: "Speak out publicly on the moral issues we care about", keywords: ["family", "faith", "values", "tradition", "moral"] },
+  foreign: { text: "Commit to a stronger national defense", keywords: ["defense", "military", "troops", "security", "armed forces"] },
+  climate: { text: "Announce action on climate and the environment", keywords: ["climate", "environment", "clean energy", "green", "emissions"] },
+  guns:    { text: "Publicly defend the Second Amendment", keywords: ["gun", "second amendment", "2a", "firearm"] },
+  immig:   { text: "Address immigration policy in a statement", keywords: ["immigra", "border", "visa", "asylum"] },
+  labor:   { text: "Stand with working people and organized labor", keywords: ["union", "worker", "labor", "wages", "strike"] },
+  biz:     { text: "Signal support for American industry", keywords: ["industry", "jobs", "manufactur", "business", "growth"] },
+};
+
+function dominantAxis(def: LobbyDef): string {
+  let best = "econ", bestW = 0;
+  for (const [k, v] of Object.entries(def.ideology)) {
+    const w = Math.abs(Number(v) || 0);
+    if (w > bestW && REQUEST_TEMPLATES[k]) { best = k; bestW = w; }
+  }
+  return best;
+}
+
+export function requestsFor(campaign: any): LobbyRequest[] {
+  return Array.isArray(campaign?.mods?.lobby_requests) ? campaign.mods.lobby_requests : [];
+}
+
+export function activeRequestFor(campaign: any, lobbyKey: string): LobbyRequest | null {
+  return requestsFor(campaign).find(r => r.lobby_key === lobbyKey && r.status === "active") || null;
+}
+
+// Creates a request for a lobby and persists it in campaign mods.
+export async function offerFavor(campaign: any, def: LobbyDef): Promise<LobbyRequest | null> {
+  if (activeRequestFor(campaign, def.key)) return null;
+  const t = REQUEST_TEMPLATES[dominantAxis(def)];
+  const req: LobbyRequest = {
+    id: `${def.key}-${campaign.current_week}`,
+    lobby_key: def.key,
+    lobby_name: def.name,
+    text: t.text,
+    keywords: t.keywords,
+    offered_week: campaign.current_week,
+    deadline_week: campaign.current_week + 4,
+    status: "active",
+  };
+  const mods = { ...(campaign.mods || {}), lobby_requests: [...requestsFor(campaign), req] };
+  await supabase.from("campaigns").update({ mods } as any).eq("id", campaign.id);
+  campaign.mods = mods;
+  return req;
+}
+
+// Resolves active requests against this week's decisions. Returns notes for the recap.
+async function resolveRequests(campaign: any): Promise<string[]> {
+  const reqs = requestsFor(campaign);
+  const active = reqs.filter(r => r.status === "active");
+  if (!active.length) return [];
+
+  const { data: decisions } = await supabase.from("decisions")
+    .select("title, details, week")
+    .eq("campaign_id", campaign.id)
+    .gte("week", Math.min(...active.map(r => r.offered_week)));
+  const hay = (decisions || []).map((d: any) => `${d.title} ${d.details || ""}`.toLowerCase());
+
+  const notes: string[] = [];
+  const adjust = { ...(campaign.mods?.lobby_standing_adjust || {}) };
+  let changed = false;
+
+  for (const r of reqs) {
+    if (r.status !== "active") continue;
+    const fulfilled = r.keywords.some(k => hay.some(h => h.includes(k)));
+    if (fulfilled) {
+      r.status = "fulfilled";
+      adjust[r.lobby_key] = (adjust[r.lobby_key] || 0) + 12;
+      notes.push(`${r.lobby_name}: you delivered on their request — standing up.`);
+      changed = true;
+    } else if (campaign.current_week > r.deadline_week) {
+      r.status = "expired";
+      adjust[r.lobby_key] = (adjust[r.lobby_key] || 0) - 8;
+      notes.push(`${r.lobby_name}: you never came through — they feel burned.`);
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    const mods = { ...(campaign.mods || {}), lobby_requests: reqs, lobby_standing_adjust: adjust };
+    await supabase.from("campaigns").update({ mods } as any).eq("id", campaign.id);
+    campaign.mods = mods;
+  }
+  return notes;
 }
 
 export function stanceFor(standing: number): "endorsing" | "opposing" | "neutral" {
@@ -254,6 +360,7 @@ export async function loadOrSeedLobbies(campaign: any): Promise<LobbyRow[]> {
 export async function applyLobbyWeek(campaign: any): Promise<{ approvalDelta: number; fundsDelta: number; details: Array<{ name: string; note: string; standing: number; stance: string }> }> {
   const lobbies = await loadOrSeedLobbies(campaign);
   if (lobbies.length === 0) return { approvalDelta: 0, fundsDelta: 0, details: [] };
+  const requestNotes = await resolveRequests(campaign);
   const year = campaign.start_year + Math.floor((campaign.current_week - 1) / 52);
   const defs = new Map(lobbiesFor(campaign.country || "US", year).map(d => [d.key, d]));
   const week = campaign.current_week;
@@ -291,6 +398,10 @@ export async function applyLobbyWeek(campaign: any): Promise<{ approvalDelta: nu
   // Cap aggregate impact
   approvalDelta = Math.max(-3, Math.min(3, approvalDelta));
   fundsDelta = Math.max(-500_000, Math.min(500_000, fundsDelta));
+
+  for (const note of requestNotes) {
+    details.push({ name: "Favors", note, standing: 0, stance: "neutral" });
+  }
 
   await Promise.all(updates);
 

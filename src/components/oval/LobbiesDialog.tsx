@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, ThumbsUp, ThumbsDown, Minus, Handshake, Search, TrendingUp, TrendingDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Loader2, ThumbsUp, ThumbsDown, Minus, Handshake, Search, TrendingUp, TrendingDown, Gift, Clock, CheckCircle2, XCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { loadOrSeedLobbies, computeStanding, stanceFor, lobbiesFor, type LobbyRow } from "@/lib/lobbies";
+import { loadOrSeedLobbies, computeStanding, stanceFor, lobbiesFor, offerFavor, requestsFor, type LobbyRow, type LobbyDef, type LobbyRequest } from "@/lib/lobbies";
 
 export function LobbiesDialog({ campaign, onClose }: { campaign: any; onClose: () => void }) {
   const [rows, setRows] = useState<LobbyRow[]>([]);
@@ -12,15 +13,19 @@ export function LobbiesDialog({ campaign, onClose }: { campaign: any; onClose: (
   const [sort, setSort] = useState<"standing" | "trend" | "name">("standing");
   const [filter, setFilter] = useState<"all" | "endorsing" | "opposing" | "neutral">("all");
 
+  const [defs, setDefs] = useState<Map<string, LobbyDef>>(new Map());
+  const [requests, setRequests] = useState<LobbyRequest[]>(requestsFor(campaign));
+
   useEffect(() => {
     (async () => {
       setLoading(true);
       const r = await loadOrSeedLobbies(campaign);
       // Live-recompute so the dialog always shows current standing even if week hasn't ticked.
       const year = campaign.start_year + Math.floor((campaign.current_week - 1) / 52);
-      const defs = new Map(lobbiesFor(campaign.country || "US", year).map(d => [d.key, d]));
+      const defMap = new Map(lobbiesFor(campaign.country || "US", year).map(d => [d.key, d]));
+      setDefs(defMap);
       const live = r.map(row => {
-        const d = defs.get(row.key);
+        const d = defMap.get(row.key);
         if (!d) return row;
         const s = computeStanding(d, campaign);
         return { ...row, standing: s, stance: stanceFor(s) };
@@ -94,7 +99,12 @@ export function LobbiesDialog({ campaign, onClose }: { campaign: any; onClose: (
             <div className="py-16 text-center text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin inline mr-2" />Reading K Street cables…</div>
           ) : (
             <div className="space-y-2">
-              {filtered.map((r, i) => <LobbyCard key={r.id} row={r} idx={i} />)}
+              {filtered.map((r, i) => (
+                <LobbyCard key={r.id} row={r} idx={i} campaign={campaign} def={defs.get(r.key)}
+                  request={requests.find(x => x.lobby_key === r.key && x.status === "active")
+                    || [...requests].reverse().find(x => x.lobby_key === r.key)}
+                  onOffered={(req) => setRequests(prev => [...prev, req])} />
+              ))}
               {filtered.length === 0 && <p className="text-sm text-muted-foreground italic text-center py-6">No lobbies match.</p>}
             </div>
           )}
@@ -131,8 +141,9 @@ const AXIS: Record<string, [string, string]> = {
 };
 function trendOf(r: LobbyRow) { const h = r.history || []; return h.length > 1 ? h[h.length - 1].standing - h[h.length - 2].standing : 0; }
 
-function LobbyCard({ row, idx }: { row: LobbyRow; idx: number }) {
+function LobbyCard({ row, idx, campaign, def, request, onOffered }: { row: LobbyRow; idx: number; campaign: any; def?: LobbyDef; request?: LobbyRequest; onOffered: (r: LobbyRequest) => void }) {
   const [open, setOpen] = useState(false);
+  const [offering, setOffering] = useState(false);
   const last = row.history?.[row.history.length - 1];
   const prev = row.history?.[row.history.length - 2];
   const trend = last && prev ? last.standing - prev.standing : 0;
@@ -190,6 +201,39 @@ function LobbyCard({ row, idx }: { row: LobbyRow; idx: number }) {
               </div>
             )}
           </div>
+        </div>
+      )}
+      {def && (
+        <div className="mt-2">
+          {request?.status === "active" ? (
+            <div className="flex items-start gap-2 p-2 rounded-md bg-accent/10 border border-accent/30 text-xs">
+              <Clock className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <span className="font-semibold">Their request:</span> {request.text}
+                <span className="text-muted-foreground"> — deliver by week {request.deadline_week}.</span>
+              </div>
+            </div>
+          ) : request?.status === "fulfilled" ? (
+            <div className="flex items-center gap-1.5 text-[11px] text-emerald-500">
+              <CheckCircle2 className="w-3.5 h-3.5" /> You came through for them. They remember.
+            </div>
+          ) : request?.status === "expired" ? (
+            <div className="flex items-center gap-1.5 text-[11px] text-rose-500">
+              <XCircle className="w-3.5 h-3.5" /> You let their request lapse. They remember that too.
+            </div>
+          ) : row.standing < 80 ? (
+            <Button size="sm" variant="outline" disabled={offering}
+              className="h-7 text-[11px] gap-1.5 border-accent/40 hover:bg-accent/10"
+              onClick={async () => {
+                setOffering(true);
+                const req = await offerFavor(campaign, def);
+                if (req) onOffered(req);
+                setOffering(false);
+              }}>
+              {offering ? <Loader2 className="w-3 h-3 animate-spin" /> : <Gift className="w-3 h-3" />}
+              Offer a favor
+            </Button>
+          ) : null}
         </div>
       )}
       {row.last_effect?.note && (
