@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { invokeAI } from '@/lib/aiClient';
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -34,9 +35,7 @@ export const Af1MeetingDialog = ({ campaign, actorId, mode, onClose }: any) => {
       const homeVenue = isUK ? "10 Downing Street" : "the White House";
       const aircraft = isUK ? "RAF Voyager" : "AF1";
       const prefix = mode === "visit" ? `[${aircraft} BILATERAL — ${leader} visiting your country] ` : `[${aircraft} BILATERAL — meeting at ${homeVenue}] `;
-      const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: "world_chat", campaign_id: campaign.id, actor_id: actorId, message: prefix + text },
-      });
+      const { data, error } = await invokeAI({ action: "world_chat", campaign_id: campaign.id, actor_id: actorId, message: prefix + text });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       setMsgs(m => [...m, { id: crypto.randomUUID(), role: "assistant", content: data.reply }]);

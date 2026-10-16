@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { invokeAI } from '@/lib/aiClient';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -36,9 +37,7 @@ export function PMQsDialog({ campaign, onClose, onChange }: { campaign: any; onC
     (async () => {
       setLoading(true);
       try {
-        const { data, error } = await supabase.functions.invoke("potus-ai", {
-          body: { action: "uk_pmqs", campaign_id: campaign.id },
-        });
+        const { data, error } = await invokeAI({ action: "uk_pmqs", campaign_id: campaign.id });
         if (error) throw error;
         const qs: PMQuestion[] = data?.session?.questions || [];
         setQuestions(qs);
@@ -58,9 +57,7 @@ export function PMQsDialog({ campaign, onClose, onChange }: { campaign: any; onC
     if (!allPicked) return;
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: "uk_pmqs_answer", campaign_id: campaign.id, answers: picked },
-      });
+      const { data, error } = await invokeAI({ action: "uk_pmqs_answer", campaign_id: campaign.id, answers: picked });
       if (error) throw error;
       setDone({
         approval_delta: data?.approval_delta || 0,

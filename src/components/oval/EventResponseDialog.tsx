@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { invokeAI } from '@/lib/aiClient';
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -39,9 +40,7 @@ export const EventResponseDialog = ({ campaign, event, onClose }: any) => {
   const submit = async () => {
     if (!text.trim()) return;
     setBusy(true);
-    const { error } = await supabase.functions.invoke("potus-ai", {
-      body: { action: "event_response", campaign_id: campaign.id, event_title: event.title, response_text: text },
-    });
+    const { error } = await invokeAI({ action: "event_response", campaign_id: campaign.id, event_title: event.title, response_text: text });
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Order transmitted. Field response next tick.");

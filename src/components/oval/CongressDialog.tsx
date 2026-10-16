@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { invokeAI } from '@/lib/aiClient';
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -57,9 +58,7 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
   const generateBills = async () => {
     setGenBusy(true);
     try {
-      const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: "congress_generate_bills", campaign_id: campaign.id },
-      });
+      const { data, error } = await invokeAI({ action: "congress_generate_bills", campaign_id: campaign.id });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       await loadBills();
@@ -72,9 +71,7 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
   const signOrVeto = async (billId: string, sign: boolean) => {
     setBillBusy(billId);
     try {
-      const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: sign ? "congress_sign_bill" : "congress_veto_bill", campaign_id: campaign.id, bill_id: billId },
-      });
+      const { data, error } = await invokeAI({ action: sign ? "congress_sign_bill" : "congress_veto_bill", campaign_id: campaign.id, bill_id: billId });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       await loadBills();
@@ -94,9 +91,7 @@ export const CongressDialog = ({ campaign, onClose, onChange }: any) => {
     if (!address.trim()) return;
     setBusy(true);
     try {
-      const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: "sotu", campaign_id: campaign.id, address },
-      });
+      const { data, error } = await invokeAI({ action: "sotu", campaign_id: campaign.id, address });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       setLastSotu(data.result);
@@ -545,9 +540,7 @@ export function PartyWhipPanel({ campaign, onChange }: { campaign: any; onChange
       if (!supermajority) { toast.error("You lack the 2/3 supermajority in both chambers. The motion would die on the floor."); return; }
       setBusy(true);
       try {
-        const { data, error } = await supabase.functions.invoke("potus-ai", {
-          body: { action: "congress_repeal_term_limits", campaign_id: campaign.id, motivation: mot },
-        });
+        const { data, error } = await invokeAI({ action: "congress_repeal_term_limits", campaign_id: campaign.id, motivation: mot });
         if (error) throw error;
         if (data?.error) throw new Error(data.error);
         if (data.status === "ratified") toast.success("22nd Amendment REPEALED — term limits no longer apply.");
@@ -564,7 +557,7 @@ export function PartyWhipPanel({ campaign, onChange }: { campaign: any; onChange
       if (makeDept && deptName.trim()) {
         body.create_department = { name: deptName.trim(), role_title: deptRole.trim() || `Secretary of ${deptName.trim()}`, mission: deptMission.trim() };
       }
-      const { data, error } = await supabase.functions.invoke("potus-ai", { body });
+      const { data, error } = await invokeAI(body);
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       if (!data.ok) toast.error(data.reason || "Caucus declined to draft.");

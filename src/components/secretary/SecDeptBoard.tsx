@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { invokeAI } from '@/lib/aiClient';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -194,9 +195,7 @@ function ActionMenuDialog({ campaign, dept, menu, onClose }: any) {
   const fetchOptions = async () => {
     setLoading(true); setOptions([]); setResult(null);
     try {
-      const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: "dept_action_options", campaign_id: campaign.id, menu },
-      });
+      const { data, error } = await invokeAI({ action: "dept_action_options", campaign_id: campaign.id, menu });
       if (error || data?.error) throw new Error(error?.message || data.error);
       setOptions(data.options || []);
     } catch (e: any) { toast.error(e.message); }
@@ -208,9 +207,7 @@ function ActionMenuDialog({ campaign, dept, menu, onClose }: any) {
   const execute = async (i: number) => {
     setExecuting(i);
     try {
-      const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: "dept_action_execute", campaign_id: campaign.id, menu, option: options[i] },
-      });
+      const { data, error } = await invokeAI({ action: "dept_action_execute", campaign_id: campaign.id, menu, option: options[i] });
       if (error || data?.error) throw new Error(error?.message || data.error);
       setResult({ ...data, chosen: options[i] });
       toast.success("Action executed.");

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { invokeAI } from '@/lib/aiClient';
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -73,9 +74,7 @@ export default function Secretary({ campaign: campaignProp }: { campaign?: any }
   const advanceWeek = async () => {
     setAdvancing(true);
     try {
-      const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: "advance_week", campaign_id: id },
-      });
+      const { data, error } = await invokeAI({ action: "advance_week", campaign_id: id });
       if (error) throw error;
       if (data?.rate_limited) { setRateLimited(true); return; }
       if (data?.error) throw new Error(data.error);
@@ -97,7 +96,7 @@ export default function Secretary({ campaign: campaignProp }: { campaign?: any }
   const prepare = async () => {
     setPreparing(true);
     try {
-      const { data, error } = await supabase.functions.invoke("potus-ai", { body: { action: incomplete ? "seed_secretary_mode" : "prepare_cabinet_agenda", campaign_id: campaign.id, department: campaign.secretary_role, player_name: campaign.player_name } });
+      const { data, error } = await invokeAI({ action: incomplete ? "seed_secretary_mode" : "prepare_cabinet_agenda", campaign_id: campaign.id, department: campaign.secretary_role, player_name: campaign.player_name });
       if (error || data?.error) throw new Error(data?.error || error?.message);
       await load(); toast.success("Administration briefing ready.");
     } catch (e: any) { toast.error(e.message || "Setup could not finish. Please retry."); }

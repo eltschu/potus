@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { invokeAI } from '@/lib/aiClient';
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -86,7 +87,7 @@ export const SpaceAgencyDialog = ({ campaign, onClose }: any) => {
     setChat(m => [...m, { role: "user", content: text, id: crypto.randomUUID() }]);
     try {
       const ctx = `[SPACE AGENCY ${year}] Administrator: ${space.administrator?.name || "(vacant)"}. Budget $${space.budget_b}B, funding coverage ${Math.round(coverage * 100)}%. Programs: ${active.map(m => `${missionDef(m.key)?.label} ${Math.round(m.progress_weeks / missionDef(m.key)!.weeks * 100)}%`).join("; ") || "none"}. Answer realistically for ${year}. Question: ${text}`;
-      const { data, error } = await supabase.functions.invoke("potus-ai", { body: { action: "situation_room_chat", campaign_id: campaign.id, message: ctx } });
+      const { data, error } = await invokeAI({ action: "situation_room_chat", campaign_id: campaign.id, message: ctx });
       if (error) throw error;
       const replies = Array.isArray(data?.replies) ? data.replies : [{ name: space.administrator?.name || "Administrator", content: data?.reply || "Understood, Mr. President." }];
       setChat(m => [...m, ...replies.map((r: any) => ({ role: "assistant", content: r.content, sender_name: r.name, id: crypto.randomUUID() }))]);

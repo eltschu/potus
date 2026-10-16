@@ -1,4 +1,5 @@
 import { GarrisonPanel } from "@/components/oval/GarrisonPanel";
+import { invokeAI } from '@/lib/aiClient';
 import { StrategicWarDialog } from "@/components/oval/StrategicWarDialog";
 import { useEffect, useState, useRef, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -215,9 +216,7 @@ export const SituationRoomDialog = ({ campaign, onClose, secretaryAdvisory, onCh
       sender_name: campaign.president_name, sender_role: "President",
     }]);
     try {
-      const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: "situation_room_chat", campaign_id: campaign.id, message: text },
-      });
+      const { data, error } = await invokeAI({ action: "situation_room_chat", campaign_id: campaign.id, message: text });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       const replies = Array.isArray(data?.replies) ? data.replies : (data?.reply ? [{ name: "Situation Room", role: "Brass", content: data.reply }] : []);
@@ -445,9 +444,7 @@ function SecretStormCongressGate({ campaign, mil, onChange }: any) {
   const execute = async () => {
     setBusy(true);
     try {
-      const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: "storm_congress", campaign_id: campaign.id },
-      });
+      const { data, error } = await invokeAI({ action: "storm_congress", campaign_id: campaign.id });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       toast.error(data?.message || (data?.succeeded ? "Congress has been dissolved." : "The order failed."));
@@ -516,9 +513,7 @@ function NationPanel({ campaign, mil, reports, onChange }: any) {
   const signOrVeto = async (id: string, sign: boolean) => {
     setBusyId(id);
     try {
-      const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: sign ? "congress_sign_bill" : "congress_veto_bill", campaign_id: campaign.id, bill_id: id },
-      });
+      const { data, error } = await invokeAI({ action: sign ? "congress_sign_bill" : "congress_veto_bill", campaign_id: campaign.id, bill_id: id });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       toast.success(sign ? "Bill signed into law." : (data.status === "overridden" ? "Veto overridden by Congress." : "Veto held."));
@@ -532,9 +527,7 @@ function NationPanel({ campaign, mil, reports, onChange }: any) {
     if (!selState) return;
     setBusyId("fed");
     try {
-      const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: "federal_state_action", campaign_id: campaign.id, state: selState.ab, kind },
-      });
+      const { data, error } = await invokeAI({ action: "federal_state_action", campaign_id: campaign.id, state: selState.ab, kind });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       toast.success(`${kind} ordered in ${selState.name}.`);
@@ -788,22 +781,18 @@ function OrdersPanel({ campaign, actors, conflicts, actions, secretaryAdvisory, 
     try {
       const cf = conflictByCountry[target.trim().toLowerCase()];
       if (cf) {
-        const { error } = await supabase.functions.invoke("potus-ai", {
-          body: {
+        const { error } = await invokeAI({
             action: "conflict_order", campaign_id: campaign.id, conflict_id: cf.id,
             action_type: actionType, target: target.trim(), objective,
-          },
-        });
+          });
         if (error) throw error;
         toast.success(secretaryAdvisory ? "Recommendation submitted. No military order issued." : `${actionType} on ${target} logged as war order.`);
       } else {
-        const { error } = await supabase.functions.invoke("potus-ai", {
-          body: {
+        const { error } = await invokeAI({
             action: "military_action", campaign_id: campaign.id,
             action_type: actionType, target: target.trim(), objective,
             intent: "hostile",
-          },
-        });
+          });
         if (error) throw error;
         toast.success(secretaryAdvisory ? "Recommendation submitted. No military order issued." : `${actionType} on ${target} ordered.`);
       }
@@ -920,23 +909,19 @@ function CountryActionDialog({ campaign, actor, conflict, secretaryAdvisory, onC
       const note = buildCommitNote(commit);
       const finalObjective = objective + note;
       if (conflict) {
-        const { error } = await supabase.functions.invoke("potus-ai", {
-          body: {
+        const { error } = await invokeAI({
             action: "conflict_order", campaign_id: campaign.id, conflict_id: conflict.id,
             action_type: actionType, target: actor.country, objective: finalObjective,
             committed_units: commit,
-          },
-        });
+          });
         if (error) throw error;
         toast.success(secretaryAdvisory ? "Recommendation submitted. No forces committed." : `${actionType} on ${actor.country} logged. Resolves next week.`);
       } else {
-        const { error } = await supabase.functions.invoke("potus-ai", {
-          body: {
+        const { error } = await invokeAI({
             action: "military_action", campaign_id: campaign.id,
             action_type: actionType, target: actor.country, objective: finalObjective,
             intent, committed_units: commit,
-          },
-        });
+          });
         if (error) throw error;
         toast.success(
           secretaryAdvisory ? "Recommendation submitted. No forces committed." : intent === "hostile"
@@ -1115,13 +1100,11 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
     if (reqs.length && !reqsMet) { toast.error("Commit the required forces from theater first."); return; }
     setBusy(true);
     const finalObjective = objective + buildCommitNote(commit);
-    const { error } = await supabase.functions.invoke("potus-ai", {
-      body: {
+    const { error } = await invokeAI({
         action: "conflict_order", campaign_id: campaign.id, conflict_id: conflict.id,
         action_type: actionType, target: conflict.enemy, objective: finalObjective,
         committed_units: commit,
-      },
-    });
+      });
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Order logged. Resolves on next week advance.");
@@ -1136,8 +1119,7 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
     );
     if (!justification || !justification.trim()) return;
     setNukeBusy(true);
-    const { data, error } = await supabase.functions.invoke("potus-ai", {
-      body: {
+    const { data, error } = await invokeAI({
         action: "nuclear_strike",
         campaign_id: campaign.id,
         conflict_id: conflict.id,
@@ -1145,8 +1127,7 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
         target_type: "state",
         justification: justification.trim(),
         yield_kt: 150,
-      },
-    });
+      });
     setNukeBusy(false);
     if (error) return toast.error(error.message);
     if (data?.error) return toast.error(data.error);
@@ -1157,9 +1138,7 @@ function ConflictDetail({ conflict, events, campaign, mil, onChange, readOnly }:
   const negotiate = async () => {
     if (!terms.trim()) return;
     setBusy(true);
-    const { data, error } = await supabase.functions.invoke("potus-ai", {
-      body: { action: "conflict_negotiate", campaign_id: campaign.id, conflict_id: conflict.id, terms },
-    });
+    const { data, error } = await invokeAI({ action: "conflict_negotiate", campaign_id: campaign.id, conflict_id: conflict.id, terms });
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success(data?.result?.accepted ? "Terms accepted." : "Terms rejected.");
@@ -1383,9 +1362,7 @@ function DeploymentManager({ conflict, mil, onChange }: any) {
     for (const [k, v] of Object.entries(deltas)) if (v) filtered[k] = v;
     if (!Object.keys(filtered).length) return toast.error("Adjust at least one slot first.");
     setBusy(true);
-    const { error } = await supabase.functions.invoke("potus-ai", {
-      body: { action: "adjust_deployment", campaign_id: conflict.campaign_id, conflict_id: conflict.id, deltas: filtered },
-    });
+    const { error } = await invokeAI({ action: "adjust_deployment", campaign_id: conflict.campaign_id, conflict_id: conflict.id, deltas: filtered });
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Deployment updated. Combat power recalculated for next week.");

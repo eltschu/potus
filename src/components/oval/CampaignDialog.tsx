@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { invokeAI } from '@/lib/aiClient';
 import { ComposableMap, Geographies, Geography } from "react-simple-maps";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -54,16 +55,14 @@ export const CampaignDialog = ({ campaign, onClose, onChange }: any) => {
   useEffect(() => {
     if (staff.length === 0 && !seeding) {
       setSeeding(true);
-      supabase.functions.invoke("potus-ai", { body: { action: "seed_campaign_staff", campaign_id: campaign.id } })
+      invokeAI({ action: "seed_campaign_staff", campaign_id: campaign.id })
         .then(() => { load(); setSeeding(false); onChange?.(); });
     }
   }, [staff.length]);
 
   const appoint = async (id: string) => {
     setBusy(true);
-    const { error } = await supabase.functions.invoke("potus-ai", {
-      body: { action: "appoint_campaign_staff", campaign_id: campaign.id, staff_id: id },
-    });
+    const { error } = await invokeAI({ action: "appoint_campaign_staff", campaign_id: campaign.id, staff_id: id });
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Appointed.");
@@ -74,9 +73,7 @@ export const CampaignDialog = ({ campaign, onClose, onChange }: any) => {
     if (!state) return toast.error("Pick a state on the map first.");
     if (actionType !== "fundraiser" && !message.trim()) return toast.error("Add a message.");
     setBusy(true);
-    const { data, error } = await supabase.functions.invoke("potus-ai", {
-      body: { action: "campaign_action", campaign_id: campaign.id, action_type: actionType, state, message },
-    });
+    const { data, error } = await invokeAI({ action: "campaign_action", campaign_id: campaign.id, action_type: actionType, state, message });
     setBusy(false);
     if (error) return toast.error(error.message);
     if (actionType === "fundraiser" && data?.raised) {

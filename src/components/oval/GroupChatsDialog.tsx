@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { invokeAI } from '@/lib/aiClient';
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -78,7 +79,7 @@ export const GroupChatsDialog = ({ campaign, onClose }: any) => {
       } else {
         body = { action: "cabinet_group_chat", campaign_id: campaign.id, group_chat_id: active.id, message: text };
       }
-      const { data, error } = await supabase.functions.invoke("potus-ai", { body });
+      const { data, error } = await invokeAI(body);
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       for (const r of (data.replies || [])) {

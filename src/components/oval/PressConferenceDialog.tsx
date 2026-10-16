@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { invokeAI } from '@/lib/aiClient';
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -29,9 +30,7 @@ export const PressConferenceDialog = ({ campaign, onClose, onSaved }: any) => {
   // Load questions on mount
   useEffect(() => {
     (async () => {
-      const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: "press_conference_questions", campaign_id: campaign.id },
-      });
+      const { data, error } = await invokeAI({ action: "press_conference_questions", campaign_id: campaign.id });
       if (error || !data?.questions?.length) {
         toast.error("Press corps couldn't assemble. Try again.");
         onClose();
@@ -71,9 +70,7 @@ export const PressConferenceDialog = ({ campaign, onClose, onSaved }: any) => {
 
   const finalize = async (transcript: QA[]) => {
     setPhase("wrapping");
-    const { data, error } = await supabase.functions.invoke("potus-ai", {
-      body: { action: "press_conference_react", campaign_id: campaign.id, transcript },
-    });
+    const { data, error } = await invokeAI({ action: "press_conference_react", campaign_id: campaign.id, transcript });
     if (error || !data) {
       toast.error("Reactions failed to come in.");
       onClose();

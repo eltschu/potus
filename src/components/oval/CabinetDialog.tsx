@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import { invokeAI } from '@/lib/aiClient';
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -60,9 +61,7 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
     const text = gcInput; setGcInput(""); setGcBusy(true);
     setGcMessages(m => [...m, { id: crypto.randomUUID(), role: "user", content: text, sender_name: "President", sender_role: "President", scope: "cabinet_group" }]);
     try {
-      const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: "cabinet_group_chat", campaign_id: campaign.id, message: text },
-      });
+      const { data, error } = await invokeAI({ action: "cabinet_group_chat", campaign_id: campaign.id, message: text });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       for (const r of (data.replies || [])) {
@@ -84,7 +83,7 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
     // missing roles (e.g. SECCOM/SECEDU for older campaigns).
     if (seeding) return;
     setSeeding(true);
-    supabase.functions.invoke("potus-ai", { body: { action: "seed_cabinet", campaign_id: campaign.id } })
+    invokeAI({ action: "seed_cabinet", campaign_id: campaign.id })
       .then(() => { loadMembers(); setSeeding(false); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaign.id]);
@@ -121,9 +120,7 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
     setBusy(true);
     setMessages(m => [...m, { role: "user", content: text, id: crypto.randomUUID() }]);
     try {
-      const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: "cabinet_chat", campaign_id: campaign.id, member_id: active.id, message: text },
-      });
+      const { data, error } = await invokeAI({ action: "cabinet_chat", campaign_id: campaign.id, member_id: active.id, message: text });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       setMessages(m => [...m, { role: "assistant", content: data.reply, id: crypto.randomUUID() }]);
@@ -135,9 +132,7 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
   const openPicker = async (role: string) => {
     setPickerLoading(true);
     setPicker({ role, candidates: [] });
-    const { data, error } = await supabase.functions.invoke("potus-ai", {
-      body: { action: "ensure_pool", campaign_id: campaign.id, role },
-    });
+    const { data, error } = await invokeAI({ action: "ensure_pool", campaign_id: campaign.id, role });
     setPickerLoading(false);
     if (error) { toast.error(error.message); setPicker(null); return; }
     setPicker({ role, candidates: data.candidates || [] });
@@ -145,9 +140,7 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
 
   const pick = async (candId: string) => {
     setBusy(true);
-    const { data, error } = await supabase.functions.invoke("potus-ai", {
-      body: { action: "appoint_from_pool", campaign_id: campaign.id, candidate_id: candId },
-    });
+    const { data, error } = await invokeAI({ action: "appoint_from_pool", campaign_id: campaign.id, candidate_id: candId });
     setBusy(false);
     if (error) return toast.error(error.message);
     if (data && data.confirmed === false) {
@@ -164,9 +157,7 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
 
   const requestVpResignation = async (m: any) => {
     if (!confirm(`Privately ask ${m.name} to resign as Vice President? They may refuse, and word may leak.`)) return;
-    const { error } = await supabase.functions.invoke("potus-ai", {
-      body: { action: "sack", campaign_id: campaign.id, member_id: m.id },
-    });
+    const { error } = await invokeAI({ action: "sack", campaign_id: campaign.id, member_id: m.id });
     if (error) {
       let msg = error.message;
       try { const j = await (error as any).context?.json?.(); if (j?.error) msg = j.error; } catch { /* keep default */ }
@@ -179,9 +170,7 @@ export const CabinetDialog = ({ campaign, onClose, autoOpenSender, onOpenGroupCh
 
   const sack = async (m: any) => {
     if (!confirm(`Sack ${m.name} (${m.role})? You'll need to pick a replacement from the candidate pool.`)) return;
-    const { error } = await supabase.functions.invoke("potus-ai", {
-      body: { action: "sack", campaign_id: campaign.id, member_id: m.id },
-    });
+    const { error } = await invokeAI({ action: "sack", campaign_id: campaign.id, member_id: m.id });
     if (error) return toast.error(error.message);
     toast.success(`${m.name} sacked.`);
     setActive(null); loadMembers();

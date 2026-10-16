@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { invokeAI } from '@/lib/aiClient';
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -170,7 +171,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
   const authorName = campaign.president_name;
 
   const load = async () => {
-    supabase.functions.invoke("potus-ai", { body: { action: "seed_x_users", campaign_id: campaign.id } });
+    invokeAI({ action: "seed_x_users", campaign_id: campaign.id });
     const [{ data: tws }, { data: users }] = await Promise.all([
       supabase.from("tweets").select("*").eq("campaign_id", campaign.id)
         .order("created_at", { ascending: false }).limit(400),
@@ -182,7 +183,7 @@ export const TwitterDialog = ({ campaign, onClose, onChange, secretary }: any) =
   useEffect(() => {
     load();
     // Ambient posts are generated only when X is opened (once per week, server-skipped if present).
-    supabase.functions.invoke("potus-ai", { body: { action: "weekly_ambient_tweets", campaign_id: campaign.id } })
+    invokeAI({ action: "weekly_ambient_tweets", campaign_id: campaign.id })
       .then(({ data }) => { if (data?.ok && !data?.skipped) load(); });
   }, [campaign.id]);
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { invokeAI } from '@/lib/aiClient';
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -73,9 +74,7 @@ export const AddressDialog = ({ campaign, onClose, onChange }: any) => {
       setActiveId(row.id);
       setReplies([]);
       setGenerating(true);
-      supabase.functions.invoke("potus-ai", {
-        body: { action: "tweet_reactions", campaign_id: campaign.id, tweet_id: row.id },
-      }).then(async () => {
+      invokeAI({ action: "tweet_reactions", campaign_id: campaign.id, tweet_id: row.id }).then(async () => {
         await loadReplies(row.id);
         setGenerating(false);
       });

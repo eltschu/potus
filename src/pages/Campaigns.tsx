@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { invokeAI } from '@/lib/aiClient';
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -278,7 +279,7 @@ export default function Campaigns() {
   const [vpLoading, setVpLoading] = useState(false);
   const generateVps = async () => {
     setVpLoading(true); setVpPick(null); setVpName("");
-    const { data, error } = await supabase.functions.invoke("potus-ai", { body: { action: "generate_vp_options", president_name: name, party, home_state: state, start_year: startYear, values_positions: values } });
+    const { data, error } = await invokeAI({ action: "generate_vp_options", president_name: name, party, home_state: state, start_year: startYear, values_positions: values });
     setVpLoading(false);
     if (error || !data?.options?.length) { toast.error("Couldn't draft running mates. Try again."); return; }
     setVpOptions(data.options);
@@ -446,13 +447,11 @@ export default function Campaigns() {
           : isUK
           ? `UK campaign starting in ${startYear}. The player is the Prime Minister of the United Kingdom. World leaders, cabinet pool, relations, military tech and economic baseline MUST match ${startYear} reality (British perspective) — not present day.`
           : `Custom campaign starting in ${startYear}. World leaders, cabinet pool, relations, military tech and economic baseline MUST match ${startYear} reality — not present day.`;
-        supabase.functions.invoke("potus-ai", { body: { action: "seed_cabinet", campaign_id: data.id, archetype, values_positions: values, historical_context: historicalContext, start_year: startYear, preset_key: presetKey, country } });
-        supabase.functions.invoke("potus-ai", { body: { action: "seed_world", campaign_id: data.id, scenario: scenario.key, scenario_label: scenario.label, custom_scenario_prompt: isCustom ? customScenario : undefined, historical_context: historicalContext, start_year: startYear, preset_key: presetKey, country } });
+        invokeAI({ action: "seed_cabinet", campaign_id: data.id, archetype, values_positions: values, historical_context: historicalContext, start_year: startYear, preset_key: presetKey, country });
+        invokeAI({ action: "seed_world", campaign_id: data.id, scenario: scenario.key, scenario_label: scenario.label, custom_scenario_prompt: isCustom ? customScenario : undefined, historical_context: historicalContext, start_year: startYear, preset_key: presetKey, country });
         toast.success(isUK ? `${name} kisses hands at the Palace` : `${name} sworn in as President`);
       } else {
-        const { data: setup, error: setupError } = await supabase.functions.invoke("potus-ai", {
-          body: { action: "seed_secretary_mode", campaign_id: data.id, department: deptKey, player_name: name },
-        });
+        const { data: setup, error: setupError } = await invokeAI({ action: "seed_secretary_mode", campaign_id: data.id, department: deptKey, player_name: name });
         if (setupError || setup?.error) {
           toast.error("Your career was saved, but the administration is not ready. Use Complete administration setup inside your career to retry.");
           navigate(`/oval/${data.id}`);

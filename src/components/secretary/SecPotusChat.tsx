@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { invokeAI } from '@/lib/aiClient';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,9 +39,7 @@ export const SecPotusChat = ({ campaign, onClose }: any) => {
         sender_name: campaign.player_name,
         sender_role: campaign.secretary_role,
       });
-      const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: "potus_chat", campaign_id: campaign.id, message: text },
-      });
+      const { data, error } = await invokeAI({ action: "potus_chat", campaign_id: campaign.id, message: text });
       if (error || data?.error) throw new Error(error?.message || data.error);
       await load();
     } catch (e: any) {

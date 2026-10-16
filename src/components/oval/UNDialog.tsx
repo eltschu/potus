@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import { invokeAI } from '@/lib/aiClient';
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -77,9 +78,7 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
   const propose = async () => {
     if (!propTitle.trim() || !propDesc.trim()) return;
     setBusy(true);
-    const { error } = await supabase.functions.invoke("potus-ai", {
-      body: { action: "un_propose", campaign_id: campaign.id, body: propBody, title: propTitle, description: propDesc },
-    });
+    const { error } = await invokeAI({ action: "un_propose", campaign_id: campaign.id, body: propBody, title: propTitle, description: propDesc });
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Resolution tabled. Voting underway.");
@@ -90,9 +89,7 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
   const castVote = async (vote: string) => {
     if (!activeRes) return;
     setBusy(true);
-    const { error } = await supabase.functions.invoke("potus-ai", {
-      body: { action: "un_vote", resolution_id: activeRes.id, vote },
-    });
+    const { error } = await invokeAI({ action: "un_vote", resolution_id: activeRes.id, vote });
     setBusy(false);
     if (error) return toast.error(error.message);
     const fresh = (await supabase.from("un_resolutions").select("*").eq("id", activeRes.id).single()).data;
@@ -104,9 +101,7 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
 
   const openPicker = async () => {
     setPickerOpen(true); setPickerLoading(true); setCandidates([]);
-    const { data, error } = await supabase.functions.invoke("potus-ai", {
-      body: { action: "ensure_un_pool", campaign_id: campaign.id },
-    });
+    const { data, error } = await invokeAI({ action: "ensure_un_pool", campaign_id: campaign.id });
     setPickerLoading(false);
     if (error) { toast.error(error.message); return; }
     setCandidates(data?.candidates || []);
@@ -114,9 +109,7 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
 
   const pickAmbassador = async (candidateId: string) => {
     setBusy(true);
-    const { error } = await supabase.functions.invoke("potus-ai", {
-      body: { action: "appoint_un_from_pool", campaign_id: campaign.id, candidate_id: candidateId },
-    });
+    const { error } = await invokeAI({ action: "appoint_un_from_pool", campaign_id: campaign.id, candidate_id: candidateId });
     setBusy(false);
     if (error) return toast.error(error.message);
     setPickerOpen(false);
@@ -147,9 +140,7 @@ export const UNDialog = ({ campaign, onClose, onChange }: any) => {
     setMessages(m => [...m, { role: "user", content: text, id: crypto.randomUUID() }]);
     try {
       if (chatOpen === "sg" && sg) {
-        const { data, error } = await supabase.functions.invoke("potus-ai", {
-          body: { action: "world_chat", campaign_id: campaign.id, actor_id: sg.id, message: text },
-        });
+        const { data, error } = await invokeAI({ action: "world_chat", campaign_id: campaign.id, actor_id: sg.id, message: text });
         if (error) throw error;
         if (data?.error) throw new Error(data.error);
         setMessages(m => [...m, { role: "assistant", content: data.reply, id: crypto.randomUUID() }]);

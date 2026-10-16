@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { invokeAI } from '@/lib/aiClient';
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -25,9 +26,7 @@ export const SignLawDialog = ({ campaign, onClose, onChange }: any) => {
     if (!bill) return;
     setBusy(true);
     try {
-      const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: sign ? "congress_sign_bill" : "congress_veto_bill", campaign_id: campaign.id, bill_id: bill.id },
-      });
+      const { data, error } = await invokeAI({ action: sign ? "congress_sign_bill" : "congress_veto_bill", campaign_id: campaign.id, bill_id: bill.id });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       if (sign) toast.success("Signed into law.");

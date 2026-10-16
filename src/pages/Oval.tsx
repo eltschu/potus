@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { invokeAI } from '@/lib/aiClient';
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -196,9 +197,7 @@ export default function Oval() {
         toast.info(`Fast-forwarded ${n - 1} week${n - 1 === 1 ? "" : "s"} — simulating final week now…`);
       }
       const pre = await resolvePreRound();
-      const { data, error } = await supabase.functions.invoke("potus-ai", {
-        body: { action: "advance_week", campaign_id: id, extra_context: buildRoundContext(pre?.fresh || campaign, pre?.enemies) },
-      });
+      const { data, error } = await invokeAI({ action: "advance_week", campaign_id: id, extra_context: buildRoundContext(pre?.fresh || campaign, pre?.enemies) });
       if (error) throw error;
       if (data?.rate_limited) { setRateLimited(true); }
       else if (data?.error) throw new Error(data.error);
