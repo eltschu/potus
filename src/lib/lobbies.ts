@@ -399,6 +399,10 @@ export async function applyLobbyWeek(campaign: any): Promise<{ approvalDelta: nu
   approvalDelta = Math.max(-3, Math.min(3, approvalDelta));
   fundsDelta = Math.max(-500_000, Math.min(500_000, fundsDelta));
 
+  for (const note of requestNotes) {
+    details.push({ name: "Favors", note, standing: 0, stance: "neutral" });
+  }
+
   await Promise.all(updates);
 
   if (Math.abs(approvalDelta) > 0.05 || fundsDelta !== 0) {
