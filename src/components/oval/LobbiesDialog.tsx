@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, ThumbsUp, ThumbsDown, Minus, Handshake, Search, TrendingUp, TrendingDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Loader2, ThumbsUp, ThumbsDown, Minus, Handshake, Search, TrendingUp, TrendingDown, Gift, Clock, CheckCircle2, XCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { loadOrSeedLobbies, computeStanding, stanceFor, lobbiesFor, type LobbyRow } from "@/lib/lobbies";
+import { loadOrSeedLobbies, computeStanding, stanceFor, lobbiesFor, offerFavor, requestsFor, type LobbyRow, type LobbyDef, type LobbyRequest } from "@/lib/lobbies";
 
 export function LobbiesDialog({ campaign, onClose }: { campaign: any; onClose: () => void }) {
   const [rows, setRows] = useState<LobbyRow[]>([]);
