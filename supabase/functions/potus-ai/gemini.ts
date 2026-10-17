@@ -1,5 +1,9 @@
 export function getGeminiApiKeys(): string[] {
-  const env = typeof Deno !== "undefined" && Deno.env ? Deno.env : (globalThis as any).process?.env ?? {};
+  const runtime = globalThis as typeof globalThis & {
+    Deno?: { env?: { get(name: string): string | undefined } };
+    process?: { env?: Record<string, string | undefined> };
+  };
+  const env = runtime.Deno?.env ?? runtime.process?.env ?? {};
   const names = [
     "GEMINI_API_KEY",
     "GOOGLE_API_KEY",

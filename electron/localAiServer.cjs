@@ -7,7 +7,6 @@
  * Body:     { action: string, campaign_id?: string, ...payload }
  */
 
-const http = require('http');
 const path = require('path');
 const fs = require('fs');
 
@@ -566,68 +565,21 @@ Payload: ${JSON.stringify(payload, null, 2)}`,
   return parseJson(raw);
 }
 
-// ─── HTTP Server ──────────────────────────────────────────────────────────────
-
-let server = null;
-
-exports.start = function start() {
-  if (server) return;
-
-  server = http.createServer(async (req, res) => {
-    // CORS headers — allow the Electron renderer to call us
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Headers', 'content-type, authorization');
-
-    if (req.method === 'OPTIONS') {
-      res.writeHead(204); res.end(); return;
-    }
-    if (req.method !== 'POST') {
-      res.writeHead(405, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Method not allowed' })); return;
-    }
-
-    let rawBody = '';
-    req.on('data', chunk => { rawBody += chunk; });
-    req.on('end', async () => {
-      let body;
-      try { body = JSON.parse(rawBody); } catch {
-        res.writeHead(400, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'Invalid JSON body' })); return;
-      }
-
-      const { action, authToken, ...payload } = body;
-      const authHeader = authToken || req.headers.authorization || '';
-      const db = makeSupabaseClient(authHeader);
-
-      try {
-        let result;
-        switch (action) {
-          case 'advance_week':       result = await advanceWeek(db, payload); break;
-          case 'cabinet_chat':       result = await cabinetChat(db, payload); break;
-          case 'world_chat':         result = await worldChat(db, payload); break;
-          case 'event_response':     result = await eventResponse(db, payload); break;
-          case 'cabinet_group_chat': result = await cabinetGroupChat(db, payload); break;
-          default:                   result = await genericAction(db, action, payload);
-        }
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify(result));
-      } catch (err) {
-        console.error(`[localAiServer] ${action} error:`, err.message);
-        res.writeHead(500, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: err.message }));
-      }
-    });
-  });
-
-  server.listen(7654, '127.0.0.1', () => {
-    console.log('[localAiServer] Listening on http://127.0.0.1:7654');
-  });
-
-  server.on('error', (err) => {
-    console.error('[localAiServer] Server error:', err.message);
-  });
-};
-
-exports.stop = function stop() {
-  if (server) { server.close(); server = null; }
+// Called only by sender-validated main-process IPC; no listening HTTP port.
+exports.invoke = async function invoke(body) {
+  if (!body || typeof body !== 'object' || JSON.stringify(body).length > 2 * 1024 * 1024) {
+    throw new Error('Invalid or oversized local AI request');
+  }
+  const { action, authToken, ...payload } = body;
+  if (typeof action !== 'string') throw new Error('Missing AI action');
+  if (typeof authToken !== 'string' || !authToken.startsWith('Bearer ')) throw new Error('Sign in before using local AI.');
+  const db = makeSupabaseClient(authToken);
+  switch (action) {
+    case 'advance_week': return advanceWeek(db, payload);
+    case 'cabinet_chat': return cabinetChat(db, payload);
+    case 'world_chat': return worldChat(db, payload);
+    case 'event_response': return eventResponse(db, payload);
+    case 'cabinet_group_chat': return cabinetGroupChat(db, payload);
+    default: return genericAction(db, action, payload);
+  }
 };

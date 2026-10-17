@@ -16,3 +16,5 @@
 - Cabinet loyalty and competence are hidden server-side inputs to round simulation, chats and resignations; the UI never displays them, preserving the secret-stat design.
 - The space program is pure client logic persisted in campaign mods with deterministic milestone rolls, so outcomes are reproducible and fed to the weekly AI as already-applied facts.
 - Inherited starting wars are seeded server-side by start year during world setup, so wars use the same conflict records as in-game wars.
+- Desktop releases use an allowlisted temporary runtime stage with Electron Packager and a manually triggered Windows CI workflow; this excludes development files and avoids unintended public updates.
+- Desktop local AI requests use sender-validated Electron IPC rather than a localhost HTTP listener; this removes the public proxy surface while preserving cloud routing in browsers.
