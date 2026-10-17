@@ -1,7 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
 
-const LOCAL_AI_PORT = 7654;
-
 /**
  * Drop-in replacement for supabase.functions.invoke('potus-ai', { body }).
  * When local AI mode is enabled (localStorage flag + running in Electron),
@@ -12,17 +10,11 @@ export async function invokeAI(body: Record<string, unknown>): Promise<{ data: a
   if (localMode && window.__ELECTRON__) {
     const session = await supabase.auth.getSession();
     const token = session.data.session?.access_token;
+    const api = window.electronAPI;
+    if (!api) return { data: null, error: new Error('Desktop AI connection is unavailable. Restart the game.') };
     try {
-      const res = await fetch(`http://127.0.0.1:${LOCAL_AI_PORT}/potus-ai`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...body, authToken: token ? `Bearer ${token}` : '' }),
-      });
-      if (!res.ok) {
-        const errText = await res.text().catch(() => 'Local AI request failed');
-        return { data: null, error: new Error(errText) };
-      }
-      return { data: await res.json(), error: null };
+      const result = await api.invokeLocalAI({ ...body, authToken: token ? `Bearer ${token}` : '' });
+      return { data: result.data, error: result.error ? new Error(result.error.message) : null };
     } catch (err: any) {
       return { data: null, error: err };
     }

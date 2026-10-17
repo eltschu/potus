@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('__ELECTRON__', true);
 
 contextBridge.exposeInMainWorld('electronAPI', {
+  invokeLocalAI: (body) => ipcRenderer.invoke('invoke-local-ai', body),
   getLocalAiConfig: () => ipcRenderer.invoke('get-local-ai-config'),
   setLocalAiConfig: (cfg) => ipcRenderer.invoke('set-local-ai-config', cfg),
 

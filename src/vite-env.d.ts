@@ -10,6 +10,7 @@ interface LlamaStatus {
 interface Window {
   __ELECTRON__?: boolean;
   electronAPI?: {
+    invokeLocalAI(body: Record<string, unknown>): Promise<{ data: unknown; error: { message: string } | null }>;
     getLocalAiConfig(): Promise<{
       ollamaUrl?: string;
       ollamaModel?: string;
