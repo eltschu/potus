@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, readdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { stageDesktop } from './package.mjs';
 import security from '../../electron/security.cjs';
 test('player package excludes keys, sources, tooling, and source maps', async () => {
@@ -26,9 +27,10 @@ test('player package excludes keys, sources, tooling, and source maps', async ()
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 test('desktop IPC rejects websites and other local files', () => {
-  assert.equal(security.isTrustedRenderer('file:///game/dist/index.html#/campaigns', '/game/dist/index.html'), true);
-  assert.equal(security.isTrustedRenderer('https://example.com', '/game/dist/index.html'), false);
-  assert.equal(security.isTrustedRenderer('file:///other/index.html', '/game/dist/index.html'), false);
+  const entry = path.resolve('game/dist/index.html');
+  assert.equal(security.isTrustedRenderer(`${pathToFileURL(entry).href}#/campaigns`, entry), true);
+  assert.equal(security.isTrustedRenderer('https://example.com', entry), false);
+  assert.equal(security.isTrustedRenderer(pathToFileURL(path.resolve('other/index.html')).href, entry), false);
 });
 test('external links reject executable protocols and credentials', () => {
   assert.equal(security.isSafeExternalUrl('https://itch.io'), true);
