@@ -1,4 +1,7 @@
 # Current updates
+- [ ] Prepare Windows portable download packaging and an itch.io update workflow.
+- [ ] Verify desktop packaging rules and preserve browser behavior.
+- [ ] Public launch: complete local-AI action parity and player-owned cloud keys; blocked on the separate AI-engine implementation and Windows play-test.
 - [x] Lock real portraits for preset US presidents across X feed and profiles.
 - [x] Expand approval maps to a vivid seven-band palette.
 - [x] Make lobbies an optional mod, retaining existing careers, and add policy dossiers, standing history, sorting and impact totals.
