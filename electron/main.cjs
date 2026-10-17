@@ -1,6 +1,20 @@
 const { app, BrowserWindow, shell, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { isTrustedRenderer, isSafeExternalUrl } = require('./security.cjs');
+const entryPath = path.join(__dirname, '../dist/index.html');
+const registerHandler = ipcMain.handle.bind(ipcMain);
+ipcMain.handle = (channel, handler) => registerHandler(channel, (event, ...args) => {
+  if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame || !isTrustedRenderer(event.senderFrame.url, entryPath)) {
+    throw new Error('Untrusted desktop request');
+  }
+  return handler(event, ...args);
+});
+
+ipcMain.handle('invoke-local-ai', async (_, body) => {
+  try { return { data: await require('./localAiServer.cjs').invoke(body), error: null }; }
+  catch (error) { return { data: null, error: { message: error.message } }; }
+});
 
 function getCfgPath() {
   return path.join(app.getPath('userData'), 'localAiConfig.json');
@@ -88,7 +102,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
     },
     title: 'Oval Office',
     icon: path.join(__dirname, '../public/favicon.ico'),
@@ -96,11 +110,21 @@ function createWindow() {
     backgroundColor: '#0a0a0a',
   });
 
-  win.loadFile(path.join(__dirname, '../dist/index.html'));
+  win.webContents.session.setPermissionRequestHandler((_, __, callback) => callback(false));
+  win.webContents.on('will-navigate', (event, url) => {
+    if (!isTrustedRenderer(url, entryPath)) {
+      event.preventDefault();
+      if (isSafeExternalUrl(url)) shell.openExternal(url);
+    }
+  });
+  win.loadFile(entryPath).catch(() => {
+    require('electron').dialog.showErrorBox('Oval Office could not open', 'The game files are incomplete. Extract the entire download folder and try again.');
+    app.quit();
+  });
   win.once('ready-to-show', () => win.show());
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    if (isSafeExternalUrl(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
 }
@@ -108,16 +132,9 @@ function createWindow() {
 app.whenReady().then(() => {
   createWindow();
 
-  // Start local AI server (game logic proxy)
-  try {
-    require('./localAiServer.cjs').start();
-  } catch (e) {
-    console.error('[main] Local AI server failed to start:', e.message);
-  }
-
   // Auto-start llamafile if it was running last session
   const cfg = readCfg();
-  if (cfg.activeModel && cfg.autoStart !== false) {
+  if (cfg.backend !== 'ollama' && cfg.activeModel && cfg.autoStart !== false) {
     const lm = require('./llamaManager.cjs');
     if (lm.isLlamafileInstalled() && lm.isModelInstalled(cfg.activeModel)) {
       lm.startServer(cfg.activeModel).catch(e => {
@@ -133,7 +150,6 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   try { require('./llamaManager.cjs').stopServer(); } catch {}
-  try { require('./localAiServer.cjs').stop(); } catch {}
 });
 
 app.on('window-all-closed', () => {
