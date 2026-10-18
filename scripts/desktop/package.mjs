@@ -12,7 +12,7 @@ export async function stageDesktop(root, destination) {
   await cp(path.join(root, 'electron'), path.join(destination, 'electron'), { recursive: true });
   await mkdir(path.join(destination, 'public'), { recursive: true });
   await cp(path.join(root, 'public/favicon.ico'), path.join(destination, 'public/favicon.ico'));
-  await writeFile(path.join(destination, 'package.json'), JSON.stringify({ name: manifest.name, productName: 'Oval Office', version: manifest.version, private: true, main: 'electron/main.cjs' }, null, 2));
+  await writeFile(path.join(destination, 'package.json'), JSON.stringify({ name: manifest.name, productName: 'Oval Office', version: manifest.version, private: true, main: 'electron/main.cjs', author: 'Oval Office' }, null, 2));
   return manifest;
 }
 async function main() {
