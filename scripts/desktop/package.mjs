@@ -19,9 +19,11 @@ async function main() {
   const root = process.cwd();
   const stage = await mkdtemp(path.join(os.tmpdir(), 'oval-office-desktop-'));
   try {
+    console.log('Oval Office packaging script (rev 3)');
     const manifest = await stageDesktop(root, stage);
     const packagerModule = await import('@electron/packager');
-    const packager = packagerModule.packager || packagerModule.default;
+    const packager = [packagerModule.packager, packagerModule.default?.packager, packagerModule.default].find(candidate => typeof candidate === 'function');
+    if (!packager) throw new Error(`Could not load @electron/packager (exports: ${Object.keys(packagerModule).join(', ') || 'none'})`);
     const electronManifest = JSON.parse(await readFile(path.join(root, 'node_modules/electron/package.json'), 'utf8'));
     const outputs = await packager({ dir: stage, name: 'Oval Office', platform: 'win32', arch: 'x64', electronVersion: electronManifest.version, appVersion: manifest.version, out: path.join(root, 'electron-release'), overwrite: true, asar: true, prune: false, icon: path.join(root, 'public/favicon.ico'), executableName: 'Oval Office' });
     console.log(`Windows package ready: ${outputs.join(', ')}`);
