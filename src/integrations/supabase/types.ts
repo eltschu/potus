@@ -22,6 +22,7 @@ export type Database = {
           used_at: string | null
           used_by: string | null
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -45,6 +46,7 @@ export type Database = {
           reason: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           banned_at?: string
           banned_by?: string | null
@@ -63,7 +65,7 @@ export type Database = {
         Row: {
           campaign_id: string
           created_at: string
-          effects: Json
+          effects: NonNullable<Json>
           house_nay: number
           house_yea: number
           id: string
@@ -82,10 +84,11 @@ export type Database = {
           week_proposed: number
           week_resolved: number | null
         }
+        ComputedFields: never
         Insert: {
           campaign_id: string
           created_at?: string
-          effects?: Json
+          effects?: NonNullable<Json>
           house_nay?: number
           house_yea?: number
           id?: string
@@ -107,7 +110,7 @@ export type Database = {
         Update: {
           campaign_id?: string
           created_at?: string
-          effects?: Json
+          effects?: NonNullable<Json>
           house_nay?: number
           house_yea?: number
           id?: string
@@ -148,14 +151,15 @@ export type Database = {
           created_at: string
           department: string | null
           id: string
-          last_actions: Json
-          member_tweets: Json
+          last_actions: NonNullable<Json>
+          member_tweets: NonNullable<Json>
           name: string
           persona: string
           reports_to: string | null
           role: string
           vacant: boolean
         }
+        ComputedFields: never
         Insert: {
           appointable?: boolean
           appointed?: boolean
@@ -167,8 +171,8 @@ export type Database = {
           created_at?: string
           department?: string | null
           id?: string
-          last_actions?: Json
-          member_tweets?: Json
+          last_actions?: NonNullable<Json>
+          member_tweets?: NonNullable<Json>
           name: string
           persona: string
           reports_to?: string | null
@@ -186,8 +190,8 @@ export type Database = {
           created_at?: string
           department?: string | null
           id?: string
-          last_actions?: Json
-          member_tweets?: Json
+          last_actions?: NonNullable<Json>
+          member_tweets?: NonNullable<Json>
           name?: string
           persona?: string
           reports_to?: string | null
@@ -217,6 +221,7 @@ export type Database = {
           state: string | null
           week: number
         }
+        ComputedFields: never
         Insert: {
           action_type: string
           approval_delta?: number
@@ -246,21 +251,22 @@ export type Database = {
       campaign_memory: {
         Row: {
           campaign_id: string
-          facts: Json
+          facts: NonNullable<Json>
           summary: string
           updated_at: string
           updated_week: number
         }
+        ComputedFields: never
         Insert: {
           campaign_id: string
-          facts?: Json
+          facts?: NonNullable<Json>
           summary?: string
           updated_at?: string
           updated_week?: number
         }
         Update: {
           campaign_id?: string
-          facts?: Json
+          facts?: NonNullable<Json>
           summary?: string
           updated_at?: string
           updated_week?: number
@@ -288,6 +294,7 @@ export type Database = {
           persona: string
           role: string
         }
+        ComputedFields: never
         Insert: {
           appointed?: boolean
           backstory: string
@@ -316,136 +323,137 @@ export type Database = {
       }
       campaigns: {
         Row: {
-          active_events: Json
+          active_events: NonNullable<Json>
           approval: number
           cabinet_archetype: string
           campaign_funds: number
           campaign_mode: boolean
-          congress: Json
-          congress_detail: Json
+          congress: NonNullable<Json>
+          congress_detail: NonNullable<Json>
           country: string
           created_at: string
           current_week: number
-          dept_budget: Json
-          dept_stats: Json
+          dept_budget: NonNullable<Json>
+          dept_stats: NonNullable<Json>
           election_minigame_played: boolean
-          foreign_relations: Json
+          foreign_relations: NonNullable<Json>
           game_status: string
-          global_rankings: Json
+          global_rankings: NonNullable<Json>
           home_state: string
           id: string
           last_sotu_week: number | null
-          military_stats: Json
+          military_stats: NonNullable<Json>
           mode: string
-          mods: Json
+          mods: NonNullable<Json>
           party: string
           party_stability: number
           player_name: string | null
           player_persona: string | null
-          player_polling: Json
-          polling: Json
-          potus_persona: Json
+          player_polling: NonNullable<Json>
+          polling: NonNullable<Json>
+          potus_persona: NonNullable<Json>
           preset_key: string | null
           president_name: string
           presidential_approval: number
           secretary_role: string | null
           start_year: number
-          state_approval: Json
-          stats: Json
+          state_approval: NonNullable<Json>
+          stats: NonNullable<Json>
           term_number: number
-          un_ambassador: Json
+          un_ambassador: NonNullable<Json>
           updated_at: string
           user_id: string
-          values_positions: Json
-          weekly_agenda: Json
+          values_positions: NonNullable<Json>
+          weekly_agenda: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
-          active_events?: Json
+          active_events?: NonNullable<Json>
           approval?: number
           cabinet_archetype?: string
           campaign_funds?: number
           campaign_mode?: boolean
-          congress?: Json
-          congress_detail?: Json
+          congress?: NonNullable<Json>
+          congress_detail?: NonNullable<Json>
           country?: string
           created_at?: string
           current_week?: number
-          dept_budget?: Json
-          dept_stats?: Json
+          dept_budget?: NonNullable<Json>
+          dept_stats?: NonNullable<Json>
           election_minigame_played?: boolean
-          foreign_relations?: Json
+          foreign_relations?: NonNullable<Json>
           game_status?: string
-          global_rankings?: Json
+          global_rankings?: NonNullable<Json>
           home_state: string
           id?: string
           last_sotu_week?: number | null
-          military_stats?: Json
+          military_stats?: NonNullable<Json>
           mode?: string
-          mods?: Json
+          mods?: NonNullable<Json>
           party: string
           party_stability?: number
           player_name?: string | null
           player_persona?: string | null
-          player_polling?: Json
-          polling?: Json
-          potus_persona?: Json
+          player_polling?: NonNullable<Json>
+          polling?: NonNullable<Json>
+          potus_persona?: NonNullable<Json>
           preset_key?: string | null
           president_name: string
           presidential_approval?: number
           secretary_role?: string | null
           start_year?: number
-          state_approval?: Json
-          stats?: Json
+          state_approval?: NonNullable<Json>
+          stats?: NonNullable<Json>
           term_number?: number
-          un_ambassador?: Json
+          un_ambassador?: NonNullable<Json>
           updated_at?: string
           user_id: string
-          values_positions?: Json
-          weekly_agenda?: Json
+          values_positions?: NonNullable<Json>
+          weekly_agenda?: NonNullable<Json>
         }
         Update: {
-          active_events?: Json
+          active_events?: NonNullable<Json>
           approval?: number
           cabinet_archetype?: string
           campaign_funds?: number
           campaign_mode?: boolean
-          congress?: Json
-          congress_detail?: Json
+          congress?: NonNullable<Json>
+          congress_detail?: NonNullable<Json>
           country?: string
           created_at?: string
           current_week?: number
-          dept_budget?: Json
-          dept_stats?: Json
+          dept_budget?: NonNullable<Json>
+          dept_stats?: NonNullable<Json>
           election_minigame_played?: boolean
-          foreign_relations?: Json
+          foreign_relations?: NonNullable<Json>
           game_status?: string
-          global_rankings?: Json
+          global_rankings?: NonNullable<Json>
           home_state?: string
           id?: string
           last_sotu_week?: number | null
-          military_stats?: Json
+          military_stats?: NonNullable<Json>
           mode?: string
-          mods?: Json
+          mods?: NonNullable<Json>
           party?: string
           party_stability?: number
           player_name?: string | null
           player_persona?: string | null
-          player_polling?: Json
-          polling?: Json
-          potus_persona?: Json
+          player_polling?: NonNullable<Json>
+          polling?: NonNullable<Json>
+          potus_persona?: NonNullable<Json>
           preset_key?: string | null
           president_name?: string
           presidential_approval?: number
           secretary_role?: string | null
           start_year?: number
-          state_approval?: Json
-          stats?: Json
+          state_approval?: NonNullable<Json>
+          stats?: NonNullable<Json>
           term_number?: number
-          un_ambassador?: Json
+          un_ambassador?: NonNullable<Json>
           updated_at?: string
           user_id?: string
-          values_positions?: Json
-          weekly_agenda?: Json
+          values_positions?: NonNullable<Json>
+          weekly_agenda?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -462,6 +470,7 @@ export type Database = {
           sender_role: string | null
           world_actor_id: string | null
         }
+        ComputedFields: never
         Insert: {
           cabinet_member_id?: string | null
           campaign_id: string
@@ -508,10 +517,10 @@ export type Database = {
           campaign_id: string
           conflict_id: string
           created_at: string
-          deployed_delta: Json
+          deployed_delta: NonNullable<Json>
           description: string
           enemy_casualties: number
-          enemy_delta: Json
+          enemy_delta: NonNullable<Json>
           id: string
           kind: string
           status: string
@@ -519,14 +528,15 @@ export type Database = {
           us_casualties: number
           week: number
         }
+        ComputedFields: never
         Insert: {
           campaign_id: string
           conflict_id: string
           created_at?: string
-          deployed_delta?: Json
+          deployed_delta?: NonNullable<Json>
           description?: string
           enemy_casualties?: number
-          enemy_delta?: Json
+          enemy_delta?: NonNullable<Json>
           id?: string
           kind: string
           status?: string
@@ -538,10 +548,10 @@ export type Database = {
           campaign_id?: string
           conflict_id?: string
           created_at?: string
-          deployed_delta?: Json
+          deployed_delta?: NonNullable<Json>
           description?: string
           enemy_casualties?: number
-          enemy_delta?: Json
+          enemy_delta?: NonNullable<Json>
           id?: string
           kind?: string
           status?: string
@@ -553,15 +563,15 @@ export type Database = {
       }
       conflicts: {
         Row: {
-          allies: Json
+          allies: NonNullable<Json>
           campaign_id: string
           civilian_casualties: number
           created_at: string
           ended_week: number | null
           enemy: string
-          enemy_allies: Json
+          enemy_allies: NonNullable<Json>
           enemy_casualties: number
-          enemy_forces: Json
+          enemy_forces: NonNullable<Json>
           enemy_kind: string
           escalation: number
           id: string
@@ -573,18 +583,19 @@ export type Database = {
           theater: string | null
           updated_at: string
           us_casualties: number
-          us_deployed: Json
+          us_deployed: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
-          allies?: Json
+          allies?: NonNullable<Json>
           campaign_id: string
           civilian_casualties?: number
           created_at?: string
           ended_week?: number | null
           enemy: string
-          enemy_allies?: Json
+          enemy_allies?: NonNullable<Json>
           enemy_casualties?: number
-          enemy_forces?: Json
+          enemy_forces?: NonNullable<Json>
           enemy_kind?: string
           escalation?: number
           id?: string
@@ -596,18 +607,18 @@ export type Database = {
           theater?: string | null
           updated_at?: string
           us_casualties?: number
-          us_deployed?: Json
+          us_deployed?: NonNullable<Json>
         }
         Update: {
-          allies?: Json
+          allies?: NonNullable<Json>
           campaign_id?: string
           civilian_casualties?: number
           created_at?: string
           ended_week?: number | null
           enemy?: string
-          enemy_allies?: Json
+          enemy_allies?: NonNullable<Json>
           enemy_casualties?: number
-          enemy_forces?: Json
+          enemy_forces?: NonNullable<Json>
           enemy_kind?: string
           escalation?: number
           id?: string
@@ -619,7 +630,7 @@ export type Database = {
           theater?: string | null
           updated_at?: string
           us_casualties?: number
-          us_deployed?: Json
+          us_deployed?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -628,15 +639,16 @@ export type Database = {
           casualties_total: number
           country: string
           last_war_week: number | null
-          stockpile: Json
+          stockpile: NonNullable<Json>
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           casualties_total?: number
           country: string
           last_war_week?: number | null
-          stockpile?: Json
+          stockpile?: NonNullable<Json>
           updated_at?: string
           user_id: string
         }
@@ -644,7 +656,7 @@ export type Database = {
           casualties_total?: number
           country?: string
           last_war_week?: number | null
-          stockpile?: Json
+          stockpile?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
@@ -657,17 +669,18 @@ export type Database = {
           details: string | null
           id: string
           kind: string
-          payload: Json
+          payload: NonNullable<Json>
           title: string
           week: number
         }
+        ComputedFields: never
         Insert: {
           campaign_id: string
           created_at?: string
           details?: string | null
           id?: string
           kind: string
-          payload?: Json
+          payload?: NonNullable<Json>
           title: string
           week: number
         }
@@ -677,7 +690,7 @@ export type Database = {
           details?: string | null
           id?: string
           kind?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           title?: string
           week?: number
         }
@@ -701,12 +714,13 @@ export type Database = {
           details: string | null
           id: string
           outcome: string | null
-          payload: Json
+          payload: NonNullable<Json>
           presidential_delta: number
-          stat_impact: Json
+          stat_impact: NonNullable<Json>
           title: string
           week: number
         }
+        ComputedFields: never
         Insert: {
           action_type: string
           approval_delta?: number
@@ -716,9 +730,9 @@ export type Database = {
           details?: string | null
           id?: string
           outcome?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           presidential_delta?: number
-          stat_impact?: Json
+          stat_impact?: NonNullable<Json>
           title: string
           week: number
         }
@@ -731,9 +745,9 @@ export type Database = {
           details?: string | null
           id?: string
           outcome?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           presidential_delta?: number
-          stat_impact?: Json
+          stat_impact?: NonNullable<Json>
           title?: string
           week?: number
         }
@@ -744,33 +758,34 @@ export type Database = {
           campaign_id: string
           created_at: string
           electoral_votes: number | null
-          headlines: Json
-          house_seats: Json
+          headlines: NonNullable<Json>
+          house_seats: NonNullable<Json>
           id: string
           kind: string
           opponent_name: string | null
           opponent_party: string | null
           popular_vote_pct: number | null
           potus_won: boolean | null
-          senate_seats: Json
-          state_results: Json
+          senate_seats: NonNullable<Json>
+          state_results: NonNullable<Json>
           summary: string | null
           week: number
         }
+        ComputedFields: never
         Insert: {
           campaign_id: string
           created_at?: string
           electoral_votes?: number | null
-          headlines?: Json
-          house_seats?: Json
+          headlines?: NonNullable<Json>
+          house_seats?: NonNullable<Json>
           id?: string
           kind: string
           opponent_name?: string | null
           opponent_party?: string | null
           popular_vote_pct?: number | null
           potus_won?: boolean | null
-          senate_seats?: Json
-          state_results?: Json
+          senate_seats?: NonNullable<Json>
+          state_results?: NonNullable<Json>
           summary?: string | null
           week: number
         }
@@ -778,16 +793,16 @@ export type Database = {
           campaign_id?: string
           created_at?: string
           electoral_votes?: number | null
-          headlines?: Json
-          house_seats?: Json
+          headlines?: NonNullable<Json>
+          house_seats?: NonNullable<Json>
           id?: string
           kind?: string
           opponent_name?: string | null
           opponent_party?: string | null
           popular_vote_pct?: number | null
           potus_won?: boolean | null
-          senate_seats?: Json
-          state_results?: Json
+          senate_seats?: NonNullable<Json>
+          state_results?: NonNullable<Json>
           summary?: string | null
           week?: number
         }
@@ -804,6 +819,7 @@ export type Database = {
           response_text: string
           week: number
         }
+        ComputedFields: never
         Insert: {
           campaign_id: string
           created_at?: string
@@ -834,6 +850,7 @@ export type Database = {
           member_id: string
           member_kind: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           group_chat_id: string
@@ -867,6 +884,7 @@ export type Database = {
           scope: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           campaign_id: string
           created_at?: string
@@ -909,6 +927,7 @@ export type Database = {
           urgency: string
           week: number
         }
+        ComputedFields: never
         Insert: {
           body: string
           campaign_id: string
@@ -945,25 +964,26 @@ export type Database = {
         Row: {
           campaign_id: string
           created_at: string
-          history: Json
+          history: NonNullable<Json>
           id: string
-          ideology: Json
+          ideology: NonNullable<Json>
           key: string
-          last_effect: Json
+          last_effect: NonNullable<Json>
           name: string
           short_desc: string | null
           stance: string
           standing: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           campaign_id: string
           created_at?: string
-          history?: Json
+          history?: NonNullable<Json>
           id?: string
-          ideology?: Json
+          ideology?: NonNullable<Json>
           key: string
-          last_effect?: Json
+          last_effect?: NonNullable<Json>
           name: string
           short_desc?: string | null
           stance?: string
@@ -973,11 +993,11 @@ export type Database = {
         Update: {
           campaign_id?: string
           created_at?: string
-          history?: Json
+          history?: NonNullable<Json>
           id?: string
-          ideology?: Json
+          ideology?: NonNullable<Json>
           key?: string
-          last_effect?: Json
+          last_effect?: NonNullable<Json>
           name?: string
           short_desc?: string | null
           stance?: string
@@ -1006,6 +1026,7 @@ export type Database = {
           target: string
           week: number
         }
+        ComputedFields: never
         Insert: {
           action_type: string
           campaign_id: string
@@ -1039,10 +1060,11 @@ export type Database = {
           id: string
           potus_reaction: string | null
           presidential_delta: number
-          priorities: Json
+          priorities: NonNullable<Json>
           tone: string | null
           week: number
         }
+        ComputedFields: never
         Insert: {
           campaign_id: string
           compliance_score?: number | null
@@ -1051,7 +1073,7 @@ export type Database = {
           id?: string
           potus_reaction?: string | null
           presidential_delta?: number
-          priorities?: Json
+          priorities?: NonNullable<Json>
           tone?: string | null
           week: number
         }
@@ -1063,7 +1085,7 @@ export type Database = {
           id?: string
           potus_reaction?: string | null
           presidential_delta?: number
-          priorities?: Json
+          priorities?: NonNullable<Json>
           tone?: string | null
           week?: number
         }
@@ -1078,6 +1100,7 @@ export type Database = {
           tier: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           expires_at?: string | null
           granted_at?: string
@@ -1110,6 +1133,7 @@ export type Database = {
           term_number: number
           used: boolean
         }
+        ComputedFields: never
         Insert: {
           backstory: string
           campaign_id: string
@@ -1142,21 +1166,22 @@ export type Database = {
         Row: {
           campaign_id: string
           created_at: string
-          hotspots: Json
+          hotspots: NonNullable<Json>
           id: string
-          intel_briefs: Json
-          recommended_actions: Json
+          intel_briefs: NonNullable<Json>
+          recommended_actions: NonNullable<Json>
           summary: string
           threat_level: string
           week: number
         }
+        ComputedFields: never
         Insert: {
           campaign_id: string
           created_at?: string
-          hotspots?: Json
+          hotspots?: NonNullable<Json>
           id?: string
-          intel_briefs?: Json
-          recommended_actions?: Json
+          intel_briefs?: NonNullable<Json>
+          recommended_actions?: NonNullable<Json>
           summary: string
           threat_level?: string
           week: number
@@ -1164,10 +1189,10 @@ export type Database = {
         Update: {
           campaign_id?: string
           created_at?: string
-          hotspots?: Json
+          hotspots?: NonNullable<Json>
           id?: string
-          intel_briefs?: Json
-          recommended_actions?: Json
+          intel_briefs?: NonNullable<Json>
+          recommended_actions?: NonNullable<Json>
           summary?: string
           threat_level?: string
           week?: number
@@ -1190,6 +1215,7 @@ export type Database = {
           week: number
           x_user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           author_handle: string
           author_name: string
@@ -1259,6 +1285,7 @@ export type Database = {
           title: string
           week: number
         }
+        ComputedFields: never
         Insert: {
           body?: string
           campaign_id: string
@@ -1300,6 +1327,7 @@ export type Database = {
           voter_country: string | null
           voter_name: string
         }
+        ComputedFields: never
         Insert: {
           comment?: string | null
           created_at?: string
@@ -1328,6 +1356,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           extra_week_credits?: number
           updated_at?: string
@@ -1347,6 +1376,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1368,6 +1398,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           advanced_at?: string
           campaign_id: string
@@ -1386,52 +1417,53 @@ export type Database = {
         Row: {
           campaign_id: string
           created_at: string
-          events: Json
-          global_reactions: Json
-          headlines: Json
+          events: NonNullable<Json>
+          global_reactions: NonNullable<Json>
+          headlines: NonNullable<Json>
           id: string
-          military_outcomes: Json
+          military_outcomes: NonNullable<Json>
           narrative_recap: string | null
-          papers_brief: Json
+          papers_brief: NonNullable<Json>
           score: number
-          stat_deltas: Json
-          state_approval: Json
+          stat_deltas: NonNullable<Json>
+          state_approval: NonNullable<Json>
           summary: string
-          voter_comments: Json
+          voter_comments: NonNullable<Json>
           week: number
         }
+        ComputedFields: never
         Insert: {
           campaign_id: string
           created_at?: string
-          events?: Json
-          global_reactions?: Json
-          headlines?: Json
+          events?: NonNullable<Json>
+          global_reactions?: NonNullable<Json>
+          headlines?: NonNullable<Json>
           id?: string
-          military_outcomes?: Json
+          military_outcomes?: NonNullable<Json>
           narrative_recap?: string | null
-          papers_brief?: Json
+          papers_brief?: NonNullable<Json>
           score: number
-          stat_deltas?: Json
-          state_approval?: Json
+          stat_deltas?: NonNullable<Json>
+          state_approval?: NonNullable<Json>
           summary: string
-          voter_comments?: Json
+          voter_comments?: NonNullable<Json>
           week: number
         }
         Update: {
           campaign_id?: string
           created_at?: string
-          events?: Json
-          global_reactions?: Json
-          headlines?: Json
+          events?: NonNullable<Json>
+          global_reactions?: NonNullable<Json>
+          headlines?: NonNullable<Json>
           id?: string
-          military_outcomes?: Json
+          military_outcomes?: NonNullable<Json>
           narrative_recap?: string | null
-          papers_brief?: Json
+          papers_brief?: NonNullable<Json>
           score?: number
-          stat_deltas?: Json
-          state_approval?: Json
+          stat_deltas?: NonNullable<Json>
+          state_approval?: NonNullable<Json>
           summary?: string
-          voter_comments?: Json
+          voter_comments?: NonNullable<Json>
           week?: number
         }
         Relationships: [
@@ -1458,6 +1490,7 @@ export type Database = {
           stance: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           campaign_id: string
           country?: string | null
@@ -1503,6 +1536,7 @@ export type Database = {
           ref_kind: string
           verified_kind: string
         }
+        ComputedFields: never
         Insert: {
           bio?: string
           cabinet_member_id?: string | null
@@ -1557,7 +1591,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      admin_create_access_code: { Args: never; Returns: string }
+      admin_create_access_code: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       admin_grant_premium: { Args: { _user_id: string }; Returns: undefined }
       admin_grant_ultimate: { Args: { _user_id: string }; Returns: undefined }
       admin_grant_weeks: {
@@ -1565,7 +1602,7 @@ export type Database = {
         Returns: undefined
       }
       admin_list_access_codes: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           code: string
           created_at: string
@@ -1574,7 +1611,7 @@ export type Database = {
         }[]
       }
       admin_list_users: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           campaign_count: number
           created_at: string
